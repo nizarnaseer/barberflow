@@ -1,5 +1,26 @@
 export const DEFAULT_JAZZ_URL = "https://www.youtube.com/watch?v=Dx5qFachd3A";
 
+export function extractYouTubeVideoId(rawUrl: string): string {
+  const input = (rawUrl || DEFAULT_JAZZ_URL).trim();
+  try {
+    const u = new URL(input);
+    const v = u.searchParams.get("v");
+    if (v) return v;
+    if (u.hostname.includes("youtu.be")) {
+      return u.pathname.replace(/^\//, "").split("/")[0] || "Dx5qFachd3A";
+    }
+    if (u.pathname.startsWith("/live/")) {
+      return u.pathname.replace("/live/", "").split("/")[0] || "Dx5qFachd3A";
+    }
+    if (u.pathname.startsWith("/embed/")) {
+      return u.pathname.replace("/embed/", "").split("/")[0] || "Dx5qFachd3A";
+    }
+  } catch {
+    // Fallback
+  }
+  return "Dx5qFachd3A";
+}
+
 export function toYouTubeEmbedUrl(rawUrl: string, muted = true): string {
   const input = (rawUrl || DEFAULT_JAZZ_URL).trim();
   const muteFlag = muted ? "1" : "0";
