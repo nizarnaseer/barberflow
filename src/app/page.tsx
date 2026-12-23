@@ -47,7 +47,7 @@ export default function SaasLandingPage() {
         "Unlimited barbers & services",
         "Web Operations Console (any phone/tablet/PC)",
         "Lobby Queue Board view (any smart TV/browser)",
-        "Real-time SSE state synchronization",
+        "3h / 1h / 30m & monthly auto-reminders",
       ],
       highlight: true,
     },
@@ -67,74 +67,74 @@ export default function SaasLandingPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="min-h-screen bg-[#F7F6F2] text-stone-900">
       {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-[#C8A45D]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#113C2D] text-white">
               <Scissors className="h-4 w-4" />
             </div>
-            <span className="text-sm font-semibold tracking-tight text-white">
-              BarberFlow
+            <span className="text-base font-bold tracking-tight text-stone-900">
+              Barbers
             </span>
-            <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-zinc-400">
-              Platform
+            <span className="rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-stone-500">
+              barbers.com.my
             </span>
           </Link>
 
           <nav className="flex items-center gap-5">
             <a
               href="#workspaces"
-              className="hidden text-xs font-medium text-zinc-400 transition hover:text-zinc-100 sm:inline"
+              className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 sm:inline"
             >
-              Live Workspaces
+              Live Shops
             </a>
             <a
               href="#pricing"
-              className="hidden text-xs font-medium text-zinc-400 transition hover:text-zinc-100 sm:inline"
+              className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 sm:inline"
             >
               Pricing
             </a>
             <Link
               href="/onboarding"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
             >
-              Create Workspace
+              Create Shop
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </nav>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-24 px-4 py-14 sm:px-6 sm:py-20">
+      <main className="mx-auto max-w-6xl space-y-20 px-4 py-14 sm:px-6 sm:py-20">
         {/* Hero */}
-        <section className="max-w-3xl space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900/80 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.1em] text-[#C8A45D]">
-            Queue & Chair Management SaaS
+        <section className="max-w-3xl space-y-5">
+          <div className="inline-flex items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#113C2D]">
+            Barbershop Queue &amp; Booking Platform
           </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-5xl sm:leading-[1.12]">
-            Modern walk-in queue infrastructure for barbershops.
+          <h1 className="text-3xl font-bold tracking-tight text-stone-900 sm:text-5xl sm:leading-[1.12]">
+            Modern walk-in queue &amp; booking software for barbershops.
           </h1>
-          <p className="max-w-2xl text-base leading-relaxed text-zinc-400">
-            Eliminate counter bottlenecks and static booking links. Customers
-            scan a QR code on entry, view real-time{" "}
-            <span className="text-zinc-200">Available</span> and{" "}
-            <span className="text-zinc-200">Busy</span> barber statuses, select
-            services with custom durations, and track their turn from their
-            phone.
+          <p className="max-w-2xl text-base leading-relaxed text-stone-600">
+            Replace counter bottlenecks and static booking links. Customers scan
+            your QR on entry, view live{" "}
+            <span className="font-semibold text-emerald-700">Available</span>{" "}
+            and <span className="font-semibold text-rose-700">Busy</span> barber
+            statuses, pick services with custom durations, and pay directly via
+            Cash or DuitNow QR.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Link
               href="/onboarding"
-              className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#113C2D] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0C2C21]"
             >
-              Deploy Your Shop
+              Register Your Barbershop
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/s/amigos5"
-              className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
+              className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-5 py-2.5 text-sm font-medium text-stone-700 transition hover:bg-stone-50"
             >
               View Live Demo (Amigos 5)
             </Link>
@@ -142,12 +142,12 @@ export default function SaasLandingPage() {
         </section>
 
         {/* Capabilities Grid */}
-        <section className="grid gap-px overflow-hidden rounded-xl border border-zinc-800 bg-zinc-800 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               icon: QrCode,
-              title: "QR Walk-In Entry",
-              desc: "Instant browser check-in at the door. Zero app downloads or counter queues.",
+              title: "QR Walk-In & Pre-Book",
+              desc: "Instant browser check-in at the door or advance time-slot booking from any phone.",
             },
             {
               icon: Users,
@@ -167,12 +167,17 @@ export default function SaasLandingPage() {
           ].map((item) => {
             const Icon = item.icon;
             return (
-              <div key={item.title} className="bg-zinc-950 p-6">
-                <Icon className="mb-4 h-5 w-5 text-[#C8A45D]" />
-                <h3 className="text-sm font-semibold text-white">
+              <div
+                key={item.title}
+                className="rounded-xl border border-stone-200 bg-white p-6"
+              >
+                <div className="mb-4 flex h-9 w-9 items-center justify-center rounded-lg bg-[#113C2D]/10 text-[#113C2D]">
+                  <Icon className="h-4 w-4" />
+                </div>
+                <h3 className="text-sm font-semibold text-stone-900">
                   {item.title}
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                <p className="mt-1.5 text-xs leading-relaxed text-stone-500">
                   {item.desc}
                 </p>
               </div>
@@ -182,20 +187,20 @@ export default function SaasLandingPage() {
 
         {/* Active Tenant Workspaces */}
         <section id="workspaces" className="space-y-6">
-          <div className="flex flex-col justify-between gap-2 border-b border-zinc-800 pb-4 sm:flex-row sm:items-end">
+          <div className="flex flex-col justify-between gap-2 border-b border-stone-200 pb-4 sm:flex-row sm:items-end">
             <div>
-              <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+              <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
                 Multi-Tenant Directory
               </div>
-              <h2 className="mt-1 text-xl font-semibold text-white">
-                Active Barbershop Workspaces
+              <h2 className="mt-1 text-xl font-semibold text-stone-900">
+                Active Barbershops on Barbers
               </h2>
             </div>
             <Link
               href="/onboarding"
-              className="text-xs font-medium text-[#C8A45D] hover:underline"
+              className="text-xs font-semibold text-[#113C2D] hover:underline"
             >
-              + Provision new workspace
+              + Register new barbershop
             </Link>
           </div>
 
@@ -203,7 +208,7 @@ export default function SaasLandingPage() {
             {shops.map((shop) => (
               <div
                 key={shop.id}
-                className="flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900/50 p-5"
+                className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-start gap-3">
@@ -212,55 +217,55 @@ export default function SaasLandingPage() {
                       <img
                         src={shop.logoUrl}
                         alt={shop.shopName}
-                        className="h-10 w-10 shrink-0 rounded-lg border border-zinc-800 object-cover"
+                        className="h-10 w-10 shrink-0 rounded-lg border border-stone-200 object-cover"
                       />
                     )}
                     <div>
-                      <div className="flex items-center gap-2.5">
-                        <h3 className="text-base font-semibold text-white">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base font-semibold text-stone-900">
                           {shop.shopName}
                         </h3>
-                        <span className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-zinc-300">
+                        <span className="rounded border border-stone-200 bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-stone-600">
                           {shop.plan}
                         </span>
                       </div>
-                      <div className="mt-1 font-mono text-xs text-zinc-500">
+                      <div className="mt-1 font-mono text-xs text-stone-500">
                         /s/{shop.slug}
                         {shop.ssmNumber ? ` • SSM ${shop.ssmNumber}` : ""}
                       </div>
                       {shop.address && (
-                        <div className="mt-1 text-xs text-zinc-400">
+                        <div className="mt-1 text-xs text-stone-500">
                           {shop.address}
                         </div>
                       )}
                     </div>
                   </div>
-                  <div className="text-right font-mono text-xs tabular-nums text-zinc-400">
+                  <div className="text-right font-mono text-xs tabular-nums text-stone-500">
                     <div>{shop.barberCount} barbers</div>
                     <div>{shop.queueCount} queued</div>
                   </div>
                 </div>
 
-                <div className="mt-5 flex flex-wrap gap-2 border-t border-zinc-800/80 pt-4">
+                <div className="mt-5 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
                   <Link
                     href={`/s/${shop.slug}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
                   >
                     <Scissors className="h-3.5 w-3.5" />
                     Customer QR
                   </Link>
                   <Link
                     href={`/s/${shop.slug}/admin`}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
                   >
-                    <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-400" />
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-stone-500" />
                     Console
                   </Link>
                   <Link
                     href={`/s/${shop.slug}/display`}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
                   >
-                    <Monitor className="h-3.5 w-3.5 text-zinc-400" />
+                    <Monitor className="h-3.5 w-3.5 text-stone-500" />
                     Queue Board
                   </Link>
                 </div>
@@ -271,14 +276,14 @@ export default function SaasLandingPage() {
 
         {/* Pricing */}
         <section id="pricing" className="space-y-8">
-          <div className="border-b border-zinc-800 pb-4">
-            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+          <div className="border-b border-stone-200 pb-4">
+            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
               Software-Only Subscriptions
             </div>
-            <h2 className="mt-1 text-xl font-semibold text-white">
+            <h2 className="mt-1 text-xl font-semibold text-stone-900">
               Transparent Monthly Plans
             </h2>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-stone-500">
               100% cloud software — no iPad, TV, or hardware supplied. Run on any
               device with a web browser.
             </p>
@@ -290,38 +295,38 @@ export default function SaasLandingPage() {
                 key={plan.name}
                 className={`flex flex-col justify-between rounded-xl border p-6 ${
                   plan.highlight
-                    ? "border-[#C8A45D]/60 bg-zinc-900/80"
-                    : "border-zinc-800 bg-zinc-900/40"
+                    ? "border-[#113C2D] bg-white shadow-sm"
+                    : "border-stone-200 bg-white"
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <h3 className="text-base font-semibold text-white">
+                    <h3 className="text-base font-semibold text-stone-900">
                       {plan.name}
                     </h3>
                     {plan.highlight && (
-                      <span className="rounded border border-[#C8A45D]/40 bg-[#C8A45D]/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[#C8A45D]">
+                      <span className="rounded bg-[#113C2D]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#113C2D]">
                         Recommended
                       </span>
                     )}
                   </div>
                   <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-3xl font-semibold tracking-tight tabular-nums text-white">
+                    <span className="text-3xl font-bold tracking-tight tabular-nums text-stone-900">
                       {plan.price}
                     </span>
-                    <span className="text-xs text-zinc-500">{plan.period}</span>
+                    <span className="text-xs text-stone-500">{plan.period}</span>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                  <p className="mt-2 text-xs leading-relaxed text-stone-500">
                     {plan.desc}
                   </p>
 
-                  <ul className="mt-5 space-y-2.5 border-t border-zinc-800 pt-5">
+                  <ul className="mt-5 space-y-2.5 border-t border-stone-100 pt-5">
                     {plan.features.map((feat) => (
                       <li
                         key={feat}
-                        className="flex items-center gap-2 text-xs text-zinc-300"
+                        className="flex items-center gap-2 text-xs text-stone-700"
                       >
-                        <Check className="h-3.5 w-3.5 shrink-0 text-[#C8A45D]" />
+                        <Check className="h-3.5 w-3.5 shrink-0 text-[#113C2D]" />
                         {feat}
                       </li>
                     ))}
@@ -332,8 +337,8 @@ export default function SaasLandingPage() {
                   href={`/onboarding?plan=${plan.name.toLowerCase()}`}
                   className={`mt-6 inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-xs font-semibold transition ${
                     plan.highlight
-                      ? "bg-white text-zinc-950 hover:bg-zinc-200"
-                      : "border border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
+                      ? "bg-[#113C2D] text-white hover:bg-[#0C2C21]"
+                      : "border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100"
                   }`}
                 >
                   Select {plan.name}

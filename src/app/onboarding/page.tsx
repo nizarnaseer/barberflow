@@ -108,26 +108,26 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 px-4 py-12 text-zinc-100 sm:px-6">
+    <div className="min-h-screen bg-[#F7F6F2] px-4 py-12 text-stone-900 sm:px-6">
       <div className="mx-auto max-w-2xl space-y-6">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-zinc-100"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 transition hover:text-stone-900"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to BarberFlow
+          Back to Barbers
         </Link>
 
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-8">
-          <div className="mb-6 flex items-center gap-3 border-b border-zinc-800 pb-5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-[#C8A45D]">
+        <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
+          <div className="mb-6 flex items-center gap-3 border-b border-stone-200 pb-5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#113C2D] text-white">
               <Scissors className="h-4 w-4" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold text-white">
+              <h1 className="text-lg font-semibold text-stone-900">
                 Register Barbershop Workspace
               </h1>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-stone-500">
                 Submit your shop logo, SSM business registration, and branch
                 details to activate your QR queue system.
               </p>
@@ -135,13 +135,12 @@ export default function OnboardingPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Logo Upload */}
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              <label className="mb-1.5 block text-xs font-medium text-stone-700">
                 Barbershop Logo *
               </label>
               <div className="flex items-center gap-4">
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
                   {logoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -150,14 +149,14 @@ export default function OnboardingPage() {
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <ImageIcon className="h-6 w-6 text-zinc-600" />
+                    <ImageIcon className="h-6 w-6 text-stone-400" />
                   )}
                 </div>
-                <label className="flex flex-1 cursor-pointer items-center justify-between rounded-lg border border-dashed border-zinc-700 bg-zinc-950 px-4 py-3 text-xs text-zinc-400 transition hover:border-zinc-500 hover:text-zinc-200">
+                <label className="flex flex-1 cursor-pointer items-center justify-between rounded-lg border border-dashed border-stone-300 bg-stone-50 px-4 py-3 text-xs text-stone-600 transition hover:border-stone-400 hover:text-stone-900">
                   <span className="truncate">
                     {logoName || "Upload PNG, JPG, or SVG (max 2 MB)"}
                   </span>
-                  <span className="ml-3 inline-flex shrink-0 items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-200">
+                  <span className="ml-3 inline-flex shrink-0 items-center gap-1.5 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700">
                     <Upload className="h-3 w-3" />
                     Choose File
                   </span>
@@ -171,10 +170,9 @@ export default function OnboardingPage() {
               </div>
             </div>
 
-            {/* Shop Name & Slug */}
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">
                   Barbershop Name *
                 </label>
                 <input
@@ -183,16 +181,16 @@ export default function OnboardingPage() {
                   value={shopName}
                   onChange={(e) => handleNameChange(e.target.value)}
                   placeholder="e.g. Fade House KL"
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">
                   Workspace URL *
                 </label>
-                <div className="flex items-center rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm">
-                  <span className="font-mono text-xs text-zinc-500">/s/</span>
+                <div className="flex items-center rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm">
+                  <span className="font-mono text-xs text-stone-400">/s/</span>
                   <input
                     type="text"
                     required
@@ -202,16 +200,15 @@ export default function OnboardingPage() {
                       setSlug(e.target.value);
                     }}
                     placeholder="fade-house-kl"
-                    className="ml-1 w-full bg-transparent font-mono text-xs text-zinc-100 focus:outline-none"
+                    className="ml-1 w-full bg-transparent font-mono text-xs text-stone-900 focus:outline-none"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Owner / Contact Name & Phone */}
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">
                   Owner / Contact Name *
                 </label>
                 <input
@@ -220,11 +217,11 @@ export default function OnboardingPage() {
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
                   placeholder="e.g. Ahmad Syafiq"
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">
                   Business Phone Number *
                 </label>
                 <input
@@ -233,15 +230,14 @@ export default function OnboardingPage() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="e.g. 012-3456789"
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
                 />
               </div>
             </div>
 
-            {/* SSM Name & SSM Number */}
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">
                   SSM Registered Name *
                 </label>
                 <input
@@ -250,11 +246,11 @@ export default function OnboardingPage() {
                   value={ssmName}
                   onChange={(e) => setSsmName(e.target.value)}
                   placeholder="e.g. Fade House Enterprise"
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">
                   SSM Registration Number *
                 </label>
                 <input
@@ -263,14 +259,13 @@ export default function OnboardingPage() {
                   value={ssmNumber}
                   onChange={(e) => setSsmNumber(e.target.value)}
                   placeholder="e.g. 202401012345 (003456789-K)"
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 font-mono text-xs text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 font-mono text-xs text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
                 />
               </div>
             </div>
 
-            {/* Shop Address */}
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              <label className="mb-1.5 block text-xs font-medium text-stone-700">
                 Shop Address *
               </label>
               <textarea
@@ -279,14 +274,13 @@ export default function OnboardingPage() {
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="e.g. No. 18, Jalan Bukit Bintang, 55100 Kuala Lumpur"
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+                className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
               />
             </div>
 
-            {/* Operations Defaults */}
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">
                   Default Cut Time (min)
                 </label>
                 <input
@@ -295,17 +289,17 @@ export default function OnboardingPage() {
                   step={5}
                   value={defaultDurationMin}
                   onChange={(e) => setDefaultDurationMin(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm tabular-nums text-white focus:border-zinc-500 focus:outline-none"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">
                   Currency
                 </label>
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white focus:border-zinc-500 focus:outline-none"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
                 >
                   <option value="RM">MYR (RM)</option>
                   <option value="$">USD ($)</option>
@@ -313,7 +307,7 @@ export default function OnboardingPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">
                   Plan
                 </label>
                 <select
@@ -321,7 +315,7 @@ export default function OnboardingPage() {
                   onChange={(e) =>
                     setPlan(e.target.value as "starter" | "pro" | "enterprise")
                   }
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white focus:border-zinc-500 focus:outline-none"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
                 >
                   <option value="starter">Starter (RM 49/mo)</option>
                   <option value="pro">Pro (RM 99/mo)</option>
@@ -331,7 +325,7 @@ export default function OnboardingPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              <label className="mb-1.5 block text-xs font-medium text-stone-700">
                 Initial Barbers (comma-separated)
               </label>
               <input
@@ -339,12 +333,12 @@ export default function OnboardingPage() {
                 value={barberNames}
                 onChange={(e) => setBarberNames(e.target.value)}
                 placeholder="e.g. Ali, Hafiz, Johan"
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+                className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
               />
             </div>
 
             {error && (
-              <div className="flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
+              <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 {error}
               </div>
@@ -353,9 +347,11 @@ export default function OnboardingPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-50"
+              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#113C2D] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
             >
-              {submitting ? "Creating Workspace..." : "Create Barbershop Account"}
+              {submitting
+                ? "Creating Workspace..."
+                : "Create Barbershop Account"}
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>

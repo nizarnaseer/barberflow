@@ -27,7 +27,7 @@ export async function POST(
         "payment_method_types[1]": "fpx",
         "line_items[0][price_data][currency]": "myr",
         "line_items[0][price_data][unit_amount]": String(amountCents),
-        "line_items[0][price_data][product_data][name]": `BarberFlow ${state.settings.plan.toUpperCase()} Plan (${state.settings.shopName})`,
+        "line_items[0][price_data][product_data][name]": `Barbers ${state.settings.plan.toUpperCase()} Plan (${state.settings.shopName})`,
         "line_items[0][quantity]": "1",
         success_url: `${origin}/s/${slug}/admin?billing=success`,
         cancel_url: `${origin}/s/${slug}/billing?cancelled=1`,

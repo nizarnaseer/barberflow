@@ -27,8 +27,8 @@ export default function SaasBillingPage({
 
   if (loading || !state) {
     return (
-      <div className="min-h-screen bg-zinc-950 p-12 text-center text-xs text-zinc-500">
-        Loading SaaS Checkout...
+      <div className="min-h-screen bg-[#F7F6F2] p-12 text-center text-xs text-stone-500">
+        Loading Barbers Checkout...
       </div>
     );
   }
@@ -68,38 +68,38 @@ export default function SaasBillingPage({
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 px-4 py-12 text-zinc-100 sm:px-6">
+    <div className="min-h-screen bg-[#F7F6F2] px-4 py-12 text-stone-900 sm:px-6">
       <div className="mx-auto max-w-lg space-y-6">
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-8">
-          <div className="border-b border-zinc-800 pb-5">
-            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#C8A45D]">
-              BarberFlow SaaS Checkout
+        <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
+          <div className="border-b border-stone-200 pb-5">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#113C2D]">
+              Barbers SaaS Checkout
             </div>
-            <h1 className="mt-1 text-xl font-semibold text-white">
+            <h1 className="mt-1 text-xl font-semibold text-stone-900">
               Activate {settings.shopName}
             </h1>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-stone-500">
               SSM: {settings.ssmName} ({settings.ssmNumber}) • Software-only
               monthly subscription.
             </p>
           </div>
 
-          <div className="my-6 flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 p-4">
+          <div className="my-6 flex items-center justify-between rounded-lg border border-stone-200 bg-stone-50 p-4">
             <div>
-              <div className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+              <div className="text-xs font-semibold uppercase tracking-wider text-stone-700">
                 {settings.plan} Plan
               </div>
-              <div className="text-[11px] text-zinc-500">
+              <div className="text-[11px] text-stone-500">
                 Billed monthly • Cancel anytime
               </div>
             </div>
-            <div className="font-mono text-2xl font-semibold tabular-nums text-white">
+            <div className="font-mono text-2xl font-bold tabular-nums text-stone-900">
               {price}
             </div>
           </div>
 
           <div className="space-y-3">
-            <div className="text-xs font-medium text-zinc-300">
+            <div className="text-xs font-medium text-stone-700">
               Select Payment Method (Malaysia)
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -108,14 +108,14 @@ export default function SaasBillingPage({
                 onClick={() => setMethod("fpx")}
                 className={`flex items-center gap-2.5 rounded-lg border p-3.5 text-left text-xs font-medium transition ${
                   method === "fpx"
-                    ? "border-[#C8A45D] bg-zinc-900 text-white"
-                    : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700"
+                    ? "border-[#113C2D] bg-[#113C2D]/5 text-stone-900"
+                    : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
                 }`}
               >
-                <Building2 className="h-4 w-4 text-[#C8A45D]" />
+                <Building2 className="h-4 w-4 text-[#113C2D]" />
                 <div>
                   <div>FPX Online Banking</div>
-                  <div className="text-[10px] text-zinc-500">
+                  <div className="text-[10px] text-stone-500">
                     Maybank2u, CIMB, RHB, Public
                   </div>
                 </div>
@@ -126,14 +126,14 @@ export default function SaasBillingPage({
                 onClick={() => setMethod("card")}
                 className={`flex items-center gap-2.5 rounded-lg border p-3.5 text-left text-xs font-medium transition ${
                   method === "card"
-                    ? "border-[#C8A45D] bg-zinc-900 text-white"
-                    : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700"
+                    ? "border-[#113C2D] bg-[#113C2D]/5 text-stone-900"
+                    : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
                 }`}
               >
-                <CreditCard className="h-4 w-4 text-sky-400" />
+                <CreditCard className="h-4 w-4 text-sky-700" />
                 <div>
                   <div>Stripe MY (Card)</div>
-                  <div className="text-[10px] text-zinc-500">
+                  <div className="text-[10px] text-stone-500">
                     Visa / Mastercard auto-debit
                   </div>
                 </div>
@@ -142,7 +142,7 @@ export default function SaasBillingPage({
           </div>
 
           {error && (
-            <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
+            <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
               <AlertCircle className="h-4 w-4 shrink-0" />
               {error}
             </div>
@@ -152,23 +152,23 @@ export default function SaasBillingPage({
             type="button"
             onClick={handleCheckout}
             disabled={processing}
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-50"
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#113C2D] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
           >
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <CheckCircle2 className="h-4 w-4" />
             {processing
               ? "Processing..."
               : `Pay ${price} & Activate Workspace`}
             <ArrowRight className="h-4 w-4" />
           </button>
 
-          <div className="mt-4 flex items-center justify-between text-[11px] text-zinc-500">
+          <div className="mt-4 flex items-center justify-between text-[11px] text-stone-500">
             <span className="inline-flex items-center gap-1">
               <ShieldCheck className="h-3.5 w-3.5" />
               Secured by Stripe MY / FPX
             </span>
             <Link
               href={`/s/${slug}/admin`}
-              className="text-zinc-400 hover:text-white"
+              className="text-stone-600 hover:text-stone-900"
             >
               Skip to Console (Demo)
             </Link>

@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Scissors, SlidersHorizontal, Monitor, QrCode, ChevronLeft } from "lucide-react";
+import {
+  Scissors,
+  SlidersHorizontal,
+  Monitor,
+  QrCode,
+  ChevronLeft,
+} from "lucide-react";
 
 interface TopNavProps {
   slug: string;
@@ -29,19 +35,19 @@ export function TopNav({
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            title="BarberFlow Platform"
-            className="hidden items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200 sm:inline-flex"
+            title="Barbers Platform"
+            className="hidden items-center gap-1 rounded-md border border-stone-200 bg-stone-50 px-2 py-1 text-[11px] font-medium text-stone-600 transition hover:border-stone-300 hover:text-stone-900 sm:inline-flex"
           >
             <ChevronLeft className="h-3 w-3" />
-            Platform
+            Barbers
           </Link>
           <Link href={base} className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 text-[#C8A45D]">
+            <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100 text-[#113C2D]">
               {logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -54,13 +60,13 @@ export function TopNav({
               )}
             </div>
             <div>
-              <div className="text-sm font-semibold tracking-tight text-zinc-100">
+              <div className="text-sm font-semibold tracking-tight text-stone-900">
                 {shopName}
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+              <div className="flex items-center gap-1.5 text-[11px] text-stone-500">
                 <span
                   className={`inline-block h-1.5 w-1.5 rounded-full ${
-                    connected ? "bg-emerald-500" : "bg-zinc-500"
+                    connected ? "bg-emerald-600" : "bg-stone-400"
                   }`}
                 />
                 <span>{connected ? "Connected" : "Reconnecting"}</span>
@@ -79,8 +85,8 @@ export function TopNav({
                 href={item.href}
                 className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition sm:px-3 ${
                   active
-                    ? "bg-zinc-100 text-zinc-950"
-                    : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
+                    ? "bg-[#113C2D] text-white"
+                    : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -92,9 +98,9 @@ export function TopNav({
             <button
               type="button"
               onClick={onOpenQr}
-              className="ml-1 flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 sm:px-3"
+              className="ml-1 flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50 sm:px-3"
             >
-              <QrCode className="h-3.5 w-3.5 text-[#C8A45D]" />
+              <QrCode className="h-3.5 w-3.5 text-[#113C2D]" />
               <span className="hidden sm:inline">Counter QR</span>
             </button>
           )}

@@ -47,7 +47,6 @@ export default function TenantAdminPage({
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Staff PIN lock
   const [unlocked, setUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
@@ -55,7 +54,7 @@ export default function TenantAdminPage({
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      if (sessionStorage.getItem(`barberflow_pin_${slug}`) === "1") {
+      if (sessionStorage.getItem(`barbers_pin_${slug}`) === "1") {
         setUnlocked(true);
       }
     }
@@ -100,7 +99,7 @@ export default function TenantAdminPage({
         setPinError("Incorrect staff PIN.");
         return;
       }
-      sessionStorage.setItem(`barberflow_pin_${slug}`, "1");
+      sessionStorage.setItem(`barbers_pin_${slug}`, "1");
       setUnlocked(true);
       setPinInput("");
     } catch {
@@ -111,7 +110,7 @@ export default function TenantAdminPage({
   };
 
   const handleLockConsole = () => {
-    sessionStorage.removeItem(`barberflow_pin_${slug}`);
+    sessionStorage.removeItem(`barbers_pin_${slug}`);
     setUnlocked(false);
   };
 
@@ -282,7 +281,7 @@ export default function TenantAdminPage({
       body: JSON.stringify({
         name: newBarberName.trim(),
         specialty: newBarberSpecialty.trim() || "Master Barber",
-        avatarColor: "#C8A45D",
+        avatarColor: "#113C2D",
         isOnDuty: true,
       }),
     });
@@ -338,15 +337,15 @@ export default function TenantAdminPage({
 
   if (notFound) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 p-6 text-center text-zinc-200">
-        <h1 className="text-xl font-semibold text-white">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F6F2] p-6 text-center text-stone-800">
+        <h1 className="text-xl font-semibold text-stone-900">
           Workspace Not Found
         </h1>
         <Link
           href="/"
-          className="mt-5 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950"
+          className="mt-5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white"
         >
-          Return to BarberFlow
+          Return to Barbers
         </Link>
       </div>
     );
@@ -354,9 +353,9 @@ export default function TenantAdminPage({
 
   if (loading || !state) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-200">
+      <div className="min-h-screen bg-[#F7F6F2] text-stone-800">
         <TopNav slug={slug} />
-        <div className="mx-auto max-w-6xl px-4 py-16 text-center text-xs text-zinc-500">
+        <div className="mx-auto max-w-6xl px-4 py-16 text-center text-xs text-stone-500">
           Loading operations console...
         </div>
       </div>
@@ -379,7 +378,7 @@ export default function TenantAdminPage({
 
   if (!unlocked) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-100">
+      <div className="min-h-screen bg-[#F7F6F2] text-stone-900">
         <TopNav
           slug={slug}
           shopName={settings.shopName}
@@ -387,17 +386,18 @@ export default function TenantAdminPage({
           connected={connected}
         />
         <div className="mx-auto flex max-w-md flex-col items-center px-4 py-20">
-          <div className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-8">
+          <div className="w-full rounded-xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
             <div className="mb-5 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-[#C8A45D]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#113C2D] text-white">
                 <Lock className="h-4 w-4" />
               </div>
               <div>
-                <h1 className="text-base font-semibold text-white">
+                <h1 className="text-base font-semibold text-stone-900">
                   Staff PIN Required
                 </h1>
-                <p className="text-xs text-zinc-400">
-                  Enter staff PIN to access {settings.shopName} console & sales.
+                <p className="text-xs text-stone-500">
+                  Enter staff PIN to access {settings.shopName} console &amp;
+                  sales.
                 </p>
               </div>
             </div>
@@ -409,17 +409,17 @@ export default function TenantAdminPage({
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
                 placeholder="Enter PIN (demo: 1234)"
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-center font-mono text-lg tracking-[0.3em] text-white focus:border-zinc-500 focus:outline-none"
+                className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-center font-mono text-lg tracking-[0.3em] text-stone-900 focus:border-[#113C2D] focus:outline-none"
               />
               {pinError && (
-                <div className="text-center text-xs text-rose-400">
+                <div className="text-center text-xs text-rose-600">
                   {pinError}
                 </div>
               )}
               <button
                 type="submit"
                 disabled={verifyingPin}
-                className="w-full rounded-lg bg-white py-2.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-50"
+                className="w-full rounded-lg bg-[#113C2D] py-2.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
               >
                 {verifyingPin ? "Verifying..." : "Unlock Console"}
               </button>
@@ -431,7 +431,7 @@ export default function TenantAdminPage({
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-20 text-zinc-100">
+    <div className="min-h-screen bg-[#F7F6F2] pb-20 text-stone-900">
       <TopNav
         slug={slug}
         shopName={settings.shopName}
@@ -441,14 +441,14 @@ export default function TenantAdminPage({
       />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 pt-6 sm:px-6">
-        <div className="flex flex-col justify-between gap-4 border-b border-zinc-800 pb-5 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-4 border-b border-stone-200 pb-5 sm:flex-row sm:items-center">
           <div>
-            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
               Operations Console • {settings.plan.toUpperCase()} (
               {settings.subscriptionStatus})
             </div>
-            <h1 className="mt-0.5 text-xl font-semibold text-white">
-              Floor, Services & Settings
+            <h1 className="mt-0.5 text-xl font-semibold text-stone-900">
+              Floor, Services &amp; Settings
             </h1>
           </div>
 
@@ -458,8 +458,8 @@ export default function TenantAdminPage({
               onClick={() => setTab("floor")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                 tab === "floor"
-                  ? "bg-white text-zinc-950"
-                  : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                  ? "bg-[#113C2D] text-white"
+                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
               }`}
             >
               <Users className="h-3.5 w-3.5" />
@@ -470,8 +470,8 @@ export default function TenantAdminPage({
               onClick={() => setTab("services")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                 tab === "services"
-                  ? "bg-white text-zinc-950"
-                  : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                  ? "bg-[#113C2D] text-white"
+                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
               }`}
             >
               <Scissors className="h-3.5 w-3.5" />
@@ -482,8 +482,8 @@ export default function TenantAdminPage({
               onClick={() => setTab("customers")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                 tab === "customers"
-                  ? "bg-white text-zinc-950"
-                  : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                  ? "bg-[#113C2D] text-white"
+                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
               }`}
             >
               <MessageCircle className="h-3.5 w-3.5" />
@@ -494,8 +494,8 @@ export default function TenantAdminPage({
               onClick={() => setTab("barbers")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                 tab === "barbers"
-                  ? "bg-white text-zinc-950"
-                  : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                  ? "bg-[#113C2D] text-white"
+                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
               }`}
             >
               <Settings className="h-3.5 w-3.5" />
@@ -505,7 +505,7 @@ export default function TenantAdminPage({
               type="button"
               onClick={handleLockConsole}
               title="Lock Console"
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-400 hover:text-white"
+              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-500 hover:text-stone-900"
             >
               <Lock className="h-3.5 w-3.5" />
             </button>
@@ -513,13 +513,13 @@ export default function TenantAdminPage({
         </div>
 
         {toast && (
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-300">
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">
             <CheckCircle2 className="h-4 w-4" />
             {toast}
           </div>
         )}
         {error && (
-          <div className="flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300">
+          <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700">
             <AlertCircle className="h-4 w-4" />
             {error}
           </div>
@@ -528,42 +528,42 @@ export default function TenantAdminPage({
         {tab === "floor" && (
           <div className="space-y-8">
             <div className="grid gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+              <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+                <div className="text-[11px] uppercase tracking-wider text-stone-500">
                   Today&apos;s Total Revenue
                 </div>
-                <div className="mt-1 text-2xl font-semibold tabular-nums text-[#C8A45D]">
+                <div className="mt-1 text-2xl font-bold tabular-nums text-[#113C2D]">
                   {settings.currency} {todayRevenue.toFixed(2)}
                 </div>
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+              <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+                <div className="text-[11px] uppercase tracking-wider text-stone-500">
                   Cash Sales
                 </div>
-                <div className="mt-1 text-2xl font-semibold tabular-nums text-emerald-400">
+                <div className="mt-1 text-2xl font-bold tabular-nums text-emerald-700">
                   {settings.currency} {todayCashRevenue.toFixed(2)}
                 </div>
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+              <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+                <div className="text-[11px] uppercase tracking-wider text-stone-500">
                   DuitNow QR Sales
                 </div>
-                <div className="mt-1 text-2xl font-semibold tabular-nums text-white">
+                <div className="mt-1 text-2xl font-bold tabular-nums text-stone-900">
                   {settings.currency} {todayQrRevenue.toFixed(2)}
                 </div>
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+              <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+                <div className="text-[11px] uppercase tracking-wider text-stone-500">
                   Paid Cuts Today
                 </div>
-                <div className="mt-1 text-2xl font-semibold tabular-nums text-zinc-200">
+                <div className="mt-1 text-2xl font-bold tabular-nums text-stone-700">
                   {todayPaidCount}
                 </div>
               </div>
             </div>
 
             <section className="space-y-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
                 Active Chairs
               </h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -574,22 +574,22 @@ export default function TenantAdminPage({
                   return (
                     <div
                       key={barber.id}
-                      className={`flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 ${
+                      className={`flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-4 shadow-xs ${
                         !barber.isOnDuty ? "opacity-50" : ""
                       }`}
                     >
                       <div>
                         <div className="flex items-center justify-between">
-                          <div className="text-sm font-semibold text-white">
+                          <div className="text-sm font-semibold text-stone-900">
                             {barber.name}
                           </div>
                           <span
                             className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
                               !barber.isOnDuty
-                                ? "border-zinc-700 bg-zinc-800 text-zinc-400"
+                                ? "border-stone-200 bg-stone-100 text-stone-500"
                                 : barber.isBusy
-                                  ? "border-rose-500/30 bg-rose-500/10 text-rose-400"
-                                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                                  ? "border-rose-200 bg-rose-50 text-rose-700"
+                                  : "border-emerald-200 bg-emerald-50 text-emerald-700"
                             }`}
                           >
                             {!barber.isOnDuty
@@ -601,21 +601,21 @@ export default function TenantAdminPage({
                         </div>
 
                         {barber.isBusy && barber.currentJob ? (
-                          <div className="mt-3 rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-xs">
-                            <div className="font-mono font-semibold text-[#C8A45D]">
+                          <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs">
+                            <div className="font-mono font-semibold text-[#113C2D]">
                               #{barber.currentJob.ticketCode} •{" "}
                               {barber.currentJob.customerName}
                             </div>
-                            <div className="mt-0.5 text-zinc-300">
+                            <div className="mt-0.5 text-stone-700">
                               {barber.currentJob.serviceNames}
                             </div>
-                            <div className="mt-1.5 flex items-center gap-1 tabular-nums text-zinc-500">
+                            <div className="mt-1.5 flex items-center gap-1 tabular-nums text-stone-500">
                               <Clock className="h-3 w-3" />~
                               {barber.remainingMin}m remaining
                             </div>
                           </div>
                         ) : (
-                          <div className="mt-3 rounded-lg border border-zinc-800/60 bg-zinc-950/60 p-3 text-xs text-zinc-500">
+                          <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs text-stone-500">
                             {barber.isOnDuty
                               ? "Chair open for next customer."
                               : "Currently off duty."}
@@ -630,10 +630,10 @@ export default function TenantAdminPage({
                             onClick={() =>
                               setCheckoutBooking(barber.currentJob!)
                             }
-                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            Complete & Checkout
+                            Complete &amp; Checkout
                           </button>
                         ) : nextForBarber && barber.isOnDuty ? (
                           <button
@@ -645,7 +645,7 @@ export default function TenantAdminPage({
                                 barber.id
                               )
                             }
-                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-900 transition hover:bg-stone-50"
                           >
                             <Play className="h-3.5 w-3.5" />
                             Start #{nextForBarber.ticketCode}
@@ -659,34 +659,34 @@ export default function TenantAdminPage({
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
                 Walk-In Queue ({queue.length})
               </h2>
               {queue.length === 0 ? (
-                <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 p-8 text-center text-xs text-zinc-500">
+                <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
                   No customers currently waiting.
                 </div>
               ) : (
-                <div className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+                <div className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
                   {queue.map((ticket) => (
                     <div
                       key={ticket.id}
                       className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center"
                     >
                       <div className="flex items-center gap-4">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-950 font-mono text-xs font-semibold text-[#C8A45D]">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-stone-50 font-mono text-xs font-semibold text-[#113C2D]">
                           #{ticket.ticketCode}
                         </div>
                         <div>
-                          <div className="text-sm font-semibold text-white">
+                          <div className="text-sm font-semibold text-stone-900">
                             {ticket.customerName}{" "}
                             {ticket.customerPhone && (
-                              <span className="text-xs font-normal text-zinc-500">
+                              <span className="text-xs font-normal text-stone-500">
                                 ({ticket.customerPhone})
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-zinc-400">
+                          <div className="text-xs text-stone-500">
                             {ticket.serviceNames} •{" "}
                             <span className="tabular-nums">
                               {ticket.totalDurationMin}m
@@ -709,7 +709,7 @@ export default function TenantAdminPage({
                               e.target.value ? Number(e.target.value) : null
                             )
                           }
-                          className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-200 focus:border-zinc-600 focus:outline-none"
+                          className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-700 focus:border-[#113C2D] focus:outline-none"
                         >
                           <option value="">Any Barber</option>
                           {barbers
@@ -730,7 +730,7 @@ export default function TenantAdminPage({
                               ticket.barberId
                             )
                           }
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
                         >
                           <Play className="h-3 w-3" />
                           Start
@@ -741,7 +741,7 @@ export default function TenantAdminPage({
                           onClick={() =>
                             handleBookingAction(ticket.id, "cancel")
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-400 hover:border-rose-500/40 hover:text-rose-400"
+                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs text-stone-500 hover:border-rose-300 hover:text-rose-700"
                         >
                           <XCircle className="h-3.5 w-3.5" />
                           Cancel
@@ -756,37 +756,37 @@ export default function TenantAdminPage({
             {/* Advance Pre-Bookings */}
             <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                  <Calendar className="h-3.5 w-3.5 text-[#C8A45D]" />
+                <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
+                  <Calendar className="h-3.5 w-3.5 text-[#113C2D]" />
                   Advance Pre-Bookings ({(preBookings ?? []).length})
                 </h2>
-                <span className="text-[11px] text-zinc-500">
+                <span className="text-[11px] text-stone-500">
                   Grace period: {settings.gracePeriodMin}m
                 </span>
               </div>
               {(preBookings ?? []).length === 0 ? (
-                <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 p-6 text-center text-xs text-zinc-500">
+                <div className="rounded-xl border border-stone-200 bg-white p-6 text-center text-xs text-stone-500">
                   No upcoming pre-booked slots.
                 </div>
               ) : (
-                <div className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+                <div className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
                   {(preBookings ?? []).map((pb) => (
                     <div
                       key={pb.id}
                       className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center"
                     >
                       <div className="flex items-center gap-4">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#C8A45D]/40 bg-zinc-950 font-mono text-xs font-semibold text-[#C8A45D]">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-stone-50 font-mono text-xs font-semibold text-[#113C2D]">
                           #{pb.ticketCode}
                         </div>
                         <div>
-                          <div className="text-sm font-semibold text-white">
+                          <div className="text-sm font-semibold text-stone-900">
                             {pb.customerName}{" "}
-                            <span className="font-mono text-xs font-normal text-zinc-400">
+                            <span className="font-mono text-xs font-normal text-stone-500">
                               ({pb.customerPhone})
                             </span>
                           </div>
-                          <div className="text-xs text-zinc-400">
+                          <div className="text-xs text-stone-500">
                             {pb.scheduledAt
                               ? new Date(pb.scheduledAt).toLocaleString(
                                   "en-MY",
@@ -803,7 +803,7 @@ export default function TenantAdminPage({
                           onClick={() =>
                             handleBookingAction(pb.id, "start", pb.barberId)
                           }
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
                         >
                           <Play className="h-3 w-3" />
                           Arrived / Start
@@ -811,7 +811,7 @@ export default function TenantAdminPage({
                         <button
                           type="button"
                           onClick={() => handleBookingAction(pb.id, "no_show")}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-300 hover:bg-rose-500/20"
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700 hover:bg-rose-100"
                         >
                           <AlertTriangle className="h-3 w-3" />
                           No-Show
@@ -827,13 +827,13 @@ export default function TenantAdminPage({
 
         {tab === "services" && (
           <div className="space-y-6">
-            <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-xs text-zinc-400">
+            <div className="rounded-lg border border-stone-200 bg-white px-4 py-3 text-xs text-stone-600">
               Adjust service durations (minutes) and prices below. Changes
               propagate immediately to the Customer QR page and wait-time
               estimates.
             </div>
 
-            <div className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+            <div className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
               {services.map((service) => {
                 const draft = getServiceDraft(service);
                 const isDirty = Boolean(editingServices[service.id]);
@@ -851,7 +851,7 @@ export default function TenantAdminPage({
                             name: e.target.value,
                           })
                         }
-                        className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-sm font-medium text-white focus:border-zinc-600 focus:outline-none"
+                        className="w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-stone-900 focus:border-[#113C2D] focus:outline-none"
                       />
                       <input
                         type="text"
@@ -862,7 +862,7 @@ export default function TenantAdminPage({
                           })
                         }
                         placeholder="Description"
-                        className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1 text-xs text-zinc-400 focus:border-zinc-600 focus:outline-none"
+                        className="w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-1 text-xs text-stone-600 focus:border-[#113C2D] focus:outline-none"
                       />
                     </div>
 
@@ -874,7 +874,7 @@ export default function TenantAdminPage({
                             durationMin: Math.max(5, draft.durationMin - 5),
                           })
                         }
-                        className="rounded-lg border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-400 hover:text-white"
+                        className="rounded-lg border border-stone-200 bg-stone-50 p-1.5 text-stone-600 hover:text-stone-900"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
@@ -888,9 +888,9 @@ export default function TenantAdminPage({
                             durationMin: Math.max(5, Number(e.target.value)),
                           })
                         }
-                        className="w-16 rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-center font-mono text-xs font-semibold tabular-nums text-[#C8A45D] focus:border-zinc-600 focus:outline-none"
+                        className="w-16 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-center font-mono text-xs font-semibold tabular-nums text-[#113C2D] focus:border-[#113C2D] focus:outline-none"
                       />
-                      <span className="text-xs text-zinc-500">min</span>
+                      <span className="text-xs text-stone-500">min</span>
                       <button
                         type="button"
                         onClick={() =>
@@ -898,14 +898,14 @@ export default function TenantAdminPage({
                             durationMin: draft.durationMin + 5,
                           })
                         }
-                        className="rounded-lg border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-400 hover:text-white"
+                        className="rounded-lg border border-stone-200 bg-stone-50 p-1.5 text-stone-600 hover:text-stone-900"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
                     </div>
 
                     <div className="flex items-center gap-2 lg:col-span-2">
-                      <span className="text-xs text-zinc-500">
+                      <span className="text-xs text-stone-500">
                         {settings.currency}
                       </span>
                       <input
@@ -917,7 +917,7 @@ export default function TenantAdminPage({
                             price: Number(e.target.value),
                           })
                         }
-                        className="w-20 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums text-white focus:border-zinc-600 focus:outline-none"
+                        className="w-20 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
                       />
                     </div>
 
@@ -931,8 +931,8 @@ export default function TenantAdminPage({
                         }
                         className={`rounded-md border px-2.5 py-1 text-[11px] font-medium ${
                           draft.isActive
-                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                            : "border-zinc-800 bg-zinc-950 text-zinc-500"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : "border-stone-200 bg-stone-100 text-stone-500"
                         }`}
                       >
                         {draft.isActive ? "Active" : "Hidden"}
@@ -942,8 +942,8 @@ export default function TenantAdminPage({
                         onClick={() => handleSaveService(service)}
                         className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                           isDirty
-                            ? "bg-white text-zinc-950 hover:bg-zinc-200"
-                            : "border border-zinc-800 bg-zinc-950 text-zinc-300 hover:bg-zinc-800"
+                            ? "bg-[#113C2D] text-white hover:bg-[#0C2C21]"
+                            : "border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
                         }`}
                       >
                         <Save className="h-3.5 w-3.5" />
@@ -954,7 +954,7 @@ export default function TenantAdminPage({
                         onClick={() =>
                           handleDeleteService(service.id, service.name)
                         }
-                        className="rounded-lg p-1.5 text-zinc-500 hover:text-rose-400"
+                        className="rounded-lg p-1.5 text-stone-400 hover:text-rose-600"
                         aria-label="Delete service"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -967,9 +967,11 @@ export default function TenantAdminPage({
 
             <form
               onSubmit={handleAddService}
-              className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-5"
+              className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
             >
-              <h3 className="text-sm font-semibold text-white">Add Service</h3>
+              <h3 className="text-sm font-semibold text-stone-900">
+                Add Service
+              </h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <input
                   type="text"
@@ -977,14 +979,14 @@ export default function TenantAdminPage({
                   placeholder="Service name"
                   value={newServiceName}
                   onChange={(e) => setNewServiceName(e.target.value)}
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
                 />
                 <input
                   type="text"
                   placeholder="Short description"
                   value={newServiceDesc}
                   onChange={(e) => setNewServiceDesc(e.target.value)}
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
                 />
                 <input
                   type="number"
@@ -993,7 +995,7 @@ export default function TenantAdminPage({
                   placeholder="Duration (min)"
                   value={newServiceDuration}
                   onChange={(e) => setNewServiceDuration(e.target.value)}
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs tabular-nums text-white focus:border-zinc-600 focus:outline-none"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
                 />
                 <input
                   type="number"
@@ -1001,12 +1003,12 @@ export default function TenantAdminPage({
                   placeholder={`Price (${settings.currency})`}
                   value={newServicePrice}
                   onChange={(e) => setNewServicePrice(e.target.value)}
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs tabular-nums text-white focus:border-zinc-600 focus:outline-none"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
                 />
                 <select
                   value={newServiceCategory}
                   onChange={(e) => setNewServiceCategory(e.target.value)}
-                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
                 >
                   <option value="Haircut">Haircut</option>
                   <option value="Beard">Beard</option>
@@ -1016,7 +1018,7 @@ export default function TenantAdminPage({
               </div>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Service
@@ -1027,15 +1029,17 @@ export default function TenantAdminPage({
 
         {tab === "customers" && (
           <div className="space-y-8">
-            <div className="flex flex-col justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 sm:flex-row sm:items-center">
-              <div className="text-xs text-zinc-400">
-                <strong className="text-zinc-200">
+            <div className="flex flex-col justify-between gap-4 rounded-xl border border-stone-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center">
+              <div className="text-xs text-stone-600">
+                <strong className="text-stone-900">
                   Automated Reminders Active:
                 </strong>{" "}
                 Pre-bookings automatically remind at{" "}
-                <span className="text-zinc-200">3h, 1h &amp; 30m before</span>.
-                30-day inactive customers receive:{" "}
-                <span className="italic text-zinc-300">
+                <span className="font-medium text-stone-900">
+                  3h, 1h &amp; 30m before
+                </span>
+                . 30-day inactive customers receive:{" "}
+                <span className="italic text-stone-700">
                   &ldquo;Hey, we didn&apos;t see you for a month — for sure your
                   hair is getting long enough!&rdquo;
                 </span>
@@ -1044,15 +1048,15 @@ export default function TenantAdminPage({
                 <button
                   type="button"
                   onClick={handleRunPreBookReminders}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
                 >
-                  <Clock className="h-3.5 w-3.5 text-[#C8A45D]" />
+                  <Clock className="h-3.5 w-3.5 text-[#113C2D]" />
                   Check 3h/1h/30m Due
                 </button>
                 <button
                   type="button"
                   onClick={() => handleRunMonthlyReminders(true)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#113C2D] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
                 >
                   <Bell className="h-3.5 w-3.5" />
                   Run Monthly Reminder
@@ -1061,12 +1065,12 @@ export default function TenantAdminPage({
             </div>
 
             {customers.length === 0 ? (
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 p-8 text-center text-xs text-zinc-500">
+              <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
                 No customer records yet. Numbers are saved automatically when
                 customers check in.
               </div>
             ) : (
-              <div className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+              <div className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
                 {customers.map((c) => {
                   const digits = c.phone.replace(/[^0-9]/g, "");
                   const waPhone = digits.startsWith("0")
@@ -1082,25 +1086,25 @@ export default function TenantAdminPage({
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-white">
+                          <span className="text-sm font-semibold text-stone-900">
                             {c.name}
                           </span>
                           <span
                             className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
                               c.marketingOptIn
-                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                                : "border-zinc-800 bg-zinc-950 text-zinc-500"
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                : "border-stone-200 bg-stone-50 text-stone-500"
                             }`}
                           >
                             {c.marketingOptIn ? "Promo Opt-In" : "Alerts Only"}
                           </span>
                           {c.noShowCount > 0 && (
-                            <span className="rounded border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-medium text-rose-400">
+                            <span className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
                               {c.noShowCount} No-Show
                             </span>
                           )}
                         </div>
-                        <div className="mt-0.5 font-mono text-xs text-zinc-400">
+                        <div className="mt-0.5 font-mono text-xs text-stone-500">
                           {c.phone} • {c.visitsCount} completed cut(s) •{" "}
                           {settings.currency} {c.totalSpent.toFixed(2)} spent
                         </div>
@@ -1110,7 +1114,7 @@ export default function TenantAdminPage({
                         href={`https://wa.me/${waPhone}?text=${waText}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100"
                       >
                         <MessageCircle className="h-3.5 w-3.5" />
                         WhatsApp Notify / Promo
@@ -1122,31 +1126,31 @@ export default function TenantAdminPage({
             )}
 
             <div className="space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
                 Automated WhatsApp / SMS Notification Log (
                 {(notifications ?? []).length})
               </h3>
               {(notifications ?? []).length === 0 ? (
-                <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 p-6 text-center text-xs text-zinc-500">
+                <div className="rounded-xl border border-stone-200 bg-white p-6 text-center text-xs text-stone-500">
                   No automated notifications triggered yet. Complete a cut or
                   run the monthly reminder above.
                 </div>
               ) : (
-                <div className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+                <div className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
                   {(notifications ?? []).map((n) => (
                     <div key={n.id} className="p-3.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-white">
+                        <span className="font-semibold text-stone-900">
                           {n.customerName}{" "}
-                          <span className="font-mono font-normal text-zinc-400">
+                          <span className="font-mono font-normal text-stone-500">
                             ({n.customerPhone})
                           </span>
                         </span>
-                        <span className="rounded border border-zinc-700 bg-zinc-950 px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-400">
+                        <span className="rounded border border-stone-200 bg-stone-50 px-2 py-0.5 font-mono text-[10px] uppercase text-stone-500">
                           {n.eventType} • {n.channel}
                         </span>
                       </div>
-                      <p className="mt-1 text-zinc-400">{n.message}</p>
+                      <p className="mt-1 text-stone-600">{n.message}</p>
                     </div>
                   ))}
                 </div>
@@ -1158,24 +1162,24 @@ export default function TenantAdminPage({
         {tab === "barbers" && (
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="space-y-4">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
                 Barbers
               </h2>
-              <div className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+              <div className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
                 {barbers.map((b) => (
                   <div
                     key={b.id}
                     className="flex items-center justify-between p-4"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-800 text-xs font-semibold text-zinc-200">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold text-stone-700">
                         {b.name.slice(0, 2).toUpperCase()}
                       </div>
                       <div>
-                        <div className="text-sm font-semibold text-white">
+                        <div className="text-sm font-semibold text-stone-900">
                           {b.name}
                         </div>
-                        <div className="text-xs text-zinc-500">
+                        <div className="text-xs text-stone-500">
                           {b.specialty}
                         </div>
                       </div>
@@ -1194,8 +1198,8 @@ export default function TenantAdminPage({
                       }
                       className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
                         b.isOnDuty
-                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                          : "border-zinc-800 bg-zinc-950 text-zinc-500"
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : "border-stone-200 bg-stone-100 text-stone-500"
                       }`}
                     >
                       {b.isOnDuty ? "On Duty" : "Off Duty"}
@@ -1206,9 +1210,9 @@ export default function TenantAdminPage({
 
               <form
                 onSubmit={handleAddBarber}
-                className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+                className="space-y-3 rounded-xl border border-stone-200 bg-white p-4 shadow-xs"
               >
-                <div className="text-xs font-semibold text-white">
+                <div className="text-xs font-semibold text-stone-900">
                   Add Barber
                 </div>
                 <div className="grid gap-2.5 sm:grid-cols-2">
@@ -1218,19 +1222,19 @@ export default function TenantAdminPage({
                     placeholder="Barber name"
                     value={newBarberName}
                     onChange={(e) => setNewBarberName(e.target.value)}
-                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                    className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
                   />
                   <input
                     type="text"
                     placeholder="Specialty"
                     value={newBarberSpecialty}
                     onChange={(e) => setNewBarberSpecialty(e.target.value)}
-                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                    className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   Add Barber
@@ -1240,35 +1244,35 @@ export default function TenantAdminPage({
 
             <form
               onSubmit={handleSaveSettings}
-              className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-5"
+              className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
                   Shop Configuration
                 </h2>
                 <Link
                   href={`/s/${slug}/billing`}
-                  className="text-xs font-medium text-[#C8A45D] hover:underline"
+                  className="text-xs font-semibold text-[#113C2D] hover:underline"
                 >
                   SaaS Billing ({settings.subscriptionStatus})
                 </Link>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs text-zinc-400">
+                <label className="mb-1.5 block text-xs text-stone-600">
                   Barbershop Name
                 </label>
                 <input
                   type="text"
                   value={shopNameInput ?? settings.shopName}
                   onChange={(e) => setShopNameInput(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white focus:border-zinc-600 focus:outline-none"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
                 />
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs text-zinc-400">
+                  <label className="mb-1.5 block text-xs text-stone-600">
                     Default Cut Duration (min)
                   </label>
                   <input
@@ -1277,25 +1281,25 @@ export default function TenantAdminPage({
                     step={5}
                     value={defaultDurInput ?? String(settings.defaultDurationMin)}
                     onChange={(e) => setDefaultDurInput(e.target.value)}
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm tabular-nums text-white focus:border-zinc-600 focus:outline-none"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs text-zinc-400">
+                  <label className="mb-1.5 block text-xs text-stone-600">
                     Opening Hours
                   </label>
                   <input
                     type="text"
                     value={openHoursInput ?? settings.openHours}
                     onChange={(e) => setOpenHoursInput(e.target.value)}
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white focus:border-zinc-600 focus:outline-none"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs text-zinc-400">
+                  <label className="mb-1.5 block text-xs text-stone-600">
                     No-Show Grace (min)
                   </label>
                   <input
@@ -1303,11 +1307,11 @@ export default function TenantAdminPage({
                     min={5}
                     value={gracePeriodInput ?? String(settings.gracePeriodMin)}
                     onChange={(e) => setGracePeriodInput(e.target.value)}
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm tabular-nums text-white focus:border-zinc-600 focus:outline-none"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs text-zinc-400">
+                  <label className="mb-1.5 block text-xs text-stone-600">
                     Staff PIN
                   </label>
                   <input
@@ -1315,13 +1319,13 @@ export default function TenantAdminPage({
                     value={adminPinInput ?? ""}
                     onChange={(e) => setAdminPinInput(e.target.value)}
                     placeholder="New PIN"
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-sm text-white focus:border-zinc-600 focus:outline-none"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs text-zinc-400">
+                <label className="mb-1.5 block text-xs text-stone-600">
                   Shop DuitNow QR (Direct Customer Payment)
                 </label>
                 <div className="flex items-center gap-3">
@@ -1330,21 +1334,21 @@ export default function TenantAdminPage({
                     <img
                       src={duitnowQrInput ?? settings.duitnowQrUrl}
                       alt="DuitNow QR"
-                      className="h-14 w-14 rounded-lg border border-zinc-700 bg-white object-contain p-1"
+                      className="h-14 w-14 rounded-lg border border-stone-200 bg-white object-contain p-1"
                     />
                   )}
                   <input
                     type="file"
                     accept="image/*"
                     onChange={handleDuitnowUpload}
-                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-300"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-700"
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
               >
                 <Save className="h-3.5 w-3.5" />
                 Save Configuration
@@ -1362,30 +1366,30 @@ export default function TenantAdminPage({
       />
 
       {checkoutBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-md rounded-xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/50 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-md rounded-xl border border-stone-200 bg-white p-6 shadow-xl">
             <button
               type="button"
               onClick={() => setCheckoutBooking(null)}
-              className="absolute right-4 top-4 rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              className="absolute right-4 top-4 rounded-lg p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
               aria-label="Close checkout"
             >
               <X className="h-4 w-4" />
             </button>
 
-            <div className="text-[11px] font-medium uppercase tracking-wider text-[#C8A45D]">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#113C2D]">
               Barbershop Checkout
             </div>
-            <h3 className="mt-1 text-lg font-semibold text-white">
+            <h3 className="mt-1 text-lg font-semibold text-stone-900">
               #{checkoutBooking.ticketCode} • {checkoutBooking.customerName}
             </h3>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-stone-500">
               {checkoutBooking.serviceNames}
             </p>
 
-            <div className="my-5 rounded-lg border border-zinc-800 bg-zinc-950 p-4 text-center">
-              <div className="text-xs text-zinc-500">Total Amount Due</div>
-              <div className="mt-1 font-mono text-3xl font-semibold tabular-nums text-white">
+            <div className="my-5 rounded-lg border border-stone-200 bg-stone-50 p-4 text-center">
+              <div className="text-xs text-stone-500">Total Amount Due</div>
+              <div className="mt-1 font-mono text-3xl font-bold tabular-nums text-stone-900">
                 {settings.currency} {checkoutBooking.totalPrice.toFixed(2)}
               </div>
 
@@ -1395,14 +1399,14 @@ export default function TenantAdminPage({
                   <img
                     src={settings.duitnowQrUrl}
                     alt="Shop DuitNow QR"
-                    className="h-44 w-44 rounded-lg bg-white object-contain p-2"
+                    className="h-44 w-44 rounded-lg border border-stone-200 bg-white object-contain p-2"
                   />
-                  <span className="mt-2 text-[11px] text-zinc-400">
+                  <span className="mt-2 text-[11px] text-stone-500">
                     Customer scans DuitNow QR to pay directly to your shop
                   </span>
                 </div>
               ) : (
-                <div className="mt-3 text-[11px] text-zinc-500">
+                <div className="mt-3 text-[11px] text-stone-500">
                   Tip: Upload your DuitNow QR in Settings to display it here.
                 </div>
               )}
@@ -1419,9 +1423,9 @@ export default function TenantAdminPage({
                     "cash"
                   )
                 }
-                className="flex flex-col items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 py-3.5 text-xs font-semibold text-white transition hover:border-emerald-500 hover:bg-emerald-500/10"
+                className="flex flex-col items-center gap-1.5 rounded-lg border border-stone-200 bg-white py-3.5 text-xs font-semibold text-stone-900 transition hover:border-emerald-500 hover:bg-emerald-50"
               >
-                <Banknote className="h-5 w-5 text-emerald-400" />
+                <Banknote className="h-5 w-5 text-emerald-700" />
                 Paid by Cash
               </button>
               <button
@@ -1434,9 +1438,9 @@ export default function TenantAdminPage({
                     "duitnow_qr"
                   )
                 }
-                className="flex flex-col items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 py-3.5 text-xs font-semibold text-white transition hover:border-[#C8A45D] hover:bg-[#C8A45D]/10"
+                className="flex flex-col items-center gap-1.5 rounded-lg border border-stone-200 bg-white py-3.5 text-xs font-semibold text-stone-900 transition hover:border-[#113C2D] hover:bg-[#113C2D]/5"
               >
-                <QrCode className="h-5 w-5 text-[#C8A45D]" />
+                <QrCode className="h-5 w-5 text-[#113C2D]" />
                 Paid by DuitNow QR
               </button>
             </div>
