@@ -169,6 +169,11 @@ async function initSchema(db: Client): Promise<void> {
       highlight INTEGER NOT NULL DEFAULT 0,
       sort_order INTEGER NOT NULL DEFAULT 0
     );
+
+    CREATE TABLE IF NOT EXISTS platform_config (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
   `);
 
   // Safe migrations for existing local DBs
@@ -1721,4 +1726,64 @@ export async function deleteShopBySlug(slug: string): Promise<void> {
     sql: "DELETE FROM shops WHERE slug = ?",
     args: [slug],
   });
+}
+
+export interface ToyyibPayConfig {
+  secretKey: string;
+  categoryCode: string;
+  sandbox: boolean;
+}
+
+export async function getToyyibPayConfig(): Promise<ToyyibPayConfig> {
+  const db = await getDb();
+  const res = await db.execute(
+    "SELECT key, value FROM platform_config WHERE key IN ('toyyibpay_secret_key', 'toyyibpay_category_code', 'toyyibpay_sandbox')"
+  );
+  const map = new Map<string, string>();
+  for (const r of res.rows) {
+    map.set(String(r.key), String(r.value));
+  }
+  const secretKey =
+    map.get("toyyibpay_secret_key") || process.env.TOYYIBPAY_SECRET_KEY || "";
+  const categoryCode =
+    map.get("toyyibpay_category_code") ||
+    process.env.TOYYIBPAY_CATEGORY_CODE ||
+    "";
+  const sandboxStr =
+    map.get("toyyibpay_sandbox") ?? process.env.TOYYIBPAY_SANDBOX ?? "false";
+
+  return {
+    secretKey,
+    categoryCode,
+    sandbox: sandboxStr === "true",
+  };
+}
+
+export async function saveToyyibPayConfig(input: {
+  secretKey?: string;
+  categoryCode: string;
+  sandbox: boolean;
+}): Promise<ToyyibPayConfig> {
+  const db = await getDb();
+  const current = await getToyyibPayConfig();
+  const nextSecret =
+    input.secretKey && input.secretKey.trim()
+      ? input.secretKey.trim()
+      : current.secretKey;
+
+  const entries: [string, string][] = [
+    ["toyyibpay_secret_key", nextSecret],
+    ["toyyibpay_category_code", input.categoryCode.trim()],
+    ["toyyibpay_sandbox", input.sandbox ? "true" : "false"],
+  ];
+
+  for (const [k, v] of entries) {
+    await db.execute({
+      sql: `INSERT INTO platform_config (key, value) VALUES (?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      args: [k, v],
+    });
+  }
+
+  return getToyyibPayConfig();
 }

@@ -1,12 +1,6 @@
 import { NextResponse } from "next/server";
-import { activateShopSubscription } from "@/lib/db";
+import { activateShopSubscription, getToyyibPayConfig } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
-
-function getToyyibPayBaseUrl(): string {
-  return process.env.TOYYIBPAY_SANDBOX === "true"
-    ? "https://dev.toyyibpay.com"
-    : "https://toyyibpay.com";
-}
 
 export async function POST(request: Request) {
   try {
@@ -25,14 +19,17 @@ export async function POST(request: Request) {
     }
 
     // Verify bill payment status directly with ToyyibPay API before activating
-    const secretKey = process.env.TOYYIBPAY_SECRET_KEY;
-    if (secretKey) {
+    const tp = await getToyyibPayConfig();
+    if (tp.secretKey) {
+      const baseUrl = tp.sandbox
+        ? "https://dev.toyyibpay.com"
+        : "https://toyyibpay.com";
       const verifyBody = new URLSearchParams({
         billCode,
         billpaymentStatus: "1",
       });
       const verifyRes = await fetch(
-        `${getToyyibPayBaseUrl()}/index.php/api/getBillTransactions`,
+        `${baseUrl}/index.php/api/getBillTransactions`,
         {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },

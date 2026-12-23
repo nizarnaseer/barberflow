@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import {
   deleteShopBySlug,
   getSaasPlans,
+  getToyyibPayConfig,
   listShops,
+  saveToyyibPayConfig,
   updateShopByPlatformAdmin,
   upsertSaasPlan,
 } from "@/lib/db";
@@ -16,9 +18,25 @@ function isAuthorizedPin(pin: string): boolean {
 }
 
 export async function GET() {
-  const [plans, shops] = await Promise.all([getSaasPlans(), listShops()]);
+  const [plans, shops, tp] = await Promise.all([
+    getSaasPlans(),
+    listShops(),
+    getToyyibPayConfig(),
+  ]);
   return NextResponse.json(
-    { plans, shops },
+    {
+      plans,
+      shops,
+      toyyibpay: {
+        configured: Boolean(tp.secretKey && tp.categoryCode),
+        hasSecretKey: Boolean(tp.secretKey),
+        secretKeyHint: tp.secretKey
+          ? `••••${tp.secretKey.slice(-4)}`
+          : "",
+        categoryCode: tp.categoryCode,
+        sandbox: tp.sandbox,
+      },
+    },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
@@ -70,6 +88,27 @@ export async function POST(request: Request) {
       await deleteShopBySlug(slug);
       const shops = await listShops();
       return NextResponse.json({ ok: true, shops });
+    }
+
+    if (action === "save_toyyibpay") {
+      const saved = await saveToyyibPayConfig({
+        secretKey:
+          typeof body.secretKey === "string" ? body.secretKey : undefined,
+        categoryCode: String(body.categoryCode ?? ""),
+        sandbox: Boolean(body.sandbox),
+      });
+      return NextResponse.json({
+        ok: true,
+        toyyibpay: {
+          configured: Boolean(saved.secretKey && saved.categoryCode),
+          hasSecretKey: Boolean(saved.secretKey),
+          secretKeyHint: saved.secretKey
+            ? `••••${saved.secretKey.slice(-4)}`
+            : "",
+          categoryCode: saved.categoryCode,
+          sandbox: saved.sandbox,
+        },
+      });
     }
 
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });

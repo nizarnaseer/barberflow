@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { activateShopSubscription, getSaasPlans, getShopState } from "@/lib/db";
+import {
+  activateShopSubscription,
+  getSaasPlans,
+  getShopState,
+  getToyyibPayConfig,
+} from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
-
-function getToyyibPayBaseUrl(): string {
-  return process.env.TOYYIBPAY_SANDBOX === "true"
-    ? "https://dev.toyyibpay.com"
-    : "https://toyyibpay.com";
-}
 
 function getDefaultPlanAmountCents(plan: string): number {
   if (plan === "enterprise") return 19900;
@@ -28,14 +27,17 @@ export async function GET(
       return NextResponse.json({ ok: false, activated: false });
     }
 
-    const secretKey = process.env.TOYYIBPAY_SECRET_KEY;
-    if (secretKey) {
+    const tp = await getToyyibPayConfig();
+    if (tp.secretKey) {
+      const baseUrl = tp.sandbox
+        ? "https://dev.toyyibpay.com"
+        : "https://toyyibpay.com";
       const verifyBody = new URLSearchParams({
         billCode,
         billpaymentStatus: "1",
       });
       const verifyRes = await fetch(
-        `${getToyyibPayBaseUrl()}/index.php/api/getBillTransactions`,
+        `${baseUrl}/index.php/api/getBillTransactions`,
         {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -77,17 +79,18 @@ export async function POST(
       : getDefaultPlanAmountCents(state.settings.plan);
 
     // 1. ToyyibPay (Malaysian FPX Online Banking)
-    const toyyibSecret = process.env.TOYYIBPAY_SECRET_KEY;
-    const toyyibCategory = process.env.TOYYIBPAY_CATEGORY_CODE;
-    if ((method === "toyyibpay" || method === "fpx") && toyyibSecret && toyyibCategory) {
-      const baseUrl = getToyyibPayBaseUrl();
+    const tp = await getToyyibPayConfig();
+    if ((method === "toyyibpay" || method === "fpx") && tp.secretKey && tp.categoryCode) {
+      const baseUrl = tp.sandbox
+        ? "https://dev.toyyibpay.com"
+        : "https://toyyibpay.com";
       const phoneDigits = state.settings.phone.replace(/[^0-9]/g, "") || "0123456789";
       const billName = `Barbers ${state.settings.plan.toUpperCase()} Plan`.slice(0, 30);
       const billDescription = `Monthly subscription for ${state.settings.shopName}`.slice(0, 100);
 
       const form = new URLSearchParams({
-        userSecretKey: toyyibSecret,
-        categoryCode: toyyibCategory,
+        userSecretKey: tp.secretKey,
+        categoryCode: tp.categoryCode,
         billName,
         billDescription,
         billPriceSetting: "1",
