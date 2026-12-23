@@ -923,12 +923,66 @@ export default function TenantAdminPage({
           </div>
         )}
 
-        {tab === "services" && (
+        {tab === "services" && !ownerUnlocked && (
+          <div className="mx-auto max-w-md rounded-xl border border-stone-200 bg-white p-6 shadow-xs">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#113C2D] text-white">
+                <Lock className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-stone-900">
+                  Owner Access Required
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Only the shop owner can edit, add, or delete services &amp;
+                  prices.
+                </p>
+              </div>
+            </div>
+            <form onSubmit={handleUnlockOwner} className="space-y-3">
+              <input
+                type="password"
+                inputMode="numeric"
+                required
+                value={ownerPinGateInput}
+                onChange={(e) => setOwnerPinGateInput(e.target.value)}
+                placeholder="Owner PIN (demo: 0000)"
+                className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-center font-mono text-base tracking-[0.25em] text-stone-900 focus:border-[#113C2D] focus:outline-none"
+              />
+              {ownerPinError && (
+                <div className="text-center text-xs text-rose-600">
+                  {ownerPinError}
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={verifyingOwnerPin}
+                className="w-full rounded-lg bg-[#113C2D] py-2.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+              >
+                {verifyingOwnerPin ? "Verifying..." : "Unlock Owner Controls"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {tab === "services" && ownerUnlocked && (
           <div className="space-y-6">
-            <div className="rounded-lg border border-stone-200 bg-white px-4 py-3 text-xs text-stone-600">
-              Adjust service durations (minutes) and prices below. Changes
-              propagate immediately to the Customer QR page and wait-time
-              estimates.
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-stone-200 bg-white px-4 py-3 text-xs text-stone-600">
+              <span>
+                Adjust service durations (minutes) and prices below. Changes
+                propagate immediately to the Customer QR page and wait-time
+                estimates.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  sessionStorage.removeItem(`barbers_owner_${slug}`);
+                  setOwnerUnlocked(false);
+                }}
+                className="shrink-0 font-medium text-stone-500 hover:text-stone-900"
+              >
+                Lock Owner
+              </button>
             </div>
 
             <div className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
