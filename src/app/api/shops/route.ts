@@ -4,9 +4,8 @@ import {
   getSaasPlans,
   getShowActiveShops,
   listShops,
-  recordNotificationLog,
 } from "@/lib/db";
-import { sendOnboardingEmails } from "@/lib/email";
+import { dispatchWelcomeEmailsForShop } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -106,40 +105,17 @@ export async function POST(request: Request) {
     });
 
     const origin = new URL(request.url).origin;
-    const emailResult = await sendOnboardingEmails({
-      toEmail: email,
-      ownerName,
-      shopName: shop.shopName,
-      slug: shop.slug,
-      plan: shop.plan,
-      adminPin: shop.adminPin,
-      ownerPin: shop.ownerPin,
-      origin,
-    });
-
-    await Promise.all([
-      recordNotificationLog(shop.slug, {
-        customerName: ownerName,
-        customerPhone: email,
-        channel: "simulated",
-        eventType: "prebook_confirmed",
-        message: `Welcome email (${emailResult.welcome.provider}) sent to ${email}`,
-        status: emailResult.welcome.sent ? "sent" : "logged",
-      }),
-      recordNotificationLog(shop.slug, {
-        customerName: ownerName,
-        customerPhone: email,
-        channel: "simulated",
-        eventType: "prebook_confirmed",
-        message: `Workspace links & PINs email (${emailResult.details.provider}) sent to ${email}`,
-        status: emailResult.details.sent ? "sent" : "logged",
-      }),
-    ]);
+    let emailsSent = false;
+    // Free trial activates immediately so send emails right away;
+    // Paid plans send emails only after payment is confirmed.
+    if (shop.plan === "trial") {
+      emailsSent = await dispatchWelcomeEmailsForShop(shop.slug, origin);
+    }
 
     return NextResponse.json(
       {
         shop,
-        emailsSent: emailResult.welcome.sent && emailResult.details.sent,
+        emailsSent,
       },
       { status: 201 }
     );

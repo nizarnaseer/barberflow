@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { activateShopSubscription, getToyyibPayConfig } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
+import { dispatchWelcomeEmailsForShop } from "@/lib/email";
 
 export async function POST(request: Request) {
   try {
@@ -47,6 +48,8 @@ export async function POST(request: Request) {
 
     await activateShopSubscription(slug);
     broadcastShopUpdate(slug, "subscription_activated");
+    const origin = new URL(request.url).origin;
+    await dispatchWelcomeEmailsForShop(slug, origin);
 
     return NextResponse.json({ ok: true, slug, billCode, activated: true });
   } catch (err) {

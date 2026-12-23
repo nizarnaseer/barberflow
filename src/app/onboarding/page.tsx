@@ -148,10 +148,14 @@ export default function OnboardingPage() {
         setError(data.error ?? "Failed to create workspace.");
         return;
       }
-      setCreatedShop({
-        shop: data.shop as ShopSettings,
-        emailsSent: Boolean(data.emailsSent),
-      });
+      if (plan === "trial") {
+        setCreatedShop({
+          shop: data.shop as ShopSettings,
+          emailsSent: Boolean(data.emailsSent),
+        });
+      } else {
+        router.push(`/s/${data.shop.slug}/billing`);
+      }
     } catch {
       setError("Network error. Please try again.");
     } finally {

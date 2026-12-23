@@ -6,6 +6,7 @@ import {
   getToyyibPayConfig,
 } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
+import { dispatchWelcomeEmailsForShop } from "@/lib/email";
 
 function getDefaultPlanAmountCents(plan: string): number {
   if (plan === "enterprise") return 19900;
@@ -55,6 +56,8 @@ export async function GET(
 
     await activateShopSubscription(slug);
     broadcastShopUpdate(slug, "subscription_activated");
+    const origin = new URL(request.url).origin;
+    await dispatchWelcomeEmailsForShop(slug, origin);
     return NextResponse.json({ ok: true, activated: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Verification failed.";
@@ -137,6 +140,7 @@ export async function POST(
     // 2. Demo / Sandbox fallback when ToyyibPay keys are not yet configured in /admin
     await activateShopSubscription(slug);
     broadcastShopUpdate(slug, "subscription_activated");
+    await dispatchWelcomeEmailsForShop(slug, origin);
     return NextResponse.json({
       ok: true,
       method,

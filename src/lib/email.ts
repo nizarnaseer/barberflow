@@ -1,4 +1,9 @@
-import { getEmailConfig } from "./db";
+import {
+  claimWelcomeEmailsSlot,
+  getEmailConfig,
+  getShopState,
+  recordNotificationLog,
+} from "./db";
 
 export interface EmailDispatchResult {
   sent: boolean;
@@ -106,4 +111,48 @@ export async function sendOnboardingEmails(params: {
   });
 
   return { welcome, details };
+}
+
+export async function dispatchWelcomeEmailsForShop(
+  slug: string,
+  origin: string
+): Promise<boolean> {
+  const claimed = await claimWelcomeEmailsSlot(slug);
+  if (!claimed) return false;
+
+  const state = await getShopState(slug);
+  const { settings } = state;
+  if (!settings.email) return false;
+
+  const emailResult = await sendOnboardingEmails({
+    toEmail: settings.email,
+    ownerName: settings.ownerName || settings.shopName,
+    shopName: settings.shopName,
+    slug: settings.slug,
+    plan: settings.plan,
+    adminPin: settings.adminPin,
+    ownerPin: settings.ownerPin,
+    origin,
+  });
+
+  await Promise.all([
+    recordNotificationLog(settings.slug, {
+      customerName: settings.ownerName || settings.shopName,
+      customerPhone: settings.email,
+      channel: "simulated",
+      eventType: "prebook_confirmed",
+      message: `Welcome email (${emailResult.welcome.provider}) sent to ${settings.email}`,
+      status: emailResult.welcome.sent ? "sent" : "logged",
+    }),
+    recordNotificationLog(settings.slug, {
+      customerName: settings.ownerName || settings.shopName,
+      customerPhone: settings.email,
+      channel: "simulated",
+      eventType: "prebook_confirmed",
+      message: `Workspace links & PINs email (${emailResult.details.provider}) sent to ${settings.email}`,
+      status: emailResult.details.sent ? "sent" : "logged",
+    }),
+  ]);
+
+  return emailResult.welcome.sent && emailResult.details.sent;
 }

@@ -185,6 +185,7 @@ async function initSchema(db: Client): Promise<void> {
     ["owner_name", "TEXT NOT NULL DEFAULT ''"],
     ["phone", "TEXT NOT NULL DEFAULT ''"],
     ["email", "TEXT NOT NULL DEFAULT ''"],
+    ["welcome_emails_sent", "INTEGER NOT NULL DEFAULT 0"],
     ["ssm_name", "TEXT NOT NULL DEFAULT ''"],
     ["ssm_number", "TEXT NOT NULL DEFAULT ''"],
     ["address", "TEXT NOT NULL DEFAULT ''"],
@@ -1937,4 +1938,13 @@ export async function saveEmailConfig(input: {
     });
   }
   return getEmailConfig();
+}
+
+export async function claimWelcomeEmailsSlot(slug: string): Promise<boolean> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "UPDATE shops SET welcome_emails_sent = 1 WHERE slug = ? AND welcome_emails_sent = 0",
+    args: [slug],
+  });
+  return (res.rowsAffected ?? 0) > 0;
 }
