@@ -502,6 +502,93 @@ export default function SaasLandingPage() {
             </div>
           </div>
         </section>
+
+        {/* FAQ (SEO & GEO) */}
+        <section id="faq" className="space-y-6">
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "FAQPage",
+                mainEntity: [
+                  {
+                    "@type": "Question",
+                    name: "What is Barbers (barbers.com.my)?",
+                    acceptedAnswer: {
+                      "@type": "Answer",
+                      text: "Barbers is a cloud walk-in QR queue, advance booking, TV Queue Board, and sales & commission management SaaS built specifically for Malaysian barbershops.",
+                    },
+                  },
+                  {
+                    "@type": "Question",
+                    name: "Do I need to buy an iPad or TV hardware from Barbers?",
+                    acceptedAnswer: {
+                      "@type": "Answer",
+                      text: "No. Barbers is 100% cloud software and runs in any browser on phones, tablets, laptops, or Smart TVs you already own.",
+                    },
+                  },
+                  {
+                    "@type": "Question",
+                    name: "Does Barbers support Cash and DuitNow QR payments?",
+                    acceptedAnswer: {
+                      "@type": "Answer",
+                      text: "Yes. Barbershops can display their own DuitNow QR code on checkout and track Cash vs DuitNow QR revenue per barber daily and monthly.",
+                    },
+                  },
+                  {
+                    "@type": "Question",
+                    name: "Does my barbershop get its own SEO and Google-ready page?",
+                    acceptedAnswer: {
+                      "@type": "Answer",
+                      text: "Yes. Every registered barbershop automatically receives a public QR check-in page with LocalBusiness BarberShop schema, service catalog pricing, and automatic sitemap indexing.",
+                    },
+                  },
+                ],
+              }),
+            }}
+          />
+          <div className="border-b border-stone-200 pb-4">
+            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
+              Frequently Asked Questions
+            </div>
+            <h2 className="mt-1 text-xl font-semibold text-stone-900">
+              About Barbers Malaysia
+            </h2>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            {[
+              {
+                q: "What is Barbers (barbers.com.my)?",
+                a: "A cloud walk-in QR queue, advance pre-booking, TV Queue Board, and barber commission platform built for Malaysian barbershops.",
+              },
+              {
+                q: "Do I need to buy an iPad or TV hardware?",
+                a: "No. Barbers is 100% software-only — run it on any smartphone, iPad, laptop, or Smart TV browser you already own.",
+              },
+              {
+                q: "How do customers pay for their haircut?",
+                a: "Customers pay your barbershop directly via Cash or your shop's DuitNow QR, while the Operations Console tracks daily, monthly, and per-barber revenue.",
+              },
+              {
+                q: "Does my barbershop get Google SEO automatically?",
+                a: "Yes. Every newly registered barbershop automatically gets its own indexed page (/s/your-shop) with BarberShop LocalBusiness schema, opening hours, and service pricing.",
+              },
+            ].map((item) => (
+              <div
+                key={item.q}
+                className="rounded-xl border border-stone-200 bg-white p-5"
+              >
+                <h3 className="text-sm font-semibold text-stone-900">
+                  {item.q}
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-stone-500">
+                  {item.a}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
       </main>
 
       <footer className="border-t border-stone-200 bg-white py-6">
