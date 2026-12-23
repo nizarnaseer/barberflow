@@ -100,7 +100,7 @@ export async function POST(
         billCallbackUrl: `${origin}/api/toyyibpay/callback`,
         billExternalReferenceNo: `${slug}__${Date.now()}`,
         billTo: (state.settings.ownerName || state.settings.shopName).slice(0, 100),
-        billEmail: "billing@barbers.com.my",
+        billEmail: state.settings.email || "billing@barbers.com.my",
         billPhone: phoneDigits,
         billPaymentChannel: method === "card" ? "1" : "0",
       });

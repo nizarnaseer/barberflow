@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
-import { createShop, getSaasPlans, getShowActiveShops, listShops } from "@/lib/db";
+import {
+  createShop,
+  getSaasPlans,
+  getShowActiveShops,
+  listShops,
+  recordNotificationLog,
+} from "@/lib/db";
+import { sendOnboardingEmails } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +29,9 @@ export async function POST(request: Request) {
     const slug = String(body.slug ?? "").trim();
     const ownerName = String(body.ownerName ?? "").trim();
     const phone = String(body.phone ?? "").trim();
+    const email = String(body.email ?? "").trim();
     const ssmName = String(body.ssmName ?? "").trim();
-    const ssmNumber = String(body.ssmNumber ?? "").trim();
+    const ssmNumber = String(body.ssmNumber ?? "").trim().toUpperCase();
     const address = String(body.address ?? "").trim();
     const logoUrl = String(body.logoUrl ?? "").trim();
 
@@ -39,15 +47,30 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (!ownerName || !phone) {
+    if (!ownerName) {
       return NextResponse.json(
-        { error: "Contact name and phone number are required." },
+        { error: "Owner / contact name is required." },
         { status: 400 }
       );
     }
-    if (!ssmName || !ssmNumber) {
+    if (!/^[0-9]{9,13}$/.test(phone)) {
       return NextResponse.json(
-        { error: "SSM registered name and SSM number are required." },
+        { error: "Phone number must contain only numbers (9–13 digits, e.g. 0123456789)." },
+        { status: 400 }
+      );
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return NextResponse.json(
+        { error: "Please enter a valid email address (e.g. owner@shop.com)." },
+        { status: 400 }
+      );
+    }
+    if (!ssmName || !/^[A-Za-z0-9-]{6,20}$/.test(ssmNumber)) {
+      return NextResponse.json(
+        {
+          error:
+            "SSM number must contain only letters, numbers, or '-' (e.g. 202401012345 or 001234567-A).",
+        },
         { status: 400 }
       );
     }
@@ -64,6 +87,7 @@ export async function POST(request: Request) {
       logoUrl,
       ownerName,
       phone,
+      email,
       ssmName,
       ssmNumber,
       address,
@@ -81,7 +105,44 @@ export async function POST(request: Request) {
         : undefined,
     });
 
-    return NextResponse.json({ shop }, { status: 201 });
+    const origin = new URL(request.url).origin;
+    const emailResult = await sendOnboardingEmails({
+      toEmail: email,
+      ownerName,
+      shopName: shop.shopName,
+      slug: shop.slug,
+      plan: shop.plan,
+      adminPin: shop.adminPin,
+      ownerPin: shop.ownerPin,
+      origin,
+    });
+
+    await Promise.all([
+      recordNotificationLog(shop.slug, {
+        customerName: ownerName,
+        customerPhone: email,
+        channel: "simulated",
+        eventType: "prebook_confirmed",
+        message: `Welcome email (${emailResult.welcome.provider}) sent to ${email}`,
+        status: emailResult.welcome.sent ? "sent" : "logged",
+      }),
+      recordNotificationLog(shop.slug, {
+        customerName: ownerName,
+        customerPhone: email,
+        channel: "simulated",
+        eventType: "prebook_confirmed",
+        message: `Workspace links & PINs email (${emailResult.details.provider}) sent to ${email}`,
+        status: emailResult.details.sent ? "sent" : "logged",
+      }),
+    ]);
+
+    return NextResponse.json(
+      {
+        shop,
+        emailsSent: emailResult.welcome.sent && emailResult.details.sent,
+      },
+      { status: 201 }
+    );
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to create shop.";

@@ -184,6 +184,7 @@ async function initSchema(db: Client): Promise<void> {
     ["duitnow_qr_url", "TEXT NOT NULL DEFAULT ''"],
     ["owner_name", "TEXT NOT NULL DEFAULT ''"],
     ["phone", "TEXT NOT NULL DEFAULT ''"],
+    ["email", "TEXT NOT NULL DEFAULT ''"],
     ["ssm_name", "TEXT NOT NULL DEFAULT ''"],
     ["ssm_number", "TEXT NOT NULL DEFAULT ''"],
     ["address", "TEXT NOT NULL DEFAULT ''"],
@@ -636,6 +637,7 @@ export async function createShop(input: {
   logoUrl?: string;
   ownerName?: string;
   phone?: string;
+  email?: string;
   ssmName?: string;
   ssmNumber?: string;
   address?: string;
@@ -685,9 +687,9 @@ export async function createShop(input: {
 
   const res = await db.execute({
     sql: `INSERT INTO shops (
-      slug, name, tagline, logo_url, owner_name, phone, ssm_name, ssm_number, address,
+      slug, name, tagline, logo_url, owner_name, phone, email, ssm_name, ssm_number, address,
       currency, default_duration_min, open_hours, open_time, close_time, plan, subscription_status, trial_ends_at, admin_pin, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       cleanSlug,
       input.shopName.trim(),
@@ -695,6 +697,7 @@ export async function createShop(input: {
       (input.logoUrl ?? "").trim(),
       (input.ownerName ?? "").trim(),
       (input.phone ?? "").trim(),
+      (input.email ?? "").trim(),
       (input.ssmName ?? "").trim(),
       (input.ssmNumber ?? "").trim(),
       (input.address ?? "").trim(),
@@ -748,6 +751,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
     ),
     ownerName: String(shopRow.owner_name ?? ""),
     phone: String(shopRow.phone ?? ""),
+    email: String(shopRow.email ?? ""),
     ssmName: String(shopRow.ssm_name ?? ""),
     ssmNumber: String(shopRow.ssm_number ?? ""),
     address: String(shopRow.address ?? ""),

@@ -10,8 +10,10 @@ import {
   AlertCircle,
   Upload,
   ImageIcon,
+  CheckCircle2,
+  Mail,
 } from "lucide-react";
-import type { SaasPlanConfig } from "@/lib/types";
+import type { SaasPlanConfig, ShopSettings } from "@/lib/types";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -42,6 +44,7 @@ export default function OnboardingPage() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [ownerName, setOwnerName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [ssmName, setSsmName] = useState("");
   const [ssmNumber, setSsmNumber] = useState("");
   const [address, setAddress] = useState("");
@@ -55,6 +58,10 @@ export default function OnboardingPage() {
   >("trial");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [createdShop, setCreatedShop] = useState<{
+    shop: ShopSettings;
+    emailsSent: boolean;
+  } | null>(null);
 
   const handleNameChange = (val: string) => {
     setShopName(val);
@@ -95,6 +102,20 @@ export default function OnboardingPage() {
       setError("Please upload your barbershop logo.");
       return;
     }
+    if (!/^[0-9]{9,13}$/.test(phone)) {
+      setError("Phone number must contain only numbers (9–13 digits, e.g. 0123456789).");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+      setError("Please enter a valid email address (e.g. owner@shop.com).");
+      return;
+    }
+    if (!/^[A-Za-z0-9-]{6,20}$/.test(ssmNumber.trim())) {
+      setError(
+        "SSM number must contain only letters, numbers, or '-' (e.g. 202401012345 or 001234567-A)."
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -107,8 +128,9 @@ export default function OnboardingPage() {
           logoUrl,
           ownerName,
           phone,
+          email: email.trim(),
           ssmName,
-          ssmNumber,
+          ssmNumber: ssmNumber.trim().toUpperCase(),
           address,
           currency,
           defaultDurationMin: Number(defaultDurationMin) || 30,
@@ -126,17 +148,110 @@ export default function OnboardingPage() {
         setError(data.error ?? "Failed to create workspace.");
         return;
       }
-      if (plan === "trial") {
-        router.push(`/s/${data.shop.slug}/admin`);
-      } else {
-        router.push(`/s/${data.shop.slug}/billing`);
-      }
+      setCreatedShop({
+        shop: data.shop as ShopSettings,
+        emailsSent: Boolean(data.emailsSent),
+      });
     } catch {
       setError("Network error. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (createdShop) {
+    const { shop, emailsSent } = createdShop;
+    const isTrial = shop.plan === "trial";
+    return (
+      <div className="min-h-screen bg-[#F7F6F2] px-4 py-12 text-stone-900 sm:px-6">
+        <div className="mx-auto max-w-xl space-y-6">
+          <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
+            <div className="flex items-center gap-3 border-b border-stone-200 pb-5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                <CheckCircle2 className="h-5 w-5" />
+              </div>
+              <div>
+                <h1 className="text-lg font-semibold text-stone-900">
+                  Welcome to Barbers — {shop.shopName}
+                </h1>
+                <p className="text-xs text-stone-500">
+                  {emailsSent
+                    ? `We sent a Welcome email and a Workspace Details email to ${shop.email}.`
+                    : `Workspace created for ${shop.email}. Save your links & PINs below.`}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 space-y-4 text-xs">
+              <div className="rounded-lg border border-stone-200 bg-stone-50 p-4 space-y-2">
+                <div className="font-semibold uppercase tracking-wider text-stone-600">
+                  Your Workspace Links
+                </div>
+                <div>
+                  <span className="text-stone-500">Customer QR Check-In:</span>{" "}
+                  <Link href={`/s/${shop.slug}`} className="font-mono font-semibold text-[#113C2D] hover:underline">
+                    /s/{shop.slug}
+                  </Link>
+                </div>
+                <div>
+                  <span className="text-stone-500">Operations Console (Admin):</span>{" "}
+                  <Link href={`/s/${shop.slug}/admin`} className="font-mono font-semibold text-[#113C2D] hover:underline">
+                    /s/{shop.slug}/admin
+                  </Link>
+                </div>
+                {shop.plan !== "starter" && (
+                  <div>
+                    <span className="text-stone-500">TV Queue Board:</span>{" "}
+                    <Link href={`/s/${shop.slug}/display`} className="font-mono font-semibold text-[#113C2D] hover:underline">
+                      /s/{shop.slug}/display
+                    </Link>
+                  </div>
+                )}
+                <div>
+                  <span className="text-stone-500">Billing / Plan:</span>{" "}
+                  <Link href={`/s/${shop.slug}/billing`} className="font-mono font-semibold text-[#113C2D] hover:underline">
+                    /s/{shop.slug}/billing
+                  </Link>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-1.5 text-amber-950">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <Mail className="h-3.5 w-3.5" />
+                  Default Access PINs (Changeable Anytime)
+                </div>
+                <div>
+                  Staff Console PIN: <code className="rounded bg-white px-1.5 py-0.5 font-mono font-bold">{shop.adminPin}</code>
+                </div>
+                <div>
+                  Owner PIN (Password): <code className="rounded bg-white px-1.5 py-0.5 font-mono font-bold">{shop.ownerPin}</code>
+                </div>
+                <p className="pt-1 text-[11px] text-amber-800">
+                  You can change both PINs anytime inside{" "}
+                  <strong>Operations Console → Settings → Shop Configuration</strong>.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                router.push(
+                  isTrial ? `/s/${shop.slug}/admin` : `/s/${shop.slug}/billing`
+                )
+              }
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#113C2D] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0C2C21]"
+            >
+              {isTrial
+                ? "Open Operations Console"
+                : "Proceed to Package Payment"}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F7F6F2] px-4 py-12 text-stone-900 sm:px-6">
@@ -237,7 +352,7 @@ export default function OnboardingPage() {
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-stone-700">
                   Owner / Contact Name *
@@ -253,14 +368,30 @@ export default function OnboardingPage() {
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-stone-700">
-                  Business Phone Number *
+                  Business Phone (Numbers Only) *
                 </label>
                 <input
                   type="tel"
+                  inputMode="numeric"
                   required
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. 012-3456789"
+                  onChange={(e) =>
+                    setPhone(e.target.value.replace(/[^0-9]/g, ""))
+                  }
+                  placeholder="e.g. 0123456789"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 font-mono text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                  Email Address *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="e.g. owner@shop.com"
                   className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
                 />
               </div>
@@ -288,8 +419,12 @@ export default function OnboardingPage() {
                   type="text"
                   required
                   value={ssmNumber}
-                  onChange={(e) => setSsmNumber(e.target.value)}
-                  placeholder="e.g. 202401012345 (003456789-K)"
+                  onChange={(e) =>
+                    setSsmNumber(
+                      e.target.value.replace(/[^A-Za-z0-9-]/g, "").toUpperCase()
+                    )
+                  }
+                  placeholder="e.g. 202401012345 or 003456789-K"
                   className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 font-mono text-xs text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
                 />
               </div>

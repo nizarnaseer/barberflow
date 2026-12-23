@@ -8,6 +8,7 @@ export interface ShopSettings {
   youtubeUrl: string;
   ownerName: string;
   phone: string;
+  email: string;
   ssmName: string;
   ssmNumber: string;
   address: string;
