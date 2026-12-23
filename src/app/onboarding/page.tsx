@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -11,9 +11,30 @@ import {
   Upload,
   ImageIcon,
 } from "lucide-react";
+import type { SaasPlanConfig } from "@/lib/types";
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const [planPrices, setPlanPrices] = useState<Record<string, number>>({
+    starter: 49,
+    pro: 99,
+    enterprise: 199,
+  });
+
+  useEffect(() => {
+    fetch("/api/shops", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.plans)) {
+          const map: Record<string, number> = {};
+          for (const p of d.plans as SaasPlanConfig[]) {
+            map[p.id] = p.priceMyr;
+          }
+          setPlanPrices((prev) => ({ ...prev, ...map }));
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [logoUrl, setLogoUrl] = useState("");
   const [logoName, setLogoName] = useState("");
   const [shopName, setShopName] = useState("");
@@ -348,9 +369,9 @@ export default function OnboardingPage() {
                   }
                   className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
                 >
-                  <option value="starter">Starter (RM 49/mo)</option>
-                  <option value="pro">Pro (RM 99/mo)</option>
-                  <option value="enterprise">Enterprise (RM 199/mo)</option>
+                  <option value="starter">Starter (RM {planPrices.starter ?? 49}/mo)</option>
+                  <option value="pro">Pro (RM {planPrices.pro ?? 99}/mo)</option>
+                  <option value="enterprise">Enterprise (RM {planPrices.enterprise ?? 199}/mo)</option>
                 </select>
               </div>
             </div>

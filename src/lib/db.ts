@@ -9,6 +9,7 @@ import type {
   Booking,
   BookingStatus,
   NotificationLog,
+  SaasPlanConfig,
   Service,
   ShopSettings,
   ShopState,
@@ -158,6 +159,16 @@ async function initSchema(db: Client): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_bookings_shop_paid ON bookings(shop_id, payment_status, completed_at);
     CREATE INDEX IF NOT EXISTS idx_customers_shop ON customers(shop_id, last_visit_at);
     CREATE INDEX IF NOT EXISTS idx_notif_shop ON notifications_log(shop_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS saas_plans (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      price_myr REAL NOT NULL,
+      description TEXT NOT NULL,
+      features_json TEXT NOT NULL,
+      highlight INTEGER NOT NULL DEFAULT 0,
+      sort_order INTEGER NOT NULL DEFAULT 0
+    );
   `);
 
   // Safe migrations for existing local DBs
@@ -1570,5 +1581,144 @@ export async function markPreBookingReminded(
   await db.execute({
     sql: `UPDATE bookings SET ${col} = 1 WHERE id = ?`,
     args: [bookingId],
+  });
+}
+
+export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
+  {
+    id: "starter",
+    name: "Starter",
+    priceMyr: 49,
+    description: "Essential walk-in queue for independent 1–3 chair shops.",
+    features: [
+      "Dedicated QR check-in page",
+      "Up to 3 active barbers",
+      "Live Busy / Available chair status",
+      "Configurable service durations",
+    ],
+    highlight: false,
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    priceMyr: 99,
+    description:
+      "Full software suite for high-volume shops — run on your own devices.",
+    features: [
+      "Unlimited barbers & services",
+      "Web Operations Console (any phone/tablet/PC)",
+      "Lobby Queue Board view (any smart TV/browser)",
+      "3h / 1h / 30m & monthly auto-reminders",
+    ],
+    highlight: true,
+  },
+  {
+    id: "enterprise",
+    name: "Enterprise",
+    priceMyr: 199,
+    description: "Multi-location management for barbershop groups.",
+    features: [
+      "Up to 5 branch workspaces",
+      "Custom domain & brand controls",
+      "Centralized floor oversight",
+      "Priority onboarding & support",
+    ],
+    highlight: false,
+  },
+];
+
+export async function getSaasPlans(): Promise<SaasPlanConfig[]> {
+  const db = await getDb();
+  const res = await db.execute(
+    "SELECT * FROM saas_plans ORDER BY sort_order ASC"
+  );
+  if (res.rows.length === 0) {
+    for (let i = 0; i < DEFAULT_SAAS_PLANS.length; i++) {
+      const p = DEFAULT_SAAS_PLANS[i];
+      await db.execute({
+        sql: `INSERT OR IGNORE INTO saas_plans (id, name, price_myr, description, features_json, highlight, sort_order)
+              VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          p.id,
+          p.name,
+          p.priceMyr,
+          p.description,
+          JSON.stringify(p.features),
+          p.highlight ? 1 : 0,
+          i + 1,
+        ],
+      });
+    }
+    return DEFAULT_SAAS_PLANS;
+  }
+
+  return res.rows.map((r) => {
+    let features: string[] = [];
+    try {
+      features = JSON.parse(String(r.features_json || "[]"));
+    } catch {
+      features = [];
+    }
+    return {
+      id: String(r.id) as SaasPlanConfig["id"],
+      name: String(r.name),
+      priceMyr: Number(r.price_myr),
+      description: String(r.description ?? ""),
+      features,
+      highlight: Boolean(r.highlight),
+    };
+  });
+}
+
+export async function upsertSaasPlan(plan: SaasPlanConfig): Promise<SaasPlanConfig[]> {
+  const db = await getDb();
+  const sortOrder =
+    plan.id === "starter" ? 1 : plan.id === "pro" ? 2 : 3;
+  await db.execute({
+    sql: `INSERT INTO saas_plans (id, name, price_myr, description, features_json, highlight, sort_order)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            name = excluded.name,
+            price_myr = excluded.price_myr,
+            description = excluded.description,
+            features_json = excluded.features_json,
+            highlight = excluded.highlight`,
+    args: [
+      plan.id,
+      plan.name.trim(),
+      Math.max(0, Number(plan.priceMyr) || 0),
+      plan.description.trim(),
+      JSON.stringify(plan.features.filter(Boolean)),
+      plan.highlight ? 1 : 0,
+      sortOrder,
+    ],
+  });
+  return getSaasPlans();
+}
+
+export async function updateShopByPlatformAdmin(
+  slug: string,
+  input: { plan?: "starter" | "pro" | "enterprise"; subscriptionStatus?: "pending" | "active" }
+): Promise<void> {
+  const db = await getDb();
+  if (input.plan) {
+    await db.execute({
+      sql: "UPDATE shops SET plan = ? WHERE slug = ?",
+      args: [input.plan, slug],
+    });
+  }
+  if (input.subscriptionStatus) {
+    await db.execute({
+      sql: "UPDATE shops SET subscription_status = ? WHERE slug = ?",
+      args: [input.subscriptionStatus, slug],
+    });
+  }
+}
+
+export async function deleteShopBySlug(slug: string): Promise<void> {
+  const db = await getDb();
+  await db.execute({
+    sql: "DELETE FROM shops WHERE slug = ?",
+    args: [slug],
   });
 }

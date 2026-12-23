@@ -1,0 +1,80 @@
+import { NextResponse } from "next/server";
+import {
+  deleteShopBySlug,
+  getSaasPlans,
+  listShops,
+  updateShopByPlatformAdmin,
+  upsertSaasPlan,
+} from "@/lib/db";
+import type { SaasPlanConfig } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+function isAuthorizedPin(pin: string): boolean {
+  const expected = process.env.PLATFORM_ADMIN_PIN || "9999";
+  return pin === expected;
+}
+
+export async function GET() {
+  const [plans, shops] = await Promise.all([getSaasPlans(), listShops()]);
+  return NextResponse.json(
+    { plans, shops },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const action = String(body.action ?? "");
+    const pin = String(body.pin ?? "");
+
+    if (!isAuthorizedPin(pin)) {
+      return NextResponse.json(
+        { error: "Invalid Platform Super-Admin PIN." },
+        { status: 401 }
+      );
+    }
+
+    if (action === "verify_pin") {
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "update_plan") {
+      const plan = body.plan as SaasPlanConfig;
+      if (!plan || !["starter", "pro", "enterprise"].includes(plan.id)) {
+        return NextResponse.json({ error: "Invalid plan ID." }, { status: 400 });
+      }
+      const plans = await upsertSaasPlan(plan);
+      return NextResponse.json({ ok: true, plans });
+    }
+
+    if (action === "update_shop") {
+      const slug = String(body.slug ?? "").trim();
+      if (!slug) {
+        return NextResponse.json({ error: "Missing shop slug." }, { status: 400 });
+      }
+      await updateShopByPlatformAdmin(slug, {
+        plan: body.plan,
+        subscriptionStatus: body.subscriptionStatus,
+      });
+      const shops = await listShops();
+      return NextResponse.json({ ok: true, shops });
+    }
+
+    if (action === "delete_shop") {
+      const slug = String(body.slug ?? "").trim();
+      if (!slug) {
+        return NextResponse.json({ error: "Missing shop slug." }, { status: 400 });
+      }
+      await deleteShopBySlug(slug);
+      const shops = await listShops();
+      return NextResponse.json({ ok: true, shops });
+    }
+
+    return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Platform update failed.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

@@ -172,3 +172,12 @@ export interface ShopState {
   barberStats: BarberRevenueStat[];
   serverTime: number;
 }
+
+export interface SaasPlanConfig {
+  id: "starter" | "pro" | "enterprise";
+  name: string;
+  priceMyr: number;
+  description: string;
+  features: string[];
+  highlight: boolean;
+}

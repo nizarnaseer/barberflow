@@ -12,19 +12,20 @@ import {
   SlidersHorizontal,
   Users,
 } from "lucide-react";
-import type { ShopSummary } from "@/lib/types";
+import type { SaasPlanConfig, ShopSummary } from "@/lib/types";
 
 export default function SaasLandingPage() {
   const [shops, setShops] = useState<ShopSummary[]>([]);
-
-  useEffect(() => {
-    fetch("/api/shops", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => setShops(d.shops ?? []))
-      .catch(() => {});
-  }, []);
-
-  const plans = [
+  const [plans, setPlans] = useState<
+    {
+      name: string;
+      price: string;
+      period: string;
+      desc: string;
+      features: string[];
+      highlight: boolean;
+    }[]
+  >([
     {
       name: "Starter",
       price: "RM 49",
@@ -64,7 +65,28 @@ export default function SaasLandingPage() {
       ],
       highlight: false,
     },
-  ];
+  ]);
+
+  useEffect(() => {
+    fetch("/api/shops", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        setShops(d.shops ?? []);
+        if (Array.isArray(d.plans) && d.plans.length > 0) {
+          setPlans(
+            (d.plans as SaasPlanConfig[]).map((p) => ({
+              name: p.name,
+              price: `RM ${p.priceMyr}`,
+              period: "/mo",
+              desc: p.description,
+              features: p.features,
+              highlight: p.highlight,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#F7F6F2] text-stone-900">

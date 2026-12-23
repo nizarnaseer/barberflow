@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { activateShopSubscription, getShopState } from "@/lib/db";
+import { activateShopSubscription, getSaasPlans, getShopState } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
 
 function getToyyibPayBaseUrl(): string {
@@ -8,7 +8,7 @@ function getToyyibPayBaseUrl(): string {
     : "https://toyyibpay.com";
 }
 
-function getPlanAmountCents(plan: string): number {
+function getDefaultPlanAmountCents(plan: string): number {
   if (plan === "enterprise") return 19900;
   if (plan === "starter") return 4900;
   return 9900;
@@ -69,8 +69,12 @@ export async function POST(
     const body = await request.json();
     const method = String(body.method ?? "toyyibpay");
     const state = await getShopState(slug);
+    const plans = await getSaasPlans();
+    const matchedPlan = plans.find((p) => p.id === state.settings.plan);
     const origin = new URL(request.url).origin;
-    const amountCents = getPlanAmountCents(state.settings.plan);
+    const amountCents = matchedPlan
+      ? Math.round(matchedPlan.priceMyr * 100)
+      : getDefaultPlanAmountCents(state.settings.plan);
 
     // 1. ToyyibPay (Malaysian FPX Online Banking)
     const toyyibSecret = process.env.TOYYIBPAY_SECRET_KEY;

@@ -26,6 +26,26 @@ export default function SaasBillingPage({
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [verifiedSuccess, setVerifiedSuccess] = useState(false);
+  const [planPrices, setPlanPrices] = useState<Record<string, number>>({
+    starter: 49,
+    pro: 99,
+    enterprise: 199,
+  });
+
+  useEffect(() => {
+    fetch("/api/platform", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.plans)) {
+          const map: Record<string, number> = {};
+          for (const p of d.plans as Array<{ id: string; priceMyr: number }>) {
+            map[p.id] = p.priceMyr;
+          }
+          setPlanPrices((prev) => ({ ...prev, ...map }));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const statusId = searchParams.get("status_id");
   const billCode = searchParams.get("billcode");
@@ -60,12 +80,10 @@ export default function SaasBillingPage({
   }
 
   const { settings } = state;
-  const price =
-    settings.plan === "enterprise"
-      ? "RM 199.00"
-      : settings.plan === "starter"
-        ? "RM 49.00"
-        : "RM 99.00";
+  const priceNum =
+    planPrices[settings.plan] ??
+    (settings.plan === "enterprise" ? 199 : settings.plan === "starter" ? 49 : 99);
+  const price = `RM ${priceNum.toFixed(2)}`;
 
   const handleCheckout = async () => {
     setError(null);

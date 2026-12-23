@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
-import { createShop, listShops } from "@/lib/db";
+import { createShop, getSaasPlans, listShops } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const shops = await listShops();
-  return NextResponse.json({ shops }, { headers: { "Cache-Control": "no-store" } });
+  const [shops, plans] = await Promise.all([listShops(), getSaasPlans()]);
+  return NextResponse.json(
+    { shops, plans },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }
 
 export async function POST(request: Request) {

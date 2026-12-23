@@ -1,0 +1,553 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Lock,
+  Save,
+  Scissors,
+  ShieldCheck,
+  Trash2,
+  Building2,
+  Tag,
+  ExternalLink,
+  AlertCircle,
+} from "lucide-react";
+import type { SaasPlanConfig, ShopSummary } from "@/lib/types";
+
+export default function PlatformAdminPage() {
+  const [pin, setPin] = useState("");
+  const [unlockedPin, setUnlockedPin] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const [plans, setPlans] = useState<SaasPlanConfig[]>([]);
+  const [shops, setShops] = useState<ShopSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [savingPlanId, setSavingPlanId] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const loadData = useCallback(async () => {
+    try {
+      const res = await fetch("/api/platform", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setPlans(data.plans ?? []);
+        setShops(data.shops ?? []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const savedPin = sessionStorage.getItem("barbers_platform_pin");
+      if (savedPin) {
+        setUnlockedPin(savedPin);
+      }
+      void loadData();
+    });
+  }, [loadData]);
+
+  const handleUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setVerifying(true);
+    try {
+      const res = await fetch("/api/platform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify_pin", pin }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setAuthError(data.error ?? "Invalid Super-Admin PIN.");
+        return;
+      }
+      sessionStorage.setItem("barbers_platform_pin", pin);
+      setUnlockedPin(pin);
+      setPin("");
+    } catch {
+      setAuthError("Network error.");
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const updatePlanField = (
+    id: SaasPlanConfig["id"],
+    patch: Partial<SaasPlanConfig>
+  ) => {
+    setPlans((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, ...patch } : p))
+    );
+  };
+
+  const handleSavePlan = async (plan: SaasPlanConfig) => {
+    if (!unlockedPin) return;
+    setSavingPlanId(plan.id);
+    setError(null);
+    try {
+      const res = await fetch("/api/platform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_plan",
+          pin: unlockedPin,
+          plan,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Failed to update package.");
+        return;
+      }
+      setPlans(data.plans);
+      showToast(`Saved ${plan.name} package (RM ${plan.priceMyr}/mo)`);
+    } finally {
+      setSavingPlanId(null);
+    }
+  };
+
+  const handleUpdateShop = async (
+    slug: string,
+    patch: { plan?: "starter" | "pro" | "enterprise"; subscriptionStatus?: "pending" | "active" }
+  ) => {
+    if (!unlockedPin) return;
+    const res = await fetch("/api/platform", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "update_shop",
+        pin: unlockedPin,
+        slug,
+        ...patch,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setShops(data.shops);
+      showToast(`Updated /s/${slug}`);
+    }
+  };
+
+  const handleDeleteShop = async (slug: string, shopName: string) => {
+    if (!unlockedPin) return;
+    if (!window.confirm(`Delete "${shopName}" (/s/${slug}) and all its data?`)) {
+      return;
+    }
+    const res = await fetch("/api/platform", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "delete_shop",
+        pin: unlockedPin,
+        slug,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setShops(data.shops);
+      showToast(`Deleted ${shopName}`);
+    }
+  };
+
+  if (!unlockedPin) {
+    return (
+      <div className="min-h-screen bg-[#F7F6F2] px-4 py-12 text-stone-900">
+        <div className="mx-auto max-w-md space-y-6">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-stone-900"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Barbers
+          </Link>
+
+          <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
+            <div className="mb-5 flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#113C2D] text-white">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <div>
+                <h1 className="text-base font-semibold text-stone-900">
+                  Barbers Platform Super-Admin
+                </h1>
+                <p className="text-xs text-stone-500">
+                  Manage SaaS package prices &amp; all registered barbershops.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleUnlock} className="space-y-4">
+              <input
+                type="password"
+                inputMode="numeric"
+                required
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+                placeholder="Super-Admin PIN (demo: 9999)"
+                className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-center font-mono text-lg tracking-[0.3em] text-stone-900 focus:border-[#113C2D] focus:outline-none"
+              />
+              {authError && (
+                <div className="text-center text-xs text-rose-600">
+                  {authError}
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={verifying}
+                className="w-full rounded-lg bg-[#113C2D] py-2.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+              >
+                {verifying ? "Verifying..." : "Unlock Platform Admin"}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const activeCount = shops.filter((s) => s.subscriptionStatus === "active").length;
+  const pendingCount = shops.filter((s) => s.subscriptionStatus !== "active").length;
+  const totalQueued = shops.reduce((sum, s) => sum + s.queueCount, 0);
+
+  return (
+    <div className="min-h-screen bg-[#F7F6F2] pb-20 text-stone-900">
+      <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#113C2D] text-white">
+              <Scissors className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-stone-900">
+                Barbers — Platform Super-Admin
+              </div>
+              <div className="text-[11px] text-stone-500">
+                barbers.com.my/admin
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+            >
+              View Public Site
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                sessionStorage.removeItem("barbers_platform_pin");
+                setUnlockedPin(null);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-600 hover:text-stone-900"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              Lock
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-10 px-4 pt-8 sm:px-6">
+        {toast && (
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">
+            <CheckCircle2 className="h-4 w-4" />
+            {toast}
+          </div>
+        )}
+        {error && (
+          <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700">
+            <AlertCircle className="h-4 w-4" />
+            {error}
+          </div>
+        )}
+
+        {/* Overview KPIs */}
+        <section className="grid gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+            <div className="text-[11px] uppercase tracking-wider text-stone-500">
+              Total Barbershops
+            </div>
+            <div className="mt-1 font-mono text-2xl font-bold text-stone-900">
+              {shops.length}
+            </div>
+          </div>
+          <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+            <div className="text-[11px] uppercase tracking-wider text-stone-500">
+              Active Subscriptions
+            </div>
+            <div className="mt-1 font-mono text-2xl font-bold text-emerald-700">
+              {activeCount}
+            </div>
+          </div>
+          <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+            <div className="text-[11px] uppercase tracking-wider text-stone-500">
+              Pending Payment
+            </div>
+            <div className="mt-1 font-mono text-2xl font-bold text-amber-700">
+              {pendingCount}
+            </div>
+          </div>
+          <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+            <div className="text-[11px] uppercase tracking-wider text-stone-500">
+              Live Queued Customers
+            </div>
+            <div className="mt-1 font-mono text-2xl font-bold text-[#113C2D]">
+              {totalQueued}
+            </div>
+          </div>
+        </section>
+
+        {/* SaaS Packages & Pricing */}
+        <section className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Tag className="h-4 w-4 text-[#113C2D]" />
+            <div>
+              <h2 className="text-sm font-semibold text-stone-900">
+                SaaS Packages &amp; Monthly Pricing
+              </h2>
+              <p className="text-xs text-stone-500">
+                Changes here update the Homepage, Onboarding, Billing Checkout,
+                and ToyyibPay / Stripe MY amounts immediately.
+              </p>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
+              Loading packages...
+            </div>
+          ) : (
+            <div className="grid gap-5 lg:grid-cols-3">
+              {plans.map((plan) => (
+                <div
+                  key={plan.id}
+                  className="flex flex-col justify-between space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-stone-600">
+                        {plan.id}
+                      </span>
+                      <label className="flex cursor-pointer items-center gap-1.5 text-xs text-stone-600">
+                        <input
+                          type="checkbox"
+                          checked={plan.highlight}
+                          onChange={(e) =>
+                            updatePlanField(plan.id, {
+                              highlight: e.target.checked,
+                            })
+                          }
+                          className="accent-[#113C2D]"
+                        />
+                        Recommended
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                          Package Name
+                        </label>
+                        <input
+                          type="text"
+                          value={plan.name}
+                          onChange={(e) =>
+                            updatePlanField(plan.id, { name: e.target.value })
+                          }
+                          className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                          Price (RM / mo)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={plan.priceMyr}
+                          onChange={(e) =>
+                            updatePlanField(plan.id, {
+                              priceMyr: Number(e.target.value),
+                            })
+                          }
+                          className="w-full rounded-lg border border-stone-300 px-3 py-1.5 font-mono text-xs font-bold text-[#113C2D] focus:border-[#113C2D] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                        Tagline / Description
+                      </label>
+                      <input
+                        type="text"
+                        value={plan.description}
+                        onChange={(e) =>
+                          updatePlanField(plan.id, {
+                            description: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs text-stone-800 focus:border-[#113C2D] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                        Features (one per line)
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={plan.features.join("\n")}
+                        onChange={(e) =>
+                          updatePlanField(plan.id, {
+                            features: e.target.value.split("\n"),
+                          })
+                        }
+                        className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs text-stone-800 focus:border-[#113C2D] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={savingPlanId === plan.id}
+                    onClick={() => handleSavePlan(plan)}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {savingPlanId === plan.id ? "Saving..." : "Save Package"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Registered Barbershops */}
+        <section className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-[#113C2D]" />
+            <div>
+              <h2 className="text-sm font-semibold text-stone-900">
+                Registered Barbershop Workspaces ({shops.length})
+              </h2>
+              <p className="text-xs text-stone-500">
+                Manage shop subscriptions, plans, or remove test workspaces.
+              </p>
+            </div>
+          </div>
+
+          <div className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
+            {shops.map((shop) => (
+              <div
+                key={shop.id}
+                className="flex flex-col justify-between gap-4 p-4 lg:flex-row lg:items-center"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold text-stone-600">
+                    {shop.logoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={shop.logoUrl}
+                        alt={shop.shopName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      shop.shopName.slice(0, 2).toUpperCase()
+                    )}
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-stone-900">
+                        {shop.shopName}
+                      </span>
+                      <span className="font-mono text-xs text-stone-500">
+                        /s/{shop.slug}
+                      </span>
+                      {shop.ssmNumber && (
+                        <span className="rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
+                          SSM: {shop.ssmNumber}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-xs text-stone-500">
+                      {shop.barberCount} barbers • {shop.serviceCount} services •{" "}
+                      {shop.queueCount} queued
+                      {shop.address ? ` • ${shop.address}` : ""}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={shop.plan}
+                    onChange={(e) =>
+                      handleUpdateShop(shop.slug, {
+                        plan: e.target.value as "starter" | "pro" | "enterprise",
+                      })
+                    }
+                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 focus:border-[#113C2D] focus:outline-none"
+                  >
+                    <option value="starter">Starter</option>
+                    <option value="pro">Pro</option>
+                    <option value="enterprise">Enterprise</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUpdateShop(shop.slug, {
+                        subscriptionStatus:
+                          shop.subscriptionStatus === "active"
+                            ? "pending"
+                            : "active",
+                      })
+                    }
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                      shop.subscriptionStatus === "active"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        : "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                    }`}
+                  >
+                    {shop.subscriptionStatus === "active" ? "Active" : "Pending"}
+                  </button>
+
+                  <Link
+                    href={`/s/${shop.slug}/admin`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
+                  >
+                    Console
+                    <ExternalLink className="h-3 w-3" />
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteShop(shop.slug, shop.shopName)}
+                    className="rounded-lg border border-stone-200 p-1.5 text-stone-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                    title={`Delete ${shop.shopName}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
