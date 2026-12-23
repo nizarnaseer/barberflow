@@ -1,0 +1,1374 @@
+import fs from "node:fs";
+import path from "node:path";
+import { createClient, type Client, type InValue } from "@libsql/client";
+import type {
+  Barber,
+  BarberWithStatus,
+  Booking,
+  BookingStatus,
+  NotificationLog,
+  Service,
+  ShopSettings,
+  ShopState,
+  ShopSummary,
+} from "./types";
+
+const globalForDb = globalThis as unknown as {
+  __libsqlClient?: Client;
+  __libsqlInitPromise?: Promise<void>;
+};
+
+function getClient(): Client {
+  if (!globalForDb.__libsqlClient) {
+    const tursoUrl = process.env.TURSO_DATABASE_URL;
+    const tursoToken = process.env.TURSO_AUTH_TOKEN;
+
+    if (tursoUrl) {
+      globalForDb.__libsqlClient = createClient({
+        url: tursoUrl,
+        authToken: tursoToken,
+      });
+    } else {
+      const dataDir = path.join(process.cwd(), "data");
+      fs.mkdirSync(dataDir, { recursive: true });
+      const dbPath = path.join(dataDir, "barbershop-saas.db");
+      globalForDb.__libsqlClient = createClient({
+        url: `file:${dbPath}`,
+      });
+    }
+  }
+  return globalForDb.__libsqlClient;
+}
+
+async function getDb(): Promise<Client> {
+  const client = getClient();
+  if (!globalForDb.__libsqlInitPromise) {
+    globalForDb.__libsqlInitPromise = (async () => {
+      await initSchema(client);
+      await seedIfEmpty(client);
+    })();
+  }
+  await globalForDb.__libsqlInitPromise;
+  return client;
+}
+
+async function initSchema(db: Client): Promise<void> {
+  await db.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS shops (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      tagline TEXT NOT NULL DEFAULT 'Scan QR, pick your service & barber — zero counter wait.',
+      logo_url TEXT NOT NULL DEFAULT '',
+      duitnow_qr_url TEXT NOT NULL DEFAULT '',
+      owner_name TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
+      ssm_name TEXT NOT NULL DEFAULT '',
+      ssm_number TEXT NOT NULL DEFAULT '',
+      address TEXT NOT NULL DEFAULT '',
+      currency TEXT NOT NULL DEFAULT 'RM',
+      default_duration_min INTEGER NOT NULL DEFAULT 30,
+      open_hours TEXT NOT NULL DEFAULT '10:00 AM – 10:00 PM',
+      plan TEXT NOT NULL DEFAULT 'pro',
+      subscription_status TEXT NOT NULL DEFAULT 'active',
+      admin_pin TEXT NOT NULL DEFAULT '1234',
+      grace_period_min INTEGER NOT NULL DEFAULT 15,
+      deposit_amount REAL NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS services (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      price REAL NOT NULL,
+      duration_min INTEGER NOT NULL DEFAULT 30,
+      category TEXT NOT NULL DEFAULT 'Haircut',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      sort_order INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS barbers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      specialty TEXT NOT NULL DEFAULT 'Master Barber',
+      avatar_color TEXT NOT NULL DEFAULT '#D4A853',
+      is_on_duty INTEGER NOT NULL DEFAULT 1
+    );
+
+    CREATE TABLE IF NOT EXISTS bookings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+      ticket_code TEXT NOT NULL,
+      customer_name TEXT NOT NULL,
+      customer_phone TEXT NOT NULL DEFAULT '',
+      marketing_opt_in INTEGER NOT NULL DEFAULT 1,
+      barber_id INTEGER REFERENCES barbers(id) ON DELETE SET NULL,
+      service_ids TEXT NOT NULL,
+      service_names TEXT NOT NULL,
+      total_duration_min INTEGER NOT NULL DEFAULT 30,
+      total_price REAL NOT NULL DEFAULT 0,
+      booking_type TEXT NOT NULL DEFAULT 'walk_in',
+      scheduled_at INTEGER,
+      deposit_ref TEXT NOT NULL DEFAULT '',
+      reminded_3h INTEGER NOT NULL DEFAULT 0,
+      reminded_1h INTEGER NOT NULL DEFAULT 0,
+      reminded_30m INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'waiting',
+      payment_status TEXT NOT NULL DEFAULT 'unpaid',
+      payment_method TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      started_at INTEGER,
+      estimated_end_at INTEGER,
+      completed_at INTEGER
+    );
+
+    CREATE TABLE IF NOT EXISTS customers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      marketing_opt_in INTEGER NOT NULL DEFAULT 1,
+      visits_count INTEGER NOT NULL DEFAULT 0,
+      total_spent REAL NOT NULL DEFAULT 0,
+      no_show_count INTEGER NOT NULL DEFAULT 0,
+      last_visit_at INTEGER NOT NULL,
+      UNIQUE(shop_id, phone)
+    );
+
+    CREATE TABLE IF NOT EXISTS notifications_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+      customer_name TEXT NOT NULL,
+      customer_phone TEXT NOT NULL,
+      channel TEXT NOT NULL DEFAULT 'simulated',
+      event_type TEXT NOT NULL,
+      message TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'logged',
+      created_at INTEGER NOT NULL
+    );
+  `);
+
+  // Safe migrations for existing local DBs
+  const shopColsRes = await db.execute("PRAGMA table_info(shops)");
+  const existingShopCols = new Set(shopColsRes.rows.map((r) => String(r.name)));
+  const shopAdditions: [string, string][] = [
+    ["logo_url", "TEXT NOT NULL DEFAULT ''"],
+    ["duitnow_qr_url", "TEXT NOT NULL DEFAULT ''"],
+    ["owner_name", "TEXT NOT NULL DEFAULT ''"],
+    ["phone", "TEXT NOT NULL DEFAULT ''"],
+    ["ssm_name", "TEXT NOT NULL DEFAULT ''"],
+    ["ssm_number", "TEXT NOT NULL DEFAULT ''"],
+    ["address", "TEXT NOT NULL DEFAULT ''"],
+    ["subscription_status", "TEXT NOT NULL DEFAULT 'active'"],
+    ["grace_period_min", "INTEGER NOT NULL DEFAULT 15"],
+    ["deposit_amount", "REAL NOT NULL DEFAULT 0"],
+  ];
+  for (const [col, def] of shopAdditions) {
+    if (!existingShopCols.has(col)) {
+      await db.execute(`ALTER TABLE shops ADD COLUMN ${col} ${def}`);
+    }
+  }
+
+  const bookingColsRes = await db.execute("PRAGMA table_info(bookings)");
+  const existingBookingCols = new Set(
+    bookingColsRes.rows.map((r) => String(r.name))
+  );
+  const bookingAdditions: [string, string][] = [
+    ["marketing_opt_in", "INTEGER NOT NULL DEFAULT 1"],
+    ["payment_status", "TEXT NOT NULL DEFAULT 'unpaid'"],
+    ["payment_method", "TEXT NOT NULL DEFAULT ''"],
+    ["booking_type", "TEXT NOT NULL DEFAULT 'walk_in'"],
+    ["scheduled_at", "INTEGER"],
+    ["deposit_ref", "TEXT NOT NULL DEFAULT ''"],
+    ["reminded_3h", "INTEGER NOT NULL DEFAULT 0"],
+    ["reminded_1h", "INTEGER NOT NULL DEFAULT 0"],
+    ["reminded_30m", "INTEGER NOT NULL DEFAULT 0"],
+  ];
+  for (const [col, def] of bookingAdditions) {
+    if (!existingBookingCols.has(col)) {
+      await db.execute(`ALTER TABLE bookings ADD COLUMN ${col} ${def}`);
+    }
+  }
+
+  const custColsRes = await db.execute("PRAGMA table_info(customers)");
+  const existingCustCols = new Set(custColsRes.rows.map((r) => String(r.name)));
+  if (!existingCustCols.has("no_show_count")) {
+    await db.execute(
+      "ALTER TABLE customers ADD COLUMN no_show_count INTEGER NOT NULL DEFAULT 0"
+    );
+  }
+}
+
+async function seedDefaultServicesForShop(
+  db: Client,
+  shopId: number,
+  defaultDuration: number
+): Promise<number[]> {
+  const sql = `INSERT INTO services (shop_id, name, description, price, duration_min, category, is_active, sort_order)
+               VALUES (?, ?, ?, ?, ?, ?, 1, ?)`;
+
+  const s1 = await db.execute({
+    sql,
+    args: [
+      shopId,
+      "Classic Haircut",
+      "Precision scissor & clipper cut with neck shave and styling.",
+      25,
+      defaultDuration,
+      "Haircut",
+      1,
+    ],
+  });
+  const s2 = await db.execute({
+    sql,
+    args: [
+      shopId,
+      "Skin Fade / Taper",
+      "Seamless zero-gap fade with sharp line-up.",
+      35,
+      defaultDuration,
+      "Haircut",
+      2,
+    ],
+  });
+  const s3 = await db.execute({
+    sql,
+    args: [
+      shopId,
+      "Haircut + Beard Trim",
+      "Full haircut paired with beard shaping and razor finish.",
+      45,
+      defaultDuration + 15,
+      "Combo",
+      3,
+    ],
+  });
+  await db.execute({
+    sql,
+    args: [
+      shopId,
+      "Beard Trim & Hot Towel",
+      "Detailed beard sculpting with warm towel conditioning.",
+      20,
+      20,
+      "Beard",
+      4,
+    ],
+  });
+  await db.execute({
+    sql,
+    args: [
+      shopId,
+      "Kids Cut (Under 12)",
+      "Gentle, clean cut for young gentlemen.",
+      20,
+      25,
+      "Haircut",
+      5,
+    ],
+  });
+  await db.execute({
+    sql,
+    args: [
+      shopId,
+      "Hair Wash & Styling",
+      "Refreshing scalp massage wash, blow-dry & pomade finish.",
+      15,
+      15,
+      "Add-On",
+      6,
+    ],
+  });
+
+  return [
+    Number(s1.lastInsertRowid),
+    Number(s2.lastInsertRowid),
+    Number(s3.lastInsertRowid),
+  ];
+}
+
+async function seedIfEmpty(db: Client): Promise<void> {
+  const countRes = await db.execute("SELECT COUNT(*) as cnt FROM shops");
+  const cnt = Number(countRes.rows[0]?.cnt ?? 0);
+  if (cnt > 0) return;
+
+  const now = Date.now();
+  const insertShopSql = `INSERT INTO shops (slug, name, tagline, currency, default_duration_min, open_hours, plan, subscription_status, admin_pin, created_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`;
+
+  // Demo Shop 1: Crown & Blade
+  const shop1Res = await db.execute({
+    sql: insertShopSql,
+    args: [
+      "crown-blade",
+      "Crown & Blade Barbershop",
+      "Scan QR, pick your service & barber — zero counter wait.",
+      "RM",
+      30,
+      "10:00 AM – 10:00 PM",
+      "pro",
+      "1234",
+      now,
+    ],
+  });
+  const shop1Id = Number(shop1Res.lastInsertRowid);
+  const [s1, s2, s3] = await seedDefaultServicesForShop(db, shop1Id, 30);
+
+  const insertBarberSql =
+    "INSERT INTO barbers (shop_id, name, specialty, avatar_color, is_on_duty) VALUES (?, ?, ?, ?, 1)";
+  const b1Res = await db.execute({
+    sql: insertBarberSql,
+    args: [shop1Id, "Aiman", "Fade & Taper Specialist", "#D4A853"],
+  });
+  const b2Res = await db.execute({
+    sql: insertBarberSql,
+    args: [shop1Id, "Hakim", "Classic & Scissor Cut", "#38BDF8"],
+  });
+  const b3Res = await db.execute({
+    sql: insertBarberSql,
+    args: [shop1Id, "Zul", "Beard & Hot Towel Pro", "#A78BFA"],
+  });
+  await db.execute({
+    sql: insertBarberSql,
+    args: [shop1Id, "Danial", "All-Rounder & Kids Cut", "#34D399"],
+  });
+
+  const b1 = Number(b1Res.lastInsertRowid);
+  const b2 = Number(b2Res.lastInsertRowid);
+  const b3 = Number(b3Res.lastInsertRowid);
+
+  const insertBookingSql = `INSERT INTO bookings (
+    shop_id, ticket_code, customer_name, customer_phone, barber_id,
+    service_ids, service_names, total_duration_min, total_price,
+    status, created_at, started_at, estimated_end_at, completed_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
+  await db.execute({
+    sql: insertBookingSql,
+    args: [
+      shop1Id,
+      "A01",
+      "Faris",
+      "012-3456789",
+      b1,
+      JSON.stringify([s2]),
+      "Skin Fade / Taper",
+      30,
+      35,
+      "in_progress",
+      now - 14 * 60_000,
+      now - 12 * 60_000,
+      now + 18 * 60_000,
+      null,
+    ],
+  });
+  await db.execute({
+    sql: insertBookingSql,
+    args: [
+      shop1Id,
+      "A02",
+      "Amirul",
+      "013-9876543",
+      b3,
+      JSON.stringify([s3]),
+      "Haircut + Beard Trim",
+      45,
+      45,
+      "in_progress",
+      now - 22 * 60_000,
+      now - 20 * 60_000,
+      now + 25 * 60_000,
+      null,
+    ],
+  });
+  await db.execute({
+    sql: insertBookingSql,
+    args: [
+      shop1Id,
+      "A03",
+      "Haziq",
+      "019-2223344",
+      b1,
+      JSON.stringify([s1]),
+      "Classic Haircut",
+      30,
+      25,
+      "waiting",
+      now - 8 * 60_000,
+      null,
+      null,
+      null,
+    ],
+  });
+  await db.execute({
+    sql: insertBookingSql,
+    args: [
+      shop1Id,
+      "A04",
+      "Imran",
+      "017-5556677",
+      b2,
+      JSON.stringify([s1]),
+      "Classic Haircut",
+      30,
+      25,
+      "waiting",
+      now - 3 * 60_000,
+      null,
+      null,
+      null,
+    ],
+  });
+
+  // Demo Shop 2: Amigos 5
+  const shop2Res = await db.execute({
+    sql: insertShopSql,
+    args: [
+      "amigos5",
+      "Amigos 5 Barbershop",
+      "Live walk-in queue & barber chair status — scan & relax.",
+      "RM",
+      30,
+      "11:00 AM – 11:00 PM",
+      "pro",
+      "1234",
+      now,
+    ],
+  });
+  const shop2Id = Number(shop2Res.lastInsertRowid);
+  const [aS1] = await seedDefaultServicesForShop(db, shop2Id, 30);
+  const aB1Res = await db.execute({
+    sql: insertBarberSql,
+    args: [shop2Id, "Syafiq", "Senior Barber", "#D4A853"],
+  });
+  await db.execute({
+    sql: insertBarberSql,
+    args: [shop2Id, "Nabil", "Fade Specialist", "#38BDF8"],
+  });
+  await db.execute({
+    sql: insertBarberSql,
+    args: [shop2Id, "Irfan", "Classic & Beard", "#34D399"],
+  });
+
+  await db.execute({
+    sql: insertBookingSql,
+    args: [
+      shop2Id,
+      "A01",
+      "Rizal",
+      "012-8889900",
+      Number(aB1Res.lastInsertRowid),
+      JSON.stringify([aS1]),
+      "Classic Haircut",
+      30,
+      25,
+      "in_progress",
+      now - 10 * 60_000,
+      now - 10 * 60_000,
+      now + 20 * 60_000,
+      null,
+    ],
+  });
+}
+
+async function getShopRowBySlug(
+  slug: string
+): Promise<Record<string, unknown>> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "SELECT * FROM shops WHERE slug = ?",
+    args: [slug],
+  });
+  const row = res.rows[0] as unknown as Record<string, unknown> | undefined;
+  if (!row) {
+    throw new Error(`Shop "${slug}" not found.`);
+  }
+  return row;
+}
+
+function mapService(row: Record<string, unknown>): Service {
+  return {
+    id: Number(row.id),
+    shopId: Number(row.shop_id),
+    name: String(row.name),
+    description: String(row.description ?? ""),
+    price: Number(row.price),
+    durationMin: Number(row.duration_min),
+    category: String(row.category ?? "Haircut"),
+    isActive: Boolean(row.is_active),
+    sortOrder: Number(row.sort_order ?? 0),
+  };
+}
+
+function mapBarber(row: Record<string, unknown>): Barber {
+  return {
+    id: Number(row.id),
+    shopId: Number(row.shop_id),
+    name: String(row.name),
+    specialty: String(row.specialty ?? ""),
+    avatarColor: String(row.avatar_color ?? "#D4A853"),
+    isOnDuty: Boolean(row.is_on_duty),
+  };
+}
+
+function mapBooking(
+  row: Record<string, unknown>,
+  barberNameMap: Map<number, string>
+): Booking {
+  const barberId = row.barber_id != null ? Number(row.barber_id) : null;
+  let parsedIds: number[] = [];
+  try {
+    parsedIds = JSON.parse(String(row.service_ids || "[]"));
+  } catch {
+    parsedIds = [];
+  }
+
+  return {
+    id: Number(row.id),
+    shopId: Number(row.shop_id),
+    ticketCode: String(row.ticket_code),
+    customerName: String(row.customer_name),
+    customerPhone: String(row.customer_phone ?? ""),
+    marketingOptIn:
+      row.marketing_opt_in === undefined ? true : Boolean(row.marketing_opt_in),
+    barberId,
+    barberName: barberId
+      ? barberNameMap.get(barberId) ?? "Unassigned"
+      : "Any Barber",
+    serviceIds: parsedIds,
+    serviceNames: String(row.service_names),
+    totalDurationMin: Number(row.total_duration_min),
+    totalPrice: Number(row.total_price),
+    bookingType: (row.booking_type
+      ? String(row.booking_type)
+      : "walk_in") as Booking["bookingType"],
+    scheduledAt: row.scheduled_at != null ? Number(row.scheduled_at) : null,
+    depositRef: String(row.deposit_ref ?? ""),
+    status: String(row.status) as BookingStatus,
+    paymentStatus: (row.payment_status
+      ? String(row.payment_status)
+      : "unpaid") as "unpaid" | "paid",
+    paymentMethod: (row.payment_method
+      ? String(row.payment_method)
+      : "") as Booking["paymentMethod"],
+    createdAt: Number(row.created_at),
+    startedAt: row.started_at != null ? Number(row.started_at) : null,
+    estimatedEndAt:
+      row.estimated_end_at != null ? Number(row.estimated_end_at) : null,
+    completedAt: row.completed_at != null ? Number(row.completed_at) : null,
+  };
+}
+
+export async function listShops(): Promise<ShopSummary[]> {
+  const db = await getDb();
+  const res = await db.execute(
+    `SELECT s.id, s.slug, s.name, s.logo_url, s.address, s.ssm_number, s.plan, s.subscription_status,
+      (SELECT COUNT(*) FROM barbers b WHERE b.shop_id = s.id) as barber_count,
+      (SELECT COUNT(*) FROM services sv WHERE sv.shop_id = s.id AND sv.is_active = 1) as service_count,
+      (SELECT COUNT(*) FROM bookings bk WHERE bk.shop_id = s.id AND bk.status = 'waiting') as queue_count
+     FROM shops s ORDER BY s.id ASC`
+  );
+
+  return res.rows.map((r) => ({
+    id: Number(r.id),
+    slug: String(r.slug),
+    shopName: String(r.name),
+    logoUrl: String(r.logo_url ?? ""),
+    address: String(r.address ?? ""),
+    ssmNumber: String(r.ssm_number ?? ""),
+    plan: String(r.plan),
+    subscriptionStatus: String(r.subscription_status ?? "active"),
+    barberCount: Number(r.barber_count),
+    serviceCount: Number(r.service_count),
+    queueCount: Number(r.queue_count),
+  }));
+}
+
+export async function createShop(input: {
+  shopName: string;
+  slug: string;
+  logoUrl?: string;
+  ownerName?: string;
+  phone?: string;
+  ssmName?: string;
+  ssmNumber?: string;
+  address?: string;
+  currency?: string;
+  defaultDurationMin?: number;
+  openHours?: string;
+  plan?: "starter" | "pro" | "enterprise";
+  adminPin?: string;
+  barberNames?: string[];
+}): Promise<ShopSettings> {
+  const db = await getDb();
+  const cleanSlug = input.slug
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+  if (!cleanSlug || cleanSlug.length < 2) {
+    throw new Error("Shop URL slug must be at least 2 characters.");
+  }
+
+  const existing = await db.execute({
+    sql: "SELECT id FROM shops WHERE slug = ?",
+    args: [cleanSlug],
+  });
+  if (existing.rows.length > 0) {
+    throw new Error(`The URL "/s/${cleanSlug}" is already taken. Try another.`);
+  }
+
+  const defaultDur = Math.max(
+    5,
+    Math.round(Number(input.defaultDurationMin ?? 30))
+  );
+  const now = Date.now();
+
+  const res = await db.execute({
+    sql: `INSERT INTO shops (
+      slug, name, tagline, logo_url, owner_name, phone, ssm_name, ssm_number, address,
+      currency, default_duration_min, open_hours, plan, subscription_status, admin_pin, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+    args: [
+      cleanSlug,
+      input.shopName.trim(),
+      "Scan QR, pick your service & barber — zero counter wait.",
+      (input.logoUrl ?? "").trim(),
+      (input.ownerName ?? "").trim(),
+      (input.phone ?? "").trim(),
+      (input.ssmName ?? "").trim(),
+      (input.ssmNumber ?? "").trim(),
+      (input.address ?? "").trim(),
+      (input.currency ?? "RM").trim(),
+      defaultDur,
+      (input.openHours ?? "10:00 AM – 10:00 PM").trim(),
+      input.plan ?? "pro",
+      (input.adminPin ?? "1234").trim(),
+      now,
+    ],
+  });
+
+  const shopId = Number(res.lastInsertRowid);
+  await seedDefaultServicesForShop(db, shopId, defaultDur);
+
+  const barbersToCreate =
+    input.barberNames && input.barberNames.length > 0
+      ? input.barberNames.map((n) => n.trim()).filter(Boolean)
+      : ["Barber 1", "Barber 2"];
+
+  const colors = ["#D4A853", "#38BDF8", "#A78BFA", "#34D399", "#FB7185"];
+  for (let i = 0; i < barbersToCreate.length; i++) {
+    await db.execute({
+      sql: "INSERT INTO barbers (shop_id, name, specialty, avatar_color, is_on_duty) VALUES (?, ?, 'Master Barber', ?, 1)",
+      args: [shopId, barbersToCreate[i], colors[i % colors.length]],
+    });
+  }
+
+  return (await getShopState(cleanSlug)).settings;
+}
+
+export async function getShopState(slug: string): Promise<ShopState> {
+  const db = await getDb();
+  const now = Date.now();
+  const shopRow = await getShopRowBySlug(slug);
+  const shopId = Number(shopRow.id);
+
+  const settings: ShopSettings = {
+    id: shopId,
+    slug: String(shopRow.slug),
+    shopName: String(shopRow.name),
+    tagline: String(shopRow.tagline),
+    logoUrl: String(shopRow.logo_url ?? ""),
+    duitnowQrUrl: String(shopRow.duitnow_qr_url ?? ""),
+    ownerName: String(shopRow.owner_name ?? ""),
+    phone: String(shopRow.phone ?? ""),
+    ssmName: String(shopRow.ssm_name ?? ""),
+    ssmNumber: String(shopRow.ssm_number ?? ""),
+    address: String(shopRow.address ?? ""),
+    currency: String(shopRow.currency),
+    defaultDurationMin: Number(shopRow.default_duration_min),
+    openHours: String(shopRow.open_hours),
+    plan: String(shopRow.plan) as ShopSettings["plan"],
+    subscriptionStatus: (shopRow.subscription_status
+      ? String(shopRow.subscription_status)
+      : "active") as "pending" | "active",
+    adminPin: String(shopRow.admin_pin),
+    gracePeriodMin: Number(shopRow.grace_period_min ?? 15),
+    depositAmount: Number(shopRow.deposit_amount ?? 0),
+  };
+
+  const serviceRes = await db.execute({
+    sql: "SELECT * FROM services WHERE shop_id = ? ORDER BY sort_order ASC, id ASC",
+    args: [shopId],
+  });
+  const services = serviceRes.rows.map((r) =>
+    mapService(r as unknown as Record<string, unknown>)
+  );
+
+  const barberRes = await db.execute({
+    sql: "SELECT * FROM barbers WHERE shop_id = ? ORDER BY id ASC",
+    args: [shopId],
+  });
+  const rawBarbers = barberRes.rows.map((r) =>
+    mapBarber(r as unknown as Record<string, unknown>)
+  );
+  const barberNameMap = new Map(rawBarbers.map((b) => [b.id, b.name]));
+
+  const activeRes = await db.execute({
+    sql: "SELECT * FROM bookings WHERE shop_id = ? AND status IN ('waiting', 'in_progress') ORDER BY created_at ASC",
+    args: [shopId],
+  });
+  const allOpenBookings = activeRes.rows.map((r) =>
+    mapBooking(r as unknown as Record<string, unknown>, barberNameMap)
+  );
+
+  const activeJobs = allOpenBookings.filter((b) => b.status === "in_progress");
+  const queue = allOpenBookings.filter(
+    (b) => b.status === "waiting" && b.bookingType === "walk_in"
+  );
+  const preBookings = allOpenBookings
+    .filter((b) => b.status === "waiting" && b.bookingType === "pre_book")
+    .sort(
+      (a, b) => (a.scheduledAt ?? a.createdAt) - (b.scheduledAt ?? b.createdAt)
+    );
+
+  const completedRes = await db.execute({
+    sql: "SELECT * FROM bookings WHERE shop_id = ? AND status = 'completed' ORDER BY completed_at DESC LIMIT 8",
+    args: [shopId],
+  });
+  const recentCompleted = completedRes.rows.map((r) =>
+    mapBooking(r as unknown as Record<string, unknown>, barberNameMap)
+  );
+
+  const barbers: BarberWithStatus[] = rawBarbers.map((barber) => {
+    const currentJob =
+      activeJobs.find((job) => job.barberId === barber.id) ?? null;
+    const remainingMin =
+      currentJob && currentJob.estimatedEndAt
+        ? Math.max(1, Math.ceil((currentJob.estimatedEndAt - now) / 60_000))
+        : 0;
+    const waitingForBarber = queue.filter((q) => q.barberId === barber.id);
+    const queuedDuration = waitingForBarber.reduce(
+      (sum, q) => sum + q.totalDurationMin,
+      0
+    );
+
+    return {
+      ...barber,
+      isBusy: currentJob !== null,
+      currentJob,
+      remainingMin,
+      waitingCount: waitingForBarber.length,
+      estimatedWaitMin: remainingMin + queuedDuration,
+    };
+  });
+
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const revRes = await db.execute({
+    sql: `SELECT
+            COALESCE(SUM(total_price), 0) as rev,
+            COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_price ELSE 0 END), 0) as cash_rev,
+            COALESCE(SUM(CASE WHEN payment_method = 'duitnow_qr' THEN total_price ELSE 0 END), 0) as qr_rev,
+            COUNT(*) as cnt
+          FROM bookings
+          WHERE shop_id = ? AND payment_status = 'paid' AND completed_at >= ?`,
+    args: [shopId, startOfDay.getTime()],
+  });
+  const revRow = revRes.rows[0];
+
+  const custRes = await db.execute({
+    sql: "SELECT * FROM customers WHERE shop_id = ? ORDER BY last_visit_at DESC LIMIT 100",
+    args: [shopId],
+  });
+  const customers = custRes.rows.map((c) => ({
+    id: Number(c.id),
+    shopId: Number(c.shop_id),
+    name: String(c.name),
+    phone: String(c.phone),
+    marketingOptIn: Boolean(c.marketing_opt_in),
+    visitsCount: Number(c.visits_count),
+    noShowCount: Number(c.no_show_count ?? 0),
+    totalSpent: Number(c.total_spent),
+    lastVisitAt: Number(c.last_visit_at),
+  }));
+
+  const notifRes = await db.execute({
+    sql: "SELECT * FROM notifications_log WHERE shop_id = ? ORDER BY created_at DESC LIMIT 30",
+    args: [shopId],
+  });
+  const notifications = notifRes.rows.map((n) => ({
+    id: Number(n.id),
+    shopId: Number(n.shop_id),
+    customerName: String(n.customer_name),
+    customerPhone: String(n.customer_phone),
+    channel: String(n.channel) as NotificationLog["channel"],
+    eventType: String(n.event_type) as NotificationLog["eventType"],
+    message: String(n.message),
+    status: String(n.status) as NotificationLog["status"],
+    createdAt: Number(n.created_at),
+  }));
+
+  return {
+    settings,
+    services,
+    barbers,
+    queue,
+    preBookings,
+    activeJobs,
+    recentCompleted,
+    customers,
+    notifications,
+    todayRevenue: Number(revRow?.rev ?? 0),
+    todayCashRevenue: Number(revRow?.cash_rev ?? 0),
+    todayQrRevenue: Number(revRow?.qr_rev ?? 0),
+    todayPaidCount: Number(revRow?.cnt ?? 0),
+    serverTime: now,
+  };
+}
+
+export async function createBooking(
+  slug: string,
+  input: {
+    customerName: string;
+    customerPhone: string;
+    marketingOptIn?: boolean;
+    barberId: number | null;
+    serviceIds: number[];
+    bookingType?: "walk_in" | "pre_book";
+    scheduledAt?: number | null;
+    depositRef?: string;
+  }
+): Promise<Booking> {
+  const db = await getDb();
+  const state = await getShopState(slug);
+  const shopId = state.settings.id;
+
+  const selectedServices = state.services.filter(
+    (s) => s.isActive && input.serviceIds.includes(s.id)
+  );
+  if (selectedServices.length === 0) {
+    throw new Error("Please select at least one active service.");
+  }
+
+  const totalDurationMin = selectedServices.reduce(
+    (sum, s) => sum + s.durationMin,
+    0
+  );
+  const totalPrice = selectedServices.reduce((sum, s) => sum + s.price, 0);
+  const serviceNames = selectedServices.map((s) => s.name).join(" + ");
+
+  let assignedBarberId = input.barberId;
+  if (assignedBarberId === null) {
+    const onDuty = state.barbers.filter((b) => b.isOnDuty);
+    if (onDuty.length > 0) {
+      onDuty.sort((a, b) => a.estimatedWaitMin - b.estimatedWaitMin);
+      assignedBarberId = onDuty[0].id;
+    }
+  }
+
+  const countRes = await db.execute({
+    sql: "SELECT COUNT(*) as cnt FROM bookings WHERE shop_id = ?",
+    args: [shopId],
+  });
+  const nextNum = Number(countRes.rows[0]?.cnt ?? 0) + 1;
+  const ticketCode = `A${String(nextNum).padStart(2, "0")}`;
+  const now = Date.now();
+
+  const optIn = input.marketingOptIn !== false ? 1 : 0;
+  const cleanPhone = input.customerPhone.trim();
+  const bookingType = input.bookingType === "pre_book" ? "pre_book" : "walk_in";
+  const scheduledAt =
+    bookingType === "pre_book" ? input.scheduledAt ?? null : null;
+  const depositRef = (input.depositRef ?? "").trim();
+
+  const result = await db.execute({
+    sql: `INSERT INTO bookings (
+      shop_id, ticket_code, customer_name, customer_phone, marketing_opt_in, barber_id,
+      service_ids, service_names, total_duration_min, total_price,
+      booking_type, scheduled_at, deposit_ref,
+      status, payment_status, payment_method, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting', 'unpaid', '', ?)`,
+    args: [
+      shopId,
+      ticketCode,
+      input.customerName.trim(),
+      cleanPhone,
+      optIn,
+      assignedBarberId,
+      JSON.stringify(selectedServices.map((s) => s.id)),
+      serviceNames,
+      totalDurationMin,
+      totalPrice,
+      bookingType,
+      scheduledAt,
+      depositRef,
+      now,
+    ],
+  });
+
+  if (cleanPhone) {
+    await db.execute({
+      sql: `INSERT INTO customers (shop_id, name, phone, marketing_opt_in, visits_count, total_spent, last_visit_at)
+            VALUES (?, ?, ?, ?, 0, 0, ?)
+            ON CONFLICT(shop_id, phone) DO UPDATE SET
+              name = excluded.name,
+              marketing_opt_in = excluded.marketing_opt_in,
+              last_visit_at = excluded.last_visit_at`,
+      args: [shopId, input.customerName.trim(), cleanPhone, optIn, now],
+    });
+  }
+
+  const insertedRes = await db.execute({
+    sql: "SELECT * FROM bookings WHERE id = ?",
+    args: [Number(result.lastInsertRowid)],
+  });
+  const barberMap = new Map(state.barbers.map((b) => [b.id, b.name]));
+  return mapBooking(
+    insertedRes.rows[0] as unknown as Record<string, unknown>,
+    barberMap
+  );
+}
+
+export async function updateBookingAction(
+  slug: string,
+  input: {
+    bookingId: number;
+    action: "start" | "complete" | "checkout" | "cancel" | "no_show" | "reassign";
+    barberId?: number | null;
+    paymentMethod?: "cash" | "duitnow_qr" | "card";
+  }
+): Promise<void> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  const shopId = Number(shopRow.id);
+  const now = Date.now();
+
+  const bookingRes = await db.execute({
+    sql: "SELECT * FROM bookings WHERE id = ? AND shop_id = ?",
+    args: [input.bookingId, shopId],
+  });
+  const booking = bookingRes.rows[0] as unknown as
+    | Record<string, unknown>
+    | undefined;
+  if (!booking) {
+    throw new Error("Booking not found for this shop.");
+  }
+
+  if (input.action === "start") {
+    const targetBarberId =
+      input.barberId !== undefined
+        ? input.barberId
+        : booking.barber_id != null
+          ? Number(booking.barber_id)
+          : null;
+
+    if (!targetBarberId) {
+      throw new Error("Please assign a barber before starting the job.");
+    }
+
+    const busyRes = await db.execute({
+      sql: "SELECT id FROM bookings WHERE shop_id = ? AND barber_id = ? AND status = 'in_progress' AND id != ?",
+      args: [shopId, targetBarberId, input.bookingId],
+    });
+    if (busyRes.rows.length > 0) {
+      throw new Error(
+        "This barber is currently busy. Finish their current job first."
+      );
+    }
+
+    const durationMin = Number(booking.total_duration_min || 30);
+    const estimatedEndAt = now + durationMin * 60_000;
+
+    await db.execute({
+      sql: `UPDATE bookings
+            SET status = 'in_progress', barber_id = ?, started_at = ?, estimated_end_at = ?
+            WHERE id = ? AND shop_id = ?`,
+      args: [targetBarberId, now, estimatedEndAt, input.bookingId, shopId],
+    });
+  } else if (input.action === "complete" || input.action === "checkout") {
+    const method = input.paymentMethod ?? "cash";
+    await db.execute({
+      sql: `UPDATE bookings
+            SET status = 'completed', payment_status = 'paid', payment_method = ?, completed_at = ?
+            WHERE id = ? AND shop_id = ?`,
+      args: [method, now, input.bookingId, shopId],
+    });
+
+    const phone = String(booking.customer_phone ?? "").trim();
+    if (phone) {
+      await db.execute({
+        sql: `UPDATE customers
+              SET visits_count = visits_count + 1,
+                  total_spent = total_spent + ?,
+                  last_visit_at = ?
+              WHERE shop_id = ? AND phone = ?`,
+        args: [Number(booking.total_price ?? 0), now, shopId, phone],
+      });
+    }
+  } else if (input.action === "cancel") {
+    await db.execute({
+      sql: "UPDATE bookings SET status = 'cancelled', completed_at = ? WHERE id = ? AND shop_id = ?",
+      args: [now, input.bookingId, shopId],
+    });
+  } else if (input.action === "no_show") {
+    await db.execute({
+      sql: "UPDATE bookings SET status = 'no_show', completed_at = ? WHERE id = ? AND shop_id = ?",
+      args: [now, input.bookingId, shopId],
+    });
+    const phone = String(booking.customer_phone ?? "").trim();
+    if (phone) {
+      await db.execute({
+        sql: "UPDATE customers SET no_show_count = no_show_count + 1 WHERE shop_id = ? AND phone = ?",
+        args: [shopId, phone],
+      });
+    }
+  } else if (input.action === "reassign") {
+    await db.execute({
+      sql: "UPDATE bookings SET barber_id = ? WHERE id = ? AND shop_id = ?",
+      args: [input.barberId ?? null, input.bookingId, shopId],
+    });
+  }
+}
+
+export async function upsertService(
+  slug: string,
+  input: {
+    id?: number;
+    name: string;
+    description?: string;
+    price: number;
+    durationMin: number;
+    category?: string;
+    isActive?: boolean;
+  }
+): Promise<void> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  const shopId = Number(shopRow.id);
+
+  if (input.id) {
+    await db.execute({
+      sql: `UPDATE services
+            SET name = ?, description = ?, price = ?, duration_min = ?, category = ?, is_active = ?
+            WHERE id = ? AND shop_id = ?`,
+      args: [
+        input.name.trim(),
+        (input.description ?? "").trim(),
+        Number(input.price),
+        Math.max(5, Math.round(Number(input.durationMin))),
+        (input.category ?? "Haircut").trim(),
+        input.isActive === false ? 0 : 1,
+        input.id,
+        shopId,
+      ],
+    });
+  } else {
+    const maxRes = await db.execute({
+      sql: "SELECT COALESCE(MAX(sort_order), 0) as m FROM services WHERE shop_id = ?",
+      args: [shopId],
+    });
+    const nextOrder = Number(maxRes.rows[0]?.m ?? 0) + 1;
+    await db.execute({
+      sql: `INSERT INTO services (shop_id, name, description, price, duration_min, category, is_active, sort_order)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        shopId,
+        input.name.trim(),
+        (input.description ?? "").trim(),
+        Number(input.price),
+        Math.max(5, Math.round(Number(input.durationMin))),
+        (input.category ?? "Haircut").trim(),
+        input.isActive === false ? 0 : 1,
+        nextOrder,
+      ],
+    });
+  }
+}
+
+export async function deleteService(slug: string, id: number): Promise<void> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  await db.execute({
+    sql: "DELETE FROM services WHERE id = ? AND shop_id = ?",
+    args: [id, Number(shopRow.id)],
+  });
+}
+
+export async function upsertBarber(
+  slug: string,
+  input: {
+    id?: number;
+    name: string;
+    specialty?: string;
+    avatarColor?: string;
+    isOnDuty?: boolean;
+  }
+): Promise<void> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  const shopId = Number(shopRow.id);
+
+  if (input.id) {
+    await db.execute({
+      sql: `UPDATE barbers
+            SET name = ?, specialty = ?, avatar_color = ?, is_on_duty = ?
+            WHERE id = ? AND shop_id = ?`,
+      args: [
+        input.name.trim(),
+        (input.specialty ?? "Master Barber").trim(),
+        input.avatarColor ?? "#D4A853",
+        input.isOnDuty === false ? 0 : 1,
+        input.id,
+        shopId,
+      ],
+    });
+  } else {
+    await db.execute({
+      sql: `INSERT INTO barbers (shop_id, name, specialty, avatar_color, is_on_duty)
+            VALUES (?, ?, ?, ?, ?)`,
+      args: [
+        shopId,
+        input.name.trim(),
+        (input.specialty ?? "Master Barber").trim(),
+        input.avatarColor ?? "#D4A853",
+        input.isOnDuty === false ? 0 : 1,
+      ],
+    });
+  }
+}
+
+export async function updateShopSettings(
+  slug: string,
+  input: Partial<ShopSettings>
+): Promise<void> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  const shopId = Number(shopRow.id);
+
+  const updates: [string, InValue][] = [];
+  if (input.shopName !== undefined) updates.push(["name", input.shopName.trim()]);
+  if (input.tagline !== undefined) updates.push(["tagline", input.tagline.trim()]);
+  if (input.currency !== undefined) updates.push(["currency", input.currency.trim()]);
+  if (input.defaultDurationMin !== undefined) {
+    updates.push([
+      "default_duration_min",
+      Math.max(5, Math.round(Number(input.defaultDurationMin))),
+    ]);
+  }
+  if (input.openHours !== undefined) updates.push(["open_hours", input.openHours.trim()]);
+  if (input.logoUrl !== undefined) updates.push(["logo_url", input.logoUrl.trim()]);
+  if (input.duitnowQrUrl !== undefined) {
+    updates.push(["duitnow_qr_url", input.duitnowQrUrl.trim()]);
+  }
+  if (input.ownerName !== undefined) updates.push(["owner_name", input.ownerName.trim()]);
+  if (input.phone !== undefined) updates.push(["phone", input.phone.trim()]);
+  if (input.ssmName !== undefined) updates.push(["ssm_name", input.ssmName.trim()]);
+  if (input.ssmNumber !== undefined) updates.push(["ssm_number", input.ssmNumber.trim()]);
+  if (input.address !== undefined) updates.push(["address", input.address.trim()]);
+  if (input.gracePeriodMin !== undefined) {
+    updates.push([
+      "grace_period_min",
+      Math.max(5, Math.round(Number(input.gracePeriodMin))),
+    ]);
+  }
+  if (input.depositAmount !== undefined) {
+    updates.push(["deposit_amount", Math.max(0, Number(input.depositAmount))]);
+  }
+  if (input.adminPin !== undefined && input.adminPin.trim()) {
+    updates.push(["admin_pin", input.adminPin.trim()]);
+  }
+
+  for (const [col, val] of updates) {
+    await db.execute({
+      sql: `UPDATE shops SET ${col} = ? WHERE id = ?`,
+      args: [val, shopId],
+    });
+  }
+}
+
+export async function verifyShopPin(
+  slug: string,
+  pin: string
+): Promise<boolean> {
+  const shopRow = await getShopRowBySlug(slug);
+  return String(shopRow.admin_pin ?? "1234") === pin.trim();
+}
+
+export async function activateShopSubscription(slug: string): Promise<void> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  await db.execute({
+    sql: "UPDATE shops SET subscription_status = 'active' WHERE id = ?",
+    args: [Number(shopRow.id)],
+  });
+}
+
+export async function recordNotificationLog(
+  slug: string,
+  entry: {
+    customerName: string;
+    customerPhone: string;
+    channel: "whatsapp_cloud" | "twilio_sms" | "simulated";
+    eventType: NotificationLog["eventType"];
+    message: string;
+    status: "sent" | "logged";
+  }
+): Promise<void> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  await db.execute({
+    sql: `INSERT INTO notifications_log (shop_id, customer_name, customer_phone, channel, event_type, message, status, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [
+      Number(shopRow.id),
+      entry.customerName,
+      entry.customerPhone,
+      entry.channel,
+      entry.eventType,
+      entry.message,
+      entry.status,
+      Date.now(),
+    ],
+  });
+}
+
+export async function getNextWaitingForShop(slug: string): Promise<{
+  customerName: string;
+  customerPhone: string;
+  ticketCode: string;
+} | null> {
+  const state = await getShopState(slug);
+  const next = state.queue[0];
+  if (!next || !next.customerPhone) return null;
+  return {
+    customerName: next.customerName,
+    customerPhone: next.customerPhone,
+    ticketCode: next.ticketCode,
+  };
+}
+
+export async function getMonthlyInactiveCustomers(
+  slug: string,
+  includeAllForDemo = false
+): Promise<{ name: string; phone: string }[]> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  const shopId = Number(shopRow.id);
+  const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+
+  const res = includeAllForDemo
+    ? await db.execute({
+        sql: "SELECT name, phone FROM customers WHERE shop_id = ? AND marketing_opt_in = 1",
+        args: [shopId],
+      })
+    : await db.execute({
+        sql: "SELECT name, phone FROM customers WHERE shop_id = ? AND marketing_opt_in = 1 AND last_visit_at <= ?",
+        args: [shopId, thirtyDaysAgo],
+      });
+
+  return res.rows.map((r) => ({
+    name: String(r.name),
+    phone: String(r.phone),
+  }));
+}
+
+export async function getAllShopSlugs(): Promise<string[]> {
+  const db = await getDb();
+  const res = await db.execute("SELECT slug FROM shops");
+  return res.rows.map((r) => String(r.slug));
+}
+
+export interface DuePreBookReminder {
+  bookingId: number;
+  ticketCode: string;
+  customerName: string;
+  customerPhone: string;
+  scheduledAt: number;
+  tier: "3h" | "1h" | "30m";
+}
+
+export async function getDuePreBookingReminders(
+  slug: string
+): Promise<DuePreBookReminder[]> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  const shopId = Number(shopRow.id);
+  const now = Date.now();
+
+  const res = await db.execute({
+    sql: `SELECT id, ticket_code, customer_name, customer_phone, scheduled_at,
+                 reminded_3h, reminded_1h, reminded_30m
+          FROM bookings
+          WHERE shop_id = ?
+            AND status = 'waiting'
+            AND booking_type = 'pre_book'
+            AND scheduled_at IS NOT NULL
+            AND scheduled_at > ?`,
+    args: [shopId, now],
+  });
+
+  const due: DuePreBookReminder[] = [];
+  for (const r of res.rows) {
+    const scheduledAt = Number(r.scheduled_at);
+    const diffMs = scheduledAt - now;
+    if (diffMs <= 30 * 60_000 && !Number(r.reminded_30m)) {
+      due.push({
+        bookingId: Number(r.id),
+        ticketCode: String(r.ticket_code),
+        customerName: String(r.customer_name),
+        customerPhone: String(r.customer_phone),
+        scheduledAt,
+        tier: "30m",
+      });
+    } else if (
+      diffMs <= 60 * 60_000 &&
+      diffMs > 30 * 60_000 &&
+      !Number(r.reminded_1h)
+    ) {
+      due.push({
+        bookingId: Number(r.id),
+        ticketCode: String(r.ticket_code),
+        customerName: String(r.customer_name),
+        customerPhone: String(r.customer_phone),
+        scheduledAt,
+        tier: "1h",
+      });
+    } else if (
+      diffMs <= 3 * 60 * 60_000 &&
+      diffMs > 60 * 60_000 &&
+      !Number(r.reminded_3h)
+    ) {
+      due.push({
+        bookingId: Number(r.id),
+        ticketCode: String(r.ticket_code),
+        customerName: String(r.customer_name),
+        customerPhone: String(r.customer_phone),
+        scheduledAt,
+        tier: "3h",
+      });
+    }
+  }
+  return due;
+}
+
+export async function markPreBookingReminded(
+  bookingId: number,
+  tier: "3h" | "1h" | "30m"
+): Promise<void> {
+  const db = await getDb();
+  const col =
+    tier === "30m"
+      ? "reminded_30m"
+      : tier === "1h"
+        ? "reminded_1h"
+        : "reminded_3h";
+  await db.execute({
+    sql: `UPDATE bookings SET ${col} = 1 WHERE id = ?`,
+    args: [bookingId],
+  });
+}

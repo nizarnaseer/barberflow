@@ -1,0 +1,105 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Scissors, SlidersHorizontal, Monitor, QrCode, ChevronLeft } from "lucide-react";
+
+interface TopNavProps {
+  slug: string;
+  shopName?: string;
+  logoUrl?: string;
+  connected?: boolean;
+  onOpenQr?: () => void;
+}
+
+export function TopNav({
+  slug,
+  shopName = "Barbershop",
+  logoUrl,
+  connected = false,
+  onOpenQr,
+}: TopNavProps) {
+  const pathname = usePathname();
+  const base = `/s/${slug}`;
+
+  const navItems = [
+    { href: base, label: "Check-In", icon: Scissors },
+    { href: `${base}/admin`, label: "Console", icon: SlidersHorizontal },
+    { href: `${base}/display`, label: "Queue Board", icon: Monitor },
+  ];
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            title="BarberFlow Platform"
+            className="hidden items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200 sm:inline-flex"
+          >
+            <ChevronLeft className="h-3 w-3" />
+            Platform
+          </Link>
+          <Link href={base} className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 text-[#C8A45D]">
+              {logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={logoUrl}
+                  alt={shopName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <Scissors className="h-4 w-4" />
+              )}
+            </div>
+            <div>
+              <div className="text-sm font-semibold tracking-tight text-zinc-100">
+                {shopName}
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                <span
+                  className={`inline-block h-1.5 w-1.5 rounded-full ${
+                    connected ? "bg-emerald-500" : "bg-zinc-500"
+                  }`}
+                />
+                <span>{connected ? "Connected" : "Reconnecting"}</span>
+              </div>
+            </div>
+          </Link>
+        </div>
+
+        <nav className="flex items-center gap-1 sm:gap-1.5">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition sm:px-3 ${
+                  active
+                    ? "bg-zinc-100 text-zinc-950"
+                    : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+          {onOpenQr && (
+            <button
+              type="button"
+              onClick={onOpenQr}
+              className="ml-1 flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 sm:px-3"
+            >
+              <QrCode className="h-3.5 w-3.5 text-[#C8A45D]" />
+              <span className="hidden sm:inline">Counter QR</span>
+            </button>
+          )}
+        </nav>
+      </div>
+    </header>
+  );
+}

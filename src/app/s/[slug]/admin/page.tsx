@@ -1,0 +1,1448 @@
+"use client";
+
+import { use, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  CheckCircle2,
+  Clock,
+  Minus,
+  Play,
+  Plus,
+  Save,
+  Scissors,
+  Settings,
+  Trash2,
+  UserPlus,
+  Users,
+  XCircle,
+  AlertCircle,
+  Banknote,
+  QrCode,
+  MessageCircle,
+  X,
+  Lock,
+  Bell,
+  Calendar,
+  AlertTriangle,
+} from "lucide-react";
+import { useLiveShopState } from "@/lib/useLiveShopState";
+import { TopNav } from "@/components/TopNav";
+import { QrModal } from "@/components/QrModal";
+import type { Booking, Service } from "@/lib/types";
+
+type AdminTab = "floor" | "services" | "customers" | "barbers";
+
+export default function TenantAdminPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = use(params);
+  const { state, loading, notFound, connected, refresh } =
+    useLiveShopState(slug);
+  const [tab, setTab] = useState<AdminTab>("floor");
+  const [qrOpen, setQrOpen] = useState(false);
+  const [checkoutBooking, setCheckoutBooking] = useState<Booking | null>(null);
+  const [duitnowQrInput, setDuitnowQrInput] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Staff PIN lock
+  const [unlocked, setUnlocked] = useState(false);
+  const [pinInput, setPinInput] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [verifyingPin, setVerifyingPin] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      if (sessionStorage.getItem(`barberflow_pin_${slug}`) === "1") {
+        setUnlocked(true);
+      }
+    }
+  }, [slug]);
+
+  const [editingServices, setEditingServices] = useState<
+    Record<number, Partial<Service>>
+  >({});
+
+  const [newServiceName, setNewServiceName] = useState("");
+  const [newServiceDesc, setNewServiceDesc] = useState("");
+  const [newServicePrice, setNewServicePrice] = useState("25");
+  const [newServiceDuration, setNewServiceDuration] = useState("30");
+  const [newServiceCategory, setNewServiceCategory] = useState("Haircut");
+
+  const [newBarberName, setNewBarberName] = useState("");
+  const [newBarberSpecialty, setNewBarberSpecialty] = useState("");
+
+  const [shopNameInput, setShopNameInput] = useState<string | null>(null);
+  const [defaultDurInput, setDefaultDurInput] = useState<string | null>(null);
+  const [openHoursInput, setOpenHoursInput] = useState<string | null>(null);
+  const [gracePeriodInput, setGracePeriodInput] = useState<string | null>(null);
+  const [adminPinInput, setAdminPinInput] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setError(null);
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleUnlockPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinError(null);
+    setVerifyingPin(true);
+    try {
+      const res = await fetch(`/api/s/${slug}/auth`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: pinInput }),
+      });
+      if (!res.ok) {
+        setPinError("Incorrect staff PIN.");
+        return;
+      }
+      sessionStorage.setItem(`barberflow_pin_${slug}`, "1");
+      setUnlocked(true);
+      setPinInput("");
+    } catch {
+      setPinError("Network error.");
+    } finally {
+      setVerifyingPin(false);
+    }
+  };
+
+  const handleLockConsole = () => {
+    sessionStorage.removeItem(`barberflow_pin_${slug}`);
+    setUnlocked(false);
+  };
+
+  const handleBookingAction = async (
+    bookingId: number,
+    action: "start" | "complete" | "checkout" | "cancel" | "no_show" | "reassign",
+    barberId?: number | null,
+    paymentMethod?: "cash" | "duitnow_qr" | "card"
+  ) => {
+    setError(null);
+    const res = await fetch(`/api/s/${slug}/bookings/${bookingId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, barberId, paymentMethod }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error ?? "Action failed");
+      return;
+    }
+    if (action === "checkout" || action === "complete") {
+      setCheckoutBooking(null);
+    }
+    showToast(
+      action === "start"
+        ? "Job started — barber marked Busy"
+        : action === "complete" || action === "checkout"
+          ? `Payment recorded (${paymentMethod ?? "cash"}) — next customer notified`
+          : action === "no_show"
+            ? "Marked No-Show — slot released & customer flagged"
+            : action === "cancel"
+              ? "Ticket cancelled"
+              : "Barber reassigned"
+    );
+    await refresh();
+  };
+
+  const handleRunMonthlyReminders = async (includeAllForDemo: boolean) => {
+    const res = await fetch(`/api/s/${slug}/reminders/monthly`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ includeAllForDemo }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(
+        `Sent ${data.count} monthly haircut reminder(s) ("hair getting long enough")`
+      );
+      await refresh();
+    } else {
+      setError(data.error ?? "Failed to send reminders");
+    }
+  };
+
+  const handleRunPreBookReminders = async () => {
+    const res = await fetch(`/api/s/${slug}/reminders/prebook`, {
+      method: "POST",
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(
+        `Checked upcoming pre-bookings — sent ${data.count} reminder(s) (3h / 1h / 30m)`
+      );
+      await refresh();
+    } else {
+      setError(data.error ?? "Failed to check pre-book reminders");
+    }
+  };
+
+  const getServiceDraft = (service: Service): Service => ({
+    ...service,
+    ...(editingServices[service.id] ?? {}),
+  });
+
+  const updateServiceDraft = (id: number, patch: Partial<Service>) => {
+    setEditingServices((prev) => ({
+      ...prev,
+      [id]: { ...(prev[id] ?? {}), ...patch },
+    }));
+  };
+
+  const handleSaveService = async (service: Service) => {
+    const draft = getServiceDraft(service);
+    const res = await fetch(`/api/s/${slug}/services`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(draft),
+    });
+    if (res.ok) {
+      setEditingServices((prev) => {
+        const copy = { ...prev };
+        delete copy[service.id];
+        return copy;
+      });
+      showToast(`Saved "${draft.name}" (${draft.durationMin} min)`);
+      await refresh();
+    } else {
+      const d = await res.json();
+      setError(d.error ?? "Failed to save service");
+    }
+  };
+
+  const handleDeleteService = async (id: number, name: string) => {
+    const res = await fetch(`/api/s/${slug}/services?id=${id}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      showToast(`Deleted "${name}"`);
+      await refresh();
+    }
+  };
+
+  const handleAddService = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newServiceName.trim()) return;
+    const res = await fetch(`/api/s/${slug}/services`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: newServiceName.trim(),
+        description: newServiceDesc.trim(),
+        price: Number(newServicePrice) || 25,
+        durationMin: Number(newServiceDuration) || 30,
+        category: newServiceCategory,
+        isActive: true,
+      }),
+    });
+    if (res.ok) {
+      setNewServiceName("");
+      setNewServiceDesc("");
+      setNewServicePrice("25");
+      setNewServiceDuration(String(state?.settings.defaultDurationMin ?? 30));
+      showToast("Service added");
+      await refresh();
+    }
+  };
+
+  const handleToggleBarberDuty = async (
+    id: number,
+    name: string,
+    specialty: string,
+    avatarColor: string,
+    isOnDuty: boolean
+  ) => {
+    const res = await fetch(`/api/s/${slug}/barbers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id,
+        name,
+        specialty,
+        avatarColor,
+        isOnDuty: !isOnDuty,
+      }),
+    });
+    if (res.ok) {
+      showToast(`${name} is now ${!isOnDuty ? "On Duty" : "Off Duty"}`);
+      await refresh();
+    }
+  };
+
+  const handleAddBarber = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newBarberName.trim()) return;
+    const res = await fetch(`/api/s/${slug}/barbers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: newBarberName.trim(),
+        specialty: newBarberSpecialty.trim() || "Master Barber",
+        avatarColor: "#C8A45D",
+        isOnDuty: true,
+      }),
+    });
+    if (res.ok) {
+      setNewBarberName("");
+      setNewBarberSpecialty("");
+      showToast("Barber added");
+      await refresh();
+    }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!state) return;
+    const res = await fetch(`/api/s/${slug}/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        shopName: shopNameInput ?? state.settings.shopName,
+        defaultDurationMin: Number(
+          defaultDurInput ?? state.settings.defaultDurationMin
+        ),
+        openHours: openHoursInput ?? state.settings.openHours,
+        duitnowQrUrl: duitnowQrInput ?? state.settings.duitnowQrUrl,
+        gracePeriodMin: Number(
+          gracePeriodInput ?? state.settings.gracePeriodMin
+        ),
+        ...(adminPinInput ? { adminPin: adminPinInput } : {}),
+      }),
+    });
+    if (res.ok) {
+      setAdminPinInput(null);
+      showToast("Settings saved");
+      await refresh();
+    }
+  };
+
+  const handleDuitnowUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setError("DuitNow QR image must be smaller than 2 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setDuitnowQrInput(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  if (notFound) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 p-6 text-center text-zinc-200">
+        <h1 className="text-xl font-semibold text-white">
+          Workspace Not Found
+        </h1>
+        <Link
+          href="/"
+          className="mt-5 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950"
+        >
+          Return to BarberFlow
+        </Link>
+      </div>
+    );
+  }
+
+  if (loading || !state) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-zinc-200">
+        <TopNav slug={slug} />
+        <div className="mx-auto max-w-6xl px-4 py-16 text-center text-xs text-zinc-500">
+          Loading operations console...
+        </div>
+      </div>
+    );
+  }
+
+  const {
+    settings,
+    barbers,
+    queue,
+    preBookings,
+    services,
+    customers,
+    notifications,
+    todayRevenue,
+    todayCashRevenue,
+    todayQrRevenue,
+    todayPaidCount,
+  } = state;
+
+  if (!unlocked) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-zinc-100">
+        <TopNav
+          slug={slug}
+          shopName={settings.shopName}
+          logoUrl={settings.logoUrl}
+          connected={connected}
+        />
+        <div className="mx-auto flex max-w-md flex-col items-center px-4 py-20">
+          <div className="w-full rounded-xl border border-zinc-800 bg-zinc-900/60 p-6 sm:p-8">
+            <div className="mb-5 flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-[#C8A45D]">
+                <Lock className="h-4 w-4" />
+              </div>
+              <div>
+                <h1 className="text-base font-semibold text-white">
+                  Staff PIN Required
+                </h1>
+                <p className="text-xs text-zinc-400">
+                  Enter staff PIN to access {settings.shopName} console & sales.
+                </p>
+              </div>
+            </div>
+            <form onSubmit={handleUnlockPin} className="space-y-4">
+              <input
+                type="password"
+                inputMode="numeric"
+                required
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value)}
+                placeholder="Enter PIN (demo: 1234)"
+                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-center font-mono text-lg tracking-[0.3em] text-white focus:border-zinc-500 focus:outline-none"
+              />
+              {pinError && (
+                <div className="text-center text-xs text-rose-400">
+                  {pinError}
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={verifyingPin}
+                className="w-full rounded-lg bg-white py-2.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-50"
+              >
+                {verifyingPin ? "Verifying..." : "Unlock Console"}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-zinc-950 pb-20 text-zinc-100">
+      <TopNav
+        slug={slug}
+        shopName={settings.shopName}
+        logoUrl={settings.logoUrl}
+        connected={connected}
+        onOpenQr={() => setQrOpen(true)}
+      />
+
+      <main className="mx-auto max-w-6xl space-y-6 px-4 pt-6 sm:px-6">
+        <div className="flex flex-col justify-between gap-4 border-b border-zinc-800 pb-5 sm:flex-row sm:items-center">
+          <div>
+            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+              Operations Console • {settings.plan.toUpperCase()} (
+              {settings.subscriptionStatus})
+            </div>
+            <h1 className="mt-0.5 text-xl font-semibold text-white">
+              Floor, Services & Settings
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setTab("floor")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+                tab === "floor"
+                  ? "bg-white text-zinc-950"
+                  : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              Floor ({queue.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("services")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+                tab === "services"
+                  ? "bg-white text-zinc-950"
+                  : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+              }`}
+            >
+              <Scissors className="h-3.5 w-3.5" />
+              Services ({services.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("customers")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+                tab === "customers"
+                  ? "bg-white text-zinc-950"
+                  : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+              }`}
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              Customers ({customers.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("barbers")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+                tab === "barbers"
+                  ? "bg-white text-zinc-950"
+                  : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+              }`}
+            >
+              <Settings className="h-3.5 w-3.5" />
+              Settings
+            </button>
+            <button
+              type="button"
+              onClick={handleLockConsole}
+              title="Lock Console"
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-400 hover:text-white"
+            >
+              <Lock className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {toast && (
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-300">
+            <CheckCircle2 className="h-4 w-4" />
+            {toast}
+          </div>
+        )}
+        {error && (
+          <div className="flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300">
+            <AlertCircle className="h-4 w-4" />
+            {error}
+          </div>
+        )}
+
+        {tab === "floor" && (
+          <div className="space-y-8">
+            <div className="grid gap-3 sm:grid-cols-4">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+                  Today&apos;s Total Revenue
+                </div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums text-[#C8A45D]">
+                  {settings.currency} {todayRevenue.toFixed(2)}
+                </div>
+              </div>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+                  Cash Sales
+                </div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums text-emerald-400">
+                  {settings.currency} {todayCashRevenue.toFixed(2)}
+                </div>
+              </div>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+                  DuitNow QR Sales
+                </div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums text-white">
+                  {settings.currency} {todayQrRevenue.toFixed(2)}
+                </div>
+              </div>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
+                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
+                  Paid Cuts Today
+                </div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums text-zinc-200">
+                  {todayPaidCount}
+                </div>
+              </div>
+            </div>
+
+            <section className="space-y-3">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                Active Chairs
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {barbers.map((barber) => {
+                  const nextForBarber = queue.find(
+                    (q) => q.barberId === barber.id
+                  );
+                  return (
+                    <div
+                      key={barber.id}
+                      className={`flex flex-col justify-between rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 ${
+                        !barber.isOnDuty ? "opacity-50" : ""
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <div className="text-sm font-semibold text-white">
+                            {barber.name}
+                          </div>
+                          <span
+                            className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                              !barber.isOnDuty
+                                ? "border-zinc-700 bg-zinc-800 text-zinc-400"
+                                : barber.isBusy
+                                  ? "border-rose-500/30 bg-rose-500/10 text-rose-400"
+                                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                            }`}
+                          >
+                            {!barber.isOnDuty
+                              ? "Off Duty"
+                              : barber.isBusy
+                                ? "Busy"
+                                : "Available"}
+                          </span>
+                        </div>
+
+                        {barber.isBusy && barber.currentJob ? (
+                          <div className="mt-3 rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-xs">
+                            <div className="font-mono font-semibold text-[#C8A45D]">
+                              #{barber.currentJob.ticketCode} •{" "}
+                              {barber.currentJob.customerName}
+                            </div>
+                            <div className="mt-0.5 text-zinc-300">
+                              {barber.currentJob.serviceNames}
+                            </div>
+                            <div className="mt-1.5 flex items-center gap-1 tabular-nums text-zinc-500">
+                              <Clock className="h-3 w-3" />~
+                              {barber.remainingMin}m remaining
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="mt-3 rounded-lg border border-zinc-800/60 bg-zinc-950/60 p-3 text-xs text-zinc-500">
+                            {barber.isOnDuty
+                              ? "Chair open for next customer."
+                              : "Currently off duty."}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="mt-4">
+                        {barber.isBusy && barber.currentJob ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCheckoutBooking(barber.currentJob!)
+                            }
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Complete & Checkout
+                          </button>
+                        ) : nextForBarber && barber.isOnDuty ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleBookingAction(
+                                nextForBarber.id,
+                                "start",
+                                barber.id
+                              )
+                            }
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                            Start #{nextForBarber.ticketCode}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="space-y-3">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                Walk-In Queue ({queue.length})
+              </h2>
+              {queue.length === 0 ? (
+                <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 p-8 text-center text-xs text-zinc-500">
+                  No customers currently waiting.
+                </div>
+              ) : (
+                <div className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+                  {queue.map((ticket) => (
+                    <div
+                      key={ticket.id}
+                      className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center"
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-950 font-mono text-xs font-semibold text-[#C8A45D]">
+                          #{ticket.ticketCode}
+                        </div>
+                        <div>
+                          <div className="text-sm font-semibold text-white">
+                            {ticket.customerName}{" "}
+                            {ticket.customerPhone && (
+                              <span className="text-xs font-normal text-zinc-500">
+                                ({ticket.customerPhone})
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-zinc-400">
+                            {ticket.serviceNames} •{" "}
+                            <span className="tabular-nums">
+                              {ticket.totalDurationMin}m
+                            </span>{" "}
+                            •{" "}
+                            <span className="tabular-nums">
+                              {settings.currency} {ticket.totalPrice}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={ticket.barberId ?? ""}
+                          onChange={(e) =>
+                            handleBookingAction(
+                              ticket.id,
+                              "reassign",
+                              e.target.value ? Number(e.target.value) : null
+                            )
+                          }
+                          className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-200 focus:border-zinc-600 focus:outline-none"
+                        >
+                          <option value="">Any Barber</option>
+                          {barbers
+                            .filter((b) => b.isOnDuty)
+                            .map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.name} {b.isBusy ? "(Busy)" : "(Available)"}
+                              </option>
+                            ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleBookingAction(
+                              ticket.id,
+                              "start",
+                              ticket.barberId
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                        >
+                          <Play className="h-3 w-3" />
+                          Start
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleBookingAction(ticket.id, "cancel")
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-400 hover:border-rose-500/40 hover:text-rose-400"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Advance Pre-Bookings */}
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  <Calendar className="h-3.5 w-3.5 text-[#C8A45D]" />
+                  Advance Pre-Bookings ({(preBookings ?? []).length})
+                </h2>
+                <span className="text-[11px] text-zinc-500">
+                  Grace period: {settings.gracePeriodMin}m
+                </span>
+              </div>
+              {(preBookings ?? []).length === 0 ? (
+                <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 p-6 text-center text-xs text-zinc-500">
+                  No upcoming pre-booked slots.
+                </div>
+              ) : (
+                <div className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+                  {(preBookings ?? []).map((pb) => (
+                    <div
+                      key={pb.id}
+                      className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center"
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#C8A45D]/40 bg-zinc-950 font-mono text-xs font-semibold text-[#C8A45D]">
+                          #{pb.ticketCode}
+                        </div>
+                        <div>
+                          <div className="text-sm font-semibold text-white">
+                            {pb.customerName}{" "}
+                            <span className="font-mono text-xs font-normal text-zinc-400">
+                              ({pb.customerPhone})
+                            </span>
+                          </div>
+                          <div className="text-xs text-zinc-400">
+                            {pb.scheduledAt
+                              ? new Date(pb.scheduledAt).toLocaleString(
+                                  "en-MY",
+                                  { dateStyle: "medium", timeStyle: "short" }
+                                )
+                              : "Scheduled"}{" "}
+                            • {pb.serviceNames} • {pb.barberName}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleBookingAction(pb.id, "start", pb.barberId)
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                        >
+                          <Play className="h-3 w-3" />
+                          Arrived / Start
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleBookingAction(pb.id, "no_show")}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-300 hover:bg-rose-500/20"
+                        >
+                          <AlertTriangle className="h-3 w-3" />
+                          No-Show
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {tab === "services" && (
+          <div className="space-y-6">
+            <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 px-4 py-3 text-xs text-zinc-400">
+              Adjust service durations (minutes) and prices below. Changes
+              propagate immediately to the Customer QR page and wait-time
+              estimates.
+            </div>
+
+            <div className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+              {services.map((service) => {
+                const draft = getServiceDraft(service);
+                const isDirty = Boolean(editingServices[service.id]);
+                return (
+                  <div
+                    key={service.id}
+                    className="grid gap-4 p-4 lg:grid-cols-12 lg:items-center"
+                  >
+                    <div className="space-y-1.5 lg:col-span-4">
+                      <input
+                        type="text"
+                        value={draft.name}
+                        onChange={(e) =>
+                          updateServiceDraft(service.id, {
+                            name: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-sm font-medium text-white focus:border-zinc-600 focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={draft.description}
+                        onChange={(e) =>
+                          updateServiceDraft(service.id, {
+                            description: e.target.value,
+                          })
+                        }
+                        placeholder="Description"
+                        className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1 text-xs text-zinc-400 focus:border-zinc-600 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2 lg:col-span-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateServiceDraft(service.id, {
+                            durationMin: Math.max(5, draft.durationMin - 5),
+                          })
+                        }
+                        className="rounded-lg border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-400 hover:text-white"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <input
+                        type="number"
+                        min={5}
+                        step={5}
+                        value={draft.durationMin}
+                        onChange={(e) =>
+                          updateServiceDraft(service.id, {
+                            durationMin: Math.max(5, Number(e.target.value)),
+                          })
+                        }
+                        className="w-16 rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-center font-mono text-xs font-semibold tabular-nums text-[#C8A45D] focus:border-zinc-600 focus:outline-none"
+                      />
+                      <span className="text-xs text-zinc-500">min</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateServiceDraft(service.id, {
+                            durationMin: draft.durationMin + 5,
+                          })
+                        }
+                        className="rounded-lg border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-400 hover:text-white"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2 lg:col-span-2">
+                      <span className="text-xs text-zinc-500">
+                        {settings.currency}
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={draft.price}
+                        onChange={(e) =>
+                          updateServiceDraft(service.id, {
+                            price: Number(e.target.value),
+                          })
+                        }
+                        className="w-20 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums text-white focus:border-zinc-600 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 lg:col-span-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateServiceDraft(service.id, {
+                            isActive: !draft.isActive,
+                          })
+                        }
+                        className={`rounded-md border px-2.5 py-1 text-[11px] font-medium ${
+                          draft.isActive
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                            : "border-zinc-800 bg-zinc-950 text-zinc-500"
+                        }`}
+                      >
+                        {draft.isActive ? "Active" : "Hidden"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveService(service)}
+                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                          isDirty
+                            ? "bg-white text-zinc-950 hover:bg-zinc-200"
+                            : "border border-zinc-800 bg-zinc-950 text-zinc-300 hover:bg-zinc-800"
+                        }`}
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleDeleteService(service.id, service.name)
+                        }
+                        className="rounded-lg p-1.5 text-zinc-500 hover:text-rose-400"
+                        aria-label="Delete service"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <form
+              onSubmit={handleAddService}
+              className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-5"
+            >
+              <h3 className="text-sm font-semibold text-white">Add Service</h3>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <input
+                  type="text"
+                  required
+                  placeholder="Service name"
+                  value={newServiceName}
+                  onChange={(e) => setNewServiceName(e.target.value)}
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Short description"
+                  value={newServiceDesc}
+                  onChange={(e) => setNewServiceDesc(e.target.value)}
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                />
+                <input
+                  type="number"
+                  min={5}
+                  step={5}
+                  placeholder="Duration (min)"
+                  value={newServiceDuration}
+                  onChange={(e) => setNewServiceDuration(e.target.value)}
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs tabular-nums text-white focus:border-zinc-600 focus:outline-none"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  placeholder={`Price (${settings.currency})`}
+                  value={newServicePrice}
+                  onChange={(e) => setNewServicePrice(e.target.value)}
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs tabular-nums text-white focus:border-zinc-600 focus:outline-none"
+                />
+                <select
+                  value={newServiceCategory}
+                  onChange={(e) => setNewServiceCategory(e.target.value)}
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                >
+                  <option value="Haircut">Haircut</option>
+                  <option value="Beard">Beard</option>
+                  <option value="Combo">Combo</option>
+                  <option value="Add-On">Add-On</option>
+                </select>
+              </div>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Service
+              </button>
+            </form>
+          </div>
+        )}
+
+        {tab === "customers" && (
+          <div className="space-y-8">
+            <div className="flex flex-col justify-between gap-4 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 sm:flex-row sm:items-center">
+              <div className="text-xs text-zinc-400">
+                <strong className="text-zinc-200">
+                  Automated Reminders Active:
+                </strong>{" "}
+                Pre-bookings automatically remind at{" "}
+                <span className="text-zinc-200">3h, 1h &amp; 30m before</span>.
+                30-day inactive customers receive:{" "}
+                <span className="italic text-zinc-300">
+                  &ldquo;Hey, we didn&apos;t see you for a month — for sure your
+                  hair is getting long enough!&rdquo;
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleRunPreBookReminders}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+                >
+                  <Clock className="h-3.5 w-3.5 text-[#C8A45D]" />
+                  Check 3h/1h/30m Due
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRunMonthlyReminders(true)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  Run Monthly Reminder
+                </button>
+              </div>
+            </div>
+
+            {customers.length === 0 ? (
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 p-8 text-center text-xs text-zinc-500">
+                No customer records yet. Numbers are saved automatically when
+                customers check in.
+              </div>
+            ) : (
+              <div className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+                {customers.map((c) => {
+                  const digits = c.phone.replace(/[^0-9]/g, "");
+                  const waPhone = digits.startsWith("0")
+                    ? `60${digits.slice(1)}`
+                    : digits;
+                  const waText = encodeURIComponent(
+                    `Hi ${c.name}, we didn't see you for a month at ${settings.shopName} — for sure your hair is getting long enough! Reply here to pre-book.`
+                  );
+                  return (
+                    <div
+                      key={c.id}
+                      className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-white">
+                            {c.name}
+                          </span>
+                          <span
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
+                              c.marketingOptIn
+                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                                : "border-zinc-800 bg-zinc-950 text-zinc-500"
+                            }`}
+                          >
+                            {c.marketingOptIn ? "Promo Opt-In" : "Alerts Only"}
+                          </span>
+                          {c.noShowCount > 0 && (
+                            <span className="rounded border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-medium text-rose-400">
+                              {c.noShowCount} No-Show
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 font-mono text-xs text-zinc-400">
+                          {c.phone} • {c.visitsCount} completed cut(s) •{" "}
+                          {settings.currency} {c.totalSpent.toFixed(2)} spent
+                        </div>
+                      </div>
+
+                      <a
+                        href={`https://wa.me/${waPhone}?text=${waText}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        WhatsApp Notify / Promo
+                      </a>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                Automated WhatsApp / SMS Notification Log (
+                {(notifications ?? []).length})
+              </h3>
+              {(notifications ?? []).length === 0 ? (
+                <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 p-6 text-center text-xs text-zinc-500">
+                  No automated notifications triggered yet. Complete a cut or
+                  run the monthly reminder above.
+                </div>
+              ) : (
+                <div className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+                  {(notifications ?? []).map((n) => (
+                    <div key={n.id} className="p-3.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-white">
+                          {n.customerName}{" "}
+                          <span className="font-mono font-normal text-zinc-400">
+                            ({n.customerPhone})
+                          </span>
+                        </span>
+                        <span className="rounded border border-zinc-700 bg-zinc-950 px-2 py-0.5 font-mono text-[10px] uppercase text-zinc-400">
+                          {n.eventType} • {n.channel}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-zinc-400">{n.message}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === "barbers" && (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="space-y-4">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                Barbers
+              </h2>
+              <div className="divide-y divide-zinc-800 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
+                {barbers.map((b) => (
+                  <div
+                    key={b.id}
+                    className="flex items-center justify-between p-4"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-800 text-xs font-semibold text-zinc-200">
+                        {b.name.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div>
+                        <div className="text-sm font-semibold text-white">
+                          {b.name}
+                        </div>
+                        <div className="text-xs text-zinc-500">
+                          {b.specialty}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleToggleBarberDuty(
+                          b.id,
+                          b.name,
+                          b.specialty,
+                          b.avatarColor,
+                          b.isOnDuty
+                        )
+                      }
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
+                        b.isOnDuty
+                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                          : "border-zinc-800 bg-zinc-950 text-zinc-500"
+                      }`}
+                    >
+                      {b.isOnDuty ? "On Duty" : "Off Duty"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <form
+                onSubmit={handleAddBarber}
+                className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4"
+              >
+                <div className="text-xs font-semibold text-white">
+                  Add Barber
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Barber name"
+                    value={newBarberName}
+                    onChange={(e) => setNewBarberName(e.target.value)}
+                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Specialty"
+                    value={newBarberSpecialty}
+                    onChange={(e) => setNewBarberSpecialty(e.target.value)}
+                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-zinc-600 focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Add Barber
+                </button>
+              </form>
+            </div>
+
+            <form
+              onSubmit={handleSaveSettings}
+              className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-5"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  Shop Configuration
+                </h2>
+                <Link
+                  href={`/s/${slug}/billing`}
+                  className="text-xs font-medium text-[#C8A45D] hover:underline"
+                >
+                  SaaS Billing ({settings.subscriptionStatus})
+                </Link>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs text-zinc-400">
+                  Barbershop Name
+                </label>
+                <input
+                  type="text"
+                  value={shopNameInput ?? settings.shopName}
+                  onChange={(e) => setShopNameInput(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white focus:border-zinc-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs text-zinc-400">
+                    Default Cut Duration (min)
+                  </label>
+                  <input
+                    type="number"
+                    min={5}
+                    step={5}
+                    value={defaultDurInput ?? String(settings.defaultDurationMin)}
+                    onChange={(e) => setDefaultDurInput(e.target.value)}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm tabular-nums text-white focus:border-zinc-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs text-zinc-400">
+                    Opening Hours
+                  </label>
+                  <input
+                    type="text"
+                    value={openHoursInput ?? settings.openHours}
+                    onChange={(e) => setOpenHoursInput(e.target.value)}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white focus:border-zinc-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs text-zinc-400">
+                    No-Show Grace (min)
+                  </label>
+                  <input
+                    type="number"
+                    min={5}
+                    value={gracePeriodInput ?? String(settings.gracePeriodMin)}
+                    onChange={(e) => setGracePeriodInput(e.target.value)}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm tabular-nums text-white focus:border-zinc-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs text-zinc-400">
+                    Staff PIN
+                  </label>
+                  <input
+                    type="password"
+                    value={adminPinInput ?? ""}
+                    onChange={(e) => setAdminPinInput(e.target.value)}
+                    placeholder="New PIN"
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-sm text-white focus:border-zinc-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs text-zinc-400">
+                  Shop DuitNow QR (Direct Customer Payment)
+                </label>
+                <div className="flex items-center gap-3">
+                  {(duitnowQrInput ?? settings.duitnowQrUrl) && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={duitnowQrInput ?? settings.duitnowQrUrl}
+                      alt="DuitNow QR"
+                      className="h-14 w-14 rounded-lg border border-zinc-700 bg-white object-contain p-1"
+                    />
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleDuitnowUpload}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-300"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+              >
+                <Save className="h-3.5 w-3.5" />
+                Save Configuration
+              </button>
+            </form>
+          </div>
+        )}
+      </main>
+
+      <QrModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        shopName={settings.shopName}
+        slug={slug}
+      />
+
+      {checkoutBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-md rounded-xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setCheckoutBooking(null)}
+              className="absolute right-4 top-4 rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              aria-label="Close checkout"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="text-[11px] font-medium uppercase tracking-wider text-[#C8A45D]">
+              Barbershop Checkout
+            </div>
+            <h3 className="mt-1 text-lg font-semibold text-white">
+              #{checkoutBooking.ticketCode} • {checkoutBooking.customerName}
+            </h3>
+            <p className="text-xs text-zinc-400">
+              {checkoutBooking.serviceNames}
+            </p>
+
+            <div className="my-5 rounded-lg border border-zinc-800 bg-zinc-950 p-4 text-center">
+              <div className="text-xs text-zinc-500">Total Amount Due</div>
+              <div className="mt-1 font-mono text-3xl font-semibold tabular-nums text-white">
+                {settings.currency} {checkoutBooking.totalPrice.toFixed(2)}
+              </div>
+
+              {settings.duitnowQrUrl ? (
+                <div className="mt-4 flex flex-col items-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={settings.duitnowQrUrl}
+                    alt="Shop DuitNow QR"
+                    className="h-44 w-44 rounded-lg bg-white object-contain p-2"
+                  />
+                  <span className="mt-2 text-[11px] text-zinc-400">
+                    Customer scans DuitNow QR to pay directly to your shop
+                  </span>
+                </div>
+              ) : (
+                <div className="mt-3 text-[11px] text-zinc-500">
+                  Tip: Upload your DuitNow QR in Settings to display it here.
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  handleBookingAction(
+                    checkoutBooking.id,
+                    "checkout",
+                    undefined,
+                    "cash"
+                  )
+                }
+                className="flex flex-col items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 py-3.5 text-xs font-semibold text-white transition hover:border-emerald-500 hover:bg-emerald-500/10"
+              >
+                <Banknote className="h-5 w-5 text-emerald-400" />
+                Paid by Cash
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleBookingAction(
+                    checkoutBooking.id,
+                    "checkout",
+                    undefined,
+                    "duitnow_qr"
+                  )
+                }
+                className="flex flex-col items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 py-3.5 text-xs font-semibold text-white transition hover:border-[#C8A45D] hover:bg-[#C8A45D]/10"
+              >
+                <QrCode className="h-5 w-5 text-[#C8A45D]" />
+                Paid by DuitNow QR
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

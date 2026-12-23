@@ -1,0 +1,146 @@
+export interface ShopSettings {
+  id: number;
+  slug: string;
+  shopName: string;
+  tagline: string;
+  logoUrl: string;
+  duitnowQrUrl: string;
+  ownerName: string;
+  phone: string;
+  ssmName: string;
+  ssmNumber: string;
+  address: string;
+  currency: string;
+  defaultDurationMin: number;
+  openHours: string;
+  plan: "starter" | "pro" | "enterprise";
+  subscriptionStatus: "pending" | "active";
+  adminPin: string;
+  gracePeriodMin: number;
+  depositAmount: number;
+}
+
+export interface ShopSummary {
+  id: number;
+  slug: string;
+  shopName: string;
+  logoUrl: string;
+  address: string;
+  ssmNumber: string;
+  plan: string;
+  subscriptionStatus: string;
+  barberCount: number;
+  serviceCount: number;
+  queueCount: number;
+}
+
+export interface Service {
+  id: number;
+  shopId: number;
+  name: string;
+  description: string;
+  price: number;
+  durationMin: number;
+  category: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface Barber {
+  id: number;
+  shopId: number;
+  name: string;
+  specialty: string;
+  avatarColor: string;
+  isOnDuty: boolean;
+}
+
+export type BookingStatus =
+  | "waiting"
+  | "in_progress"
+  | "completed"
+  | "cancelled"
+  | "no_show";
+export type BookingType = "walk_in" | "pre_book";
+export type PaymentMethod = "cash" | "duitnow_qr" | "card" | "";
+export type PaymentStatus = "unpaid" | "paid";
+
+export interface Booking {
+  id: number;
+  shopId: number;
+  ticketCode: string;
+  customerName: string;
+  customerPhone: string;
+  marketingOptIn: boolean;
+  barberId: number | null;
+  barberName: string;
+  serviceIds: number[];
+  serviceNames: string;
+  totalDurationMin: number;
+  totalPrice: number;
+  bookingType: BookingType;
+  scheduledAt: number | null;
+  depositRef: string;
+  status: BookingStatus;
+  paymentStatus: PaymentStatus;
+  paymentMethod: PaymentMethod;
+  createdAt: number;
+  startedAt: number | null;
+  estimatedEndAt: number | null;
+  completedAt: number | null;
+}
+
+export interface CustomerRecord {
+  id: number;
+  shopId: number;
+  name: string;
+  phone: string;
+  marketingOptIn: boolean;
+  visitsCount: number;
+  noShowCount: number;
+  totalSpent: number;
+  lastVisitAt: number;
+}
+
+export interface NotificationLog {
+  id: number;
+  shopId: number;
+  customerName: string;
+  customerPhone: string;
+  channel: "whatsapp_cloud" | "twilio_sms" | "simulated";
+  eventType:
+    | "queue_next"
+    | "prebook_confirmed"
+    | "prebook_3h"
+    | "prebook_1h"
+    | "prebook_30m"
+    | "monthly_reminder";
+  message: string;
+  status: "sent" | "logged";
+  createdAt: number;
+}
+
+export interface BarberWithStatus extends Barber {
+  isBusy: boolean;
+  currentJob: Booking | null;
+  remainingMin: number;
+  waitingCount: number;
+  estimatedWaitMin: number;
+}
+
+export interface ShopState {
+  settings: ShopSettings;
+  services: Service[];
+  barbers: BarberWithStatus[];
+  queue: Booking[];
+  preBookings: Booking[];
+  activeJobs: Booking[];
+  recentCompleted: Booking[];
+  customers: CustomerRecord[];
+  notifications: NotificationLog[];
+  todayRevenue: number;
+  todayCashRevenue: number;
+  todayQrRevenue: number;
+  todayPaidCount: number;
+  serverTime: number;
+}
