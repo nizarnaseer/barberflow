@@ -24,6 +24,7 @@ import {
   Bell,
   Calendar,
   AlertTriangle,
+  Search,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
@@ -89,6 +90,18 @@ export default function TenantAdminPage({
   const [adminPinInput, setAdminPinInput] = useState<string | null>(null);
   const [ownerPinInput, setOwnerPinInput] = useState<string | null>(null);
   const [youtubeUrlInput, setYoutubeUrlInput] = useState<string | null>(null);
+  const [ytQuery, setYtQuery] = useState("");
+  const [ytSearching, setYtSearching] = useState(false);
+  const [ytResults, setYtResults] = useState<
+    {
+      videoId: string;
+      title: string;
+      channel: string;
+      duration: string;
+      thumbnail: string;
+      url: string;
+    }[]
+  >([]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -387,6 +400,37 @@ export default function TenantAdminPage({
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleYoutubeSearch = async () => {
+    if (!ytQuery.trim()) return;
+    setYtSearching(true);
+    try {
+      const res = await fetch(
+        `/api/youtube/search?q=${encodeURIComponent(ytQuery.trim())}`
+      );
+      const data = await res.json();
+      setYtResults(data.results ?? []);
+    } catch {
+      setError("Could not search YouTube right now.");
+    } finally {
+      setYtSearching(false);
+    }
+  };
+
+  const handlePlayOnTv = async (url: string, title?: string) => {
+    setYoutubeUrlInput(url);
+    const res = await fetch(`/api/s/${slug}/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ youtubeUrl: url }),
+    });
+    if (res.ok) {
+      showToast(
+        title ? `Now playing on TV: ${title}` : "TV Queue Board music updated"
+      );
+      await refresh();
+    }
   };
 
   if (notFound) {
@@ -1504,20 +1548,72 @@ export default function TenantAdminPage({
                 </div>
               </div>
 
-              <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50 p-3.5">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-medium text-stone-700">
-                    TV Queue Board Music (YouTube Video or Playlist URL)
-                  </label>
-                  <a
-                    href="https://www.youtube.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[11px] font-semibold text-[#113C2D] hover:underline"
+              <div className="space-y-3 rounded-lg border border-stone-200 bg-stone-50 p-3.5">
+                <label className="block text-xs font-medium text-stone-700">
+                  TV Queue Board Music (Search YouTube or Paste Link)
+                </label>
+
+                {/* In-App YouTube Search */}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={ytQuery}
+                    onChange={(e) => setYtQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void handleYoutubeSearch();
+                      }
+                    }}
+                    placeholder="Search song or vibe (e.g. smooth jazz, lofi, 90s r&b)"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleYoutubeSearch}
+                    disabled={ytSearching}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21] disabled:opacity-50"
                   >
-                    Sign in / Open YouTube →
-                  </a>
+                    <Search className="h-3.5 w-3.5" />
+                    {ytSearching ? "..." : "Search"}
+                  </button>
                 </div>
+
+                {ytResults.length > 0 && (
+                  <div className="max-h-56 divide-y divide-stone-200 overflow-y-auto rounded-lg border border-stone-200 bg-white">
+                    {ytResults.map((item) => (
+                      <div
+                        key={item.videoId}
+                        className="flex items-center justify-between gap-3 p-2.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={item.thumbnail}
+                            alt={item.title}
+                            className="h-10 w-16 shrink-0 rounded object-cover"
+                          />
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-medium text-stone-900">
+                              {item.title}
+                            </div>
+                            <div className="text-[11px] text-stone-500">
+                              {item.channel} • {item.duration}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handlePlayOnTv(item.url, item.title)}
+                          className="shrink-0 rounded-md bg-[#113C2D] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#0C2C21]"
+                        >
+                          Play on TV
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <input
                   type="url"
                   value={youtubeUrlInput ?? settings.youtubeUrl}
@@ -1525,12 +1621,13 @@ export default function TenantAdminPage({
                   placeholder="https://www.youtube.com/watch?v=..."
                   className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
                 />
-                <div className="flex flex-wrap gap-1.5 pt-1">
+                <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
                     onClick={() =>
-                      setYoutubeUrlInput(
-                        "https://www.youtube.com/watch?v=Dx5qFachd3A"
+                      void handlePlayOnTv(
+                        "https://www.youtube.com/watch?v=Dx5qFachd3A",
+                        "Smooth Jazz"
                       )
                     }
                     className="rounded border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-600 hover:bg-stone-100"
@@ -1540,8 +1637,9 @@ export default function TenantAdminPage({
                   <button
                     type="button"
                     onClick={() =>
-                      setYoutubeUrlInput(
-                        "https://www.youtube.com/watch?v=jfKfPfyJRdk"
+                      void handlePlayOnTv(
+                        "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+                        "Lo-Fi Beats"
                       )
                     }
                     className="rounded border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-600 hover:bg-stone-100"
@@ -1551,8 +1649,9 @@ export default function TenantAdminPage({
                   <button
                     type="button"
                     onClick={() =>
-                      setYoutubeUrlInput(
-                        "https://www.youtube.com/watch?v=fEvM-OUbaKs"
+                      void handlePlayOnTv(
+                        "https://www.youtube.com/watch?v=fEvM-OUbaKs",
+                        "Cafe Jazz Radio"
                       )
                     }
                     className="rounded border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-600 hover:bg-stone-100"
