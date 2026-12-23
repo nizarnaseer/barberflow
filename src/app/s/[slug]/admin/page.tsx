@@ -25,13 +25,14 @@ import {
   Calendar,
   AlertTriangle,
   Search,
+  Music,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
 import { QrModal } from "@/components/QrModal";
 import type { Booking, Service } from "@/lib/types";
 
-type AdminTab = "floor" | "services" | "customers" | "barbers";
+type AdminTab = "floor" | "music" | "services" | "customers" | "barbers";
 
 export default function TenantAdminPage({
   params,
@@ -565,6 +566,18 @@ export default function TenantAdminPage({
             </button>
             <button
               type="button"
+              onClick={() => setTab("music")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+                tab === "music"
+                  ? "bg-[#113C2D] text-white"
+                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+              }`}
+            >
+              <Music className="h-3.5 w-3.5" />
+              TV Music
+            </button>
+            <button
+              type="button"
               onClick={() => setTab("services")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                 tab === "services"
@@ -920,6 +933,152 @@ export default function TenantAdminPage({
                 </div>
               )}
             </section>
+          </div>
+        )}
+
+        {tab === "music" && (
+          <div className="mx-auto max-w-2xl space-y-5 rounded-xl border border-stone-200 bg-white p-6 shadow-xs">
+            <div>
+              <h2 className="text-base font-semibold text-stone-900">
+                TV Queue Board Music
+              </h2>
+              <p className="mt-0.5 text-xs text-stone-500">
+                Search any song or paste a YouTube link. After a song finishes,
+                YouTube automatically plays the next related song on the Queue
+                Board TV.
+              </p>
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={ytQuery}
+                onChange={(e) => setYtQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleYoutubeSearch();
+                  }
+                }}
+                placeholder="Search song or vibe (e.g. smooth jazz, lofi, 90s r&b)"
+                className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleYoutubeSearch}
+                disabled={ytSearching}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#0C2C21] disabled:opacity-50"
+              >
+                <Search className="h-3.5 w-3.5" />
+                {ytSearching ? "Searching..." : "Search"}
+              </button>
+            </div>
+
+            {ytResults.length > 0 && (
+              <div className="max-h-72 divide-y divide-stone-200 overflow-y-auto rounded-lg border border-stone-200 bg-stone-50">
+                {ytResults.map((item) => (
+                  <div
+                    key={item.videoId}
+                    className="flex items-center justify-between gap-3 bg-white p-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.thumbnail}
+                        alt={item.title}
+                        className="h-12 w-20 shrink-0 rounded object-cover"
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-semibold text-stone-900">
+                          {item.title}
+                        </div>
+                        <div className="text-[11px] text-stone-500">
+                          {item.channel} • {item.duration}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handlePlayOnTv(item.url, item.title)}
+                      className="shrink-0 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+                    >
+                      Play on TV
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="space-y-2 border-t border-stone-100 pt-4">
+              <div className="text-xs font-medium text-stone-700">
+                Quick Presets
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handlePlayOnTv(
+                      "https://www.youtube.com/watch?v=Dx5qFachd3A",
+                      "Smooth Jazz"
+                    )
+                  }
+                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
+                >
+                  Smooth Jazz (Default)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handlePlayOnTv(
+                      "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+                      "Lo-Fi Beats"
+                    )
+                  }
+                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
+                >
+                  Lo-Fi Beats
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handlePlayOnTv(
+                      "https://www.youtube.com/watch?v=fEvM-OUbaKs",
+                      "Cafe Jazz Radio"
+                    )
+                  }
+                  className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
+                >
+                  Cafe Jazz Radio
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2 border-t border-stone-100 pt-4">
+              <label className="block text-xs font-medium text-stone-700">
+                Or Paste YouTube Video / Playlist URL
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  value={youtubeUrlInput ?? settings.youtubeUrl}
+                  onChange={(e) => setYoutubeUrlInput(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handlePlayOnTv(
+                      youtubeUrlInput ?? settings.youtubeUrl,
+                      "Custom URL"
+                    )
+                  }
+                  className="shrink-0 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+                >
+                  Play Link
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -1599,119 +1758,6 @@ export default function TenantAdminPage({
                     onChange={handleDuitnowUpload}
                     className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-700"
                   />
-                </div>
-              </div>
-
-              <div className="space-y-3 rounded-lg border border-stone-200 bg-stone-50 p-3.5">
-                <label className="block text-xs font-medium text-stone-700">
-                  TV Queue Board Music (Search YouTube or Paste Link)
-                </label>
-
-                {/* In-App YouTube Search */}
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={ytQuery}
-                    onChange={(e) => setYtQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        void handleYoutubeSearch();
-                      }
-                    }}
-                    placeholder="Search song or vibe (e.g. smooth jazz, lofi, 90s r&b)"
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleYoutubeSearch}
-                    disabled={ytSearching}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21] disabled:opacity-50"
-                  >
-                    <Search className="h-3.5 w-3.5" />
-                    {ytSearching ? "..." : "Search"}
-                  </button>
-                </div>
-
-                {ytResults.length > 0 && (
-                  <div className="max-h-56 divide-y divide-stone-200 overflow-y-auto rounded-lg border border-stone-200 bg-white">
-                    {ytResults.map((item) => (
-                      <div
-                        key={item.videoId}
-                        className="flex items-center justify-between gap-3 p-2.5"
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={item.thumbnail}
-                            alt={item.title}
-                            className="h-10 w-16 shrink-0 rounded object-cover"
-                          />
-                          <div className="min-w-0">
-                            <div className="truncate text-xs font-medium text-stone-900">
-                              {item.title}
-                            </div>
-                            <div className="text-[11px] text-stone-500">
-                              {item.channel} • {item.duration}
-                            </div>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handlePlayOnTv(item.url, item.title)}
-                          className="shrink-0 rounded-md bg-[#113C2D] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#0C2C21]"
-                        >
-                          Play on TV
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <input
-                  type="url"
-                  value={youtubeUrlInput ?? settings.youtubeUrl}
-                  onChange={(e) => setYoutubeUrlInput(e.target.value)}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handlePlayOnTv(
-                        "https://www.youtube.com/watch?v=Dx5qFachd3A",
-                        "Smooth Jazz"
-                      )
-                    }
-                    className="rounded border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-600 hover:bg-stone-100"
-                  >
-                    Smooth Jazz (Default)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handlePlayOnTv(
-                        "https://www.youtube.com/watch?v=jfKfPfyJRdk",
-                        "Lo-Fi Beats"
-                      )
-                    }
-                    className="rounded border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-600 hover:bg-stone-100"
-                  >
-                    Lo-Fi Beats
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handlePlayOnTv(
-                        "https://www.youtube.com/watch?v=fEvM-OUbaKs",
-                        "Cafe Jazz Radio"
-                      )
-                    }
-                    className="rounded border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-600 hover:bg-stone-100"
-                  >
-                    Cafe Jazz Radio
-                  </button>
                 </div>
               </div>
 

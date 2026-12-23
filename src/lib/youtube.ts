@@ -10,7 +10,7 @@ export function toYouTubeEmbedUrl(rawUrl: string, muted = true): string {
     const videoId = u.searchParams.get("v");
 
     if (listId && !videoId) {
-      return `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(listId)}&autoplay=1&mute=${muteFlag}&loop=1&rel=0`;
+      return `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(listId)}&autoplay=1&mute=${muteFlag}&rel=1`;
     }
 
     let id = videoId;
@@ -23,12 +23,13 @@ export function toYouTubeEmbedUrl(rawUrl: string, muted = true): string {
     }
 
     if (id) {
-      const listParam = listId ? `&list=${encodeURIComponent(listId)}` : "";
-      return `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=${muteFlag}&loop=1&playlist=${encodeURIComponent(id)}${listParam}&rel=0`;
+      // If user didn't pass a specific playlist, use YouTube's RD<id> Mix so it auto-plays the next related song
+      const effectiveList = listId ? listId : `RD${id}`;
+      return `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=${muteFlag}&list=${encodeURIComponent(effectiveList)}&rel=1`;
     }
   } catch {
-    // Fallback to default jazz
+    // Fallback to default jazz mix
   }
 
-  return `https://www.youtube.com/embed/Dx5qFachd3A?autoplay=1&mute=${muteFlag}&loop=1&playlist=Dx5qFachd3A&rel=0`;
+  return `https://www.youtube.com/embed/Dx5qFachd3A?autoplay=1&mute=${muteFlag}&list=RDDx5qFachd3A&rel=1`;
 }
