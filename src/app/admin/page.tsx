@@ -472,7 +472,7 @@ export default function PlatformAdminPage() {
               </h2>
               <p className="text-xs text-stone-500">
                 Changes here update the Homepage, Onboarding, Billing Checkout,
-                and ToyyibPay / Stripe MY amounts immediately.
+                and ToyyibPay amounts immediately.
               </p>
             </div>
           </div>

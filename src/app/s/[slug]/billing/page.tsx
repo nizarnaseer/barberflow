@@ -176,9 +176,9 @@ export default function SaasBillingPage({
               >
                 <CreditCard className="h-4 w-4 text-sky-700" />
                 <div>
-                  <div>Stripe MY (Card)</div>
+                  <div>ToyyibPay (Card)</div>
                   <div className="text-[10px] text-stone-500">
-                    Visa / Mastercard auto-debit
+                    Visa / Mastercard via ToyyibPay
                   </div>
                 </div>
               </button>
@@ -223,7 +223,7 @@ export default function SaasBillingPage({
           <div className="mt-4 flex items-center justify-between text-[11px] text-stone-500">
             <span className="inline-flex items-center gap-1">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Secured by ToyyibPay FPX / Stripe MY
+              Secured by ToyyibPay FPX &amp; Card
             </span>
             <Link
               href={`/s/${slug}/admin`}

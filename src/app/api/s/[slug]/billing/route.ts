@@ -78,9 +78,9 @@ export async function POST(
       ? Math.round(matchedPlan.priceMyr * 100)
       : getDefaultPlanAmountCents(state.settings.plan);
 
-    // 1. ToyyibPay (Malaysian FPX Online Banking)
+    // 1. ToyyibPay (Malaysian FPX Online Banking & Card)
     const tp = await getToyyibPayConfig();
-    if ((method === "toyyibpay" || method === "fpx") && tp.secretKey && tp.categoryCode) {
+    if (tp.secretKey && tp.categoryCode) {
       const baseUrl = tp.sandbox
         ? "https://dev.toyyibpay.com"
         : "https://toyyibpay.com";
@@ -102,7 +102,7 @@ export async function POST(
         billTo: (state.settings.ownerName || state.settings.shopName).slice(0, 100),
         billEmail: "billing@barbers.com.my",
         billPhone: phoneDigits,
-        billPaymentChannel: "0", // FPX Online Banking
+        billPaymentChannel: method === "card" ? "1" : "0",
       });
 
       const tpRes = await fetch(`${baseUrl}/index.php/api/createBill`, {
@@ -134,43 +134,7 @@ export async function POST(
       });
     }
 
-    // 2. Stripe MY (Card / FPX)
-    const stripeKey = process.env.STRIPE_SECRET_KEY;
-    if (stripeKey) {
-      const form = new URLSearchParams({
-        mode: "payment",
-        "payment_method_types[0]": "card",
-        "payment_method_types[1]": "fpx",
-        "line_items[0][price_data][currency]": "myr",
-        "line_items[0][price_data][unit_amount]": String(amountCents),
-        "line_items[0][price_data][product_data][name]": `Barbers ${state.settings.plan.toUpperCase()} Plan (${state.settings.shopName})`,
-        "line_items[0][quantity]": "1",
-        success_url: `${origin}/s/${slug}/admin?billing=success`,
-        cancel_url: `${origin}/s/${slug}/billing?cancelled=1`,
-      });
-
-      const stripeRes = await fetch(
-        "https://api.stripe.com/v1/checkout/sessions",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${stripeKey}`,
-            "Content-Type": "application/x-www-form-urlencoded",
-          },
-          body: form.toString(),
-        }
-      );
-      if (stripeRes.ok) {
-        const session = (await stripeRes.json()) as { url?: string };
-        if (session.url) {
-          await activateShopSubscription(slug);
-          broadcastShopUpdate(slug, "subscription_activated");
-          return NextResponse.json({ checkoutUrl: session.url, method });
-        }
-      }
-    }
-
-    // 3. Demo / Sandbox fallback when gateway env keys are not yet configured
+    // 2. Demo / Sandbox fallback when ToyyibPay keys are not yet configured in /admin
     await activateShopSubscription(slug);
     broadcastShopUpdate(slug, "subscription_activated");
     return NextResponse.json({
