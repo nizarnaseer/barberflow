@@ -216,6 +216,7 @@ export default function TenantCustomerPage({
         slug={slug}
         shopName={settings.shopName}
         logoUrl={settings.logoUrl}
+        plan={settings.plan}
         connected={connected}
         onOpenQr={() => setQrOpen(true)}
       />

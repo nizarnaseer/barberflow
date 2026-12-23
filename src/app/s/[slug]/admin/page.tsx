@@ -605,6 +605,7 @@ export default function TenantAdminPage({
         slug={slug}
         shopName={settings.shopName}
         logoUrl={settings.logoUrl}
+        plan={settings.plan}
         connected={connected}
         onOpenQr={() => setQrOpen(true)}
       />
@@ -634,18 +635,20 @@ export default function TenantAdminPage({
               <Users className="h-3.5 w-3.5" />
               Floor ({queue.length})
             </button>
-            <button
-              type="button"
-              onClick={() => setTab("music")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
-                tab === "music"
-                  ? "bg-[#113C2D] text-white"
-                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-              }`}
-            >
-              <Music className="h-3.5 w-3.5" />
-              TV Music
-            </button>
+            {hasProFeatures(settings.plan) && (
+              <button
+                type="button"
+                onClick={() => setTab("music")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+                  tab === "music"
+                    ? "bg-[#113C2D] text-white"
+                    : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                }`}
+              >
+                <Music className="h-3.5 w-3.5" />
+                TV Music
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setTab("services")}
@@ -1028,7 +1031,7 @@ export default function TenantAdminPage({
           </div>
         )}
 
-        {tab === "music" && (
+        {tab === "music" && hasProFeatures(settings.plan) && (
           <div className="mx-auto max-w-2xl space-y-5 rounded-xl border border-stone-200 bg-white p-6 shadow-xs">
             <div>
               <h2 className="text-base font-semibold text-stone-900">

@@ -9,11 +9,13 @@ import {
   QrCode,
   ChevronLeft,
 } from "lucide-react";
+import { hasProFeatures } from "@/lib/plans";
 
 interface TopNavProps {
   slug: string;
   shopName?: string;
   logoUrl?: string;
+  plan?: string;
   connected?: boolean;
   onOpenQr?: () => void;
 }
@@ -22,6 +24,7 @@ export function TopNav({
   slug,
   shopName = "Barbershop",
   logoUrl,
+  plan,
   connected = false,
   onOpenQr,
 }: TopNavProps) {
@@ -31,7 +34,9 @@ export function TopNav({
   const navItems = [
     { href: base, label: "Check-In", icon: Scissors },
     { href: `${base}/admin`, label: "Console", icon: SlidersHorizontal },
-    { href: `${base}/display`, label: "Queue Board", icon: Monitor },
+    ...(plan && !hasProFeatures(plan)
+      ? []
+      : [{ href: `${base}/display`, label: "Queue Board", icon: Monitor }]),
   ];
 
   return (
