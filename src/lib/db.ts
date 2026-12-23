@@ -169,6 +169,7 @@ async function initSchema(db: Client): Promise<void> {
     ["open_time", "TEXT NOT NULL DEFAULT '10:00'"],
     ["close_time", "TEXT NOT NULL DEFAULT '22:00'"],
     ["owner_pin", "TEXT NOT NULL DEFAULT '0000'"],
+    ["youtube_url", "TEXT NOT NULL DEFAULT 'https://www.youtube.com/watch?v=Dx5qFachd3A'"],
   ];
   for (const [col, def] of shopAdditions) {
     if (!existingShopCols.has(col)) {
@@ -697,6 +698,9 @@ export async function getShopState(slug: string): Promise<ShopState> {
     tagline: String(shopRow.tagline),
     logoUrl: String(shopRow.logo_url ?? ""),
     duitnowQrUrl: String(shopRow.duitnow_qr_url ?? ""),
+    youtubeUrl: String(
+      shopRow.youtube_url || "https://www.youtube.com/watch?v=Dx5qFachd3A"
+    ),
     ownerName: String(shopRow.owner_name ?? ""),
     phone: String(shopRow.phone ?? ""),
     ssmName: String(shopRow.ssm_name ?? ""),
@@ -1211,6 +1215,9 @@ export async function updateShopSettings(
   if (input.logoUrl !== undefined) updates.push(["logo_url", input.logoUrl.trim()]);
   if (input.duitnowQrUrl !== undefined) {
     updates.push(["duitnow_qr_url", input.duitnowQrUrl.trim()]);
+  }
+  if (input.youtubeUrl !== undefined) {
+    updates.push(["youtube_url", input.youtubeUrl.trim()]);
   }
   if (input.ownerName !== undefined) updates.push(["owner_name", input.ownerName.trim()]);
   if (input.phone !== undefined) updates.push(["phone", input.phone.trim()]);

@@ -1,0 +1,34 @@
+export const DEFAULT_JAZZ_URL = "https://www.youtube.com/watch?v=Dx5qFachd3A";
+
+export function toYouTubeEmbedUrl(rawUrl: string, muted = true): string {
+  const input = (rawUrl || DEFAULT_JAZZ_URL).trim();
+  const muteFlag = muted ? "1" : "0";
+
+  try {
+    const u = new URL(input);
+    const listId = u.searchParams.get("list");
+    const videoId = u.searchParams.get("v");
+
+    if (listId && !videoId) {
+      return `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(listId)}&autoplay=1&mute=${muteFlag}&loop=1&rel=0`;
+    }
+
+    let id = videoId;
+    if (!id && u.hostname.includes("youtu.be")) {
+      id = u.pathname.replace(/^\//, "").split("/")[0] || null;
+    } else if (!id && u.pathname.startsWith("/live/")) {
+      id = u.pathname.replace("/live/", "").split("/")[0] || null;
+    } else if (!id && u.pathname.startsWith("/embed/")) {
+      id = u.pathname.replace("/embed/", "").split("/")[0] || null;
+    }
+
+    if (id) {
+      const listParam = listId ? `&list=${encodeURIComponent(listId)}` : "";
+      return `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=${muteFlag}&loop=1&playlist=${encodeURIComponent(id)}${listParam}&rel=0`;
+    }
+  } catch {
+    // Fallback to default jazz
+  }
+
+  return `https://www.youtube.com/embed/Dx5qFachd3A?autoplay=1&mute=${muteFlag}&loop=1&playlist=Dx5qFachd3A&rel=0`;
+}

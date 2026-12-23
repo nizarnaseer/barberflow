@@ -88,6 +88,7 @@ export default function TenantAdminPage({
   const [gracePeriodInput, setGracePeriodInput] = useState<string | null>(null);
   const [adminPinInput, setAdminPinInput] = useState<string | null>(null);
   const [ownerPinInput, setOwnerPinInput] = useState<string | null>(null);
+  const [youtubeUrlInput, setYoutubeUrlInput] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -356,6 +357,7 @@ export default function TenantAdminPage({
         openTime: openTimeInput ?? state.settings.openTime,
         closeTime: closeTimeInput ?? state.settings.closeTime,
         duitnowQrUrl: duitnowQrInput ?? state.settings.duitnowQrUrl,
+        youtubeUrl: youtubeUrlInput ?? state.settings.youtubeUrl,
         gracePeriodMin: Number(
           gracePeriodInput ?? state.settings.gracePeriodMin
         ),
@@ -1499,6 +1501,64 @@ export default function TenantAdminPage({
                     onChange={handleDuitnowUpload}
                     className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-700"
                   />
+                </div>
+              </div>
+
+              <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50 p-3.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-medium text-stone-700">
+                    TV Queue Board Music (YouTube Video or Playlist URL)
+                  </label>
+                  <a
+                    href="https://www.youtube.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] font-semibold text-[#113C2D] hover:underline"
+                  >
+                    Sign in / Open YouTube →
+                  </a>
+                </div>
+                <input
+                  type="url"
+                  value={youtubeUrlInput ?? settings.youtubeUrl}
+                  onChange={(e) => setYoutubeUrlInput(e.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                />
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setYoutubeUrlInput(
+                        "https://www.youtube.com/watch?v=Dx5qFachd3A"
+                      )
+                    }
+                    className="rounded border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-600 hover:bg-stone-100"
+                  >
+                    Smooth Jazz (Default)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setYoutubeUrlInput(
+                        "https://www.youtube.com/watch?v=jfKfPfyJRdk"
+                      )
+                    }
+                    className="rounded border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-600 hover:bg-stone-100"
+                  >
+                    Lo-Fi Beats
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setYoutubeUrlInput(
+                        "https://www.youtube.com/watch?v=fEvM-OUbaKs"
+                      )
+                    }
+                    className="rounded border border-stone-200 bg-white px-2 py-1 text-[11px] text-stone-600 hover:bg-stone-100"
+                  >
+                    Cafe Jazz Radio
+                  </button>
                 </div>
               </div>
 

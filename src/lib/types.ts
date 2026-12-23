@@ -5,6 +5,7 @@ export interface ShopSettings {
   tagline: string;
   logoUrl: string;
   duitnowQrUrl: string;
+  youtubeUrl: string;
   ownerName: string;
   phone: string;
   ssmName: string;
