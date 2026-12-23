@@ -56,6 +56,7 @@ export interface Barber {
   name: string;
   specialty: string;
   avatarColor: string;
+  avatarUrl: string;
   isOnDuty: boolean;
 }
 

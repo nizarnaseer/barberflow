@@ -292,8 +292,17 @@ export default function TenantDisplayPage({
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold text-stone-700">
-                        {barber.name.slice(0, 2).toUpperCase()}
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold text-stone-700">
+                        {barber.avatarUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={barber.avatarUrl}
+                            alt={barber.name}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          barber.name.slice(0, 2).toUpperCase()
+                        )}
                       </div>
                       <div>
                         <div className="text-base font-semibold text-stone-900">

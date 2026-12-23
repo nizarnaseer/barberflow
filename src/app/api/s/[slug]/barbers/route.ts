@@ -20,6 +20,7 @@ export async function POST(
       name: String(body.name),
       specialty: body.specialty ? String(body.specialty) : "Master Barber",
       avatarColor: body.avatarColor ? String(body.avatarColor) : "#D4A853",
+      avatarUrl: body.avatarUrl !== undefined ? String(body.avatarUrl) : undefined,
       isOnDuty: body.isOnDuty !== false,
     });
     broadcastShopUpdate(slug, "barber_updated");

@@ -385,8 +385,17 @@ export default function TenantCustomerPage({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold tracking-wider text-stone-700">
-                      {barber.name.slice(0, 2).toUpperCase()}
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold tracking-wider text-stone-700">
+                      {barber.avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={barber.avatarUrl}
+                          alt={barber.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        barber.name.slice(0, 2).toUpperCase()
+                      )}
                     </div>
                     <div>
                       <div className="text-sm font-semibold text-stone-900">
@@ -687,8 +696,17 @@ export default function TenantCustomerPage({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold text-stone-700">
-                            {barber.name.slice(0, 2).toUpperCase()}
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold text-stone-700">
+                            {barber.avatarUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={barber.avatarUrl}
+                                alt={barber.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              barber.name.slice(0, 2).toUpperCase()
+                            )}
                           </div>
                           <div>
                             <div className="text-sm font-semibold text-stone-900">

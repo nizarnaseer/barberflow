@@ -205,6 +205,16 @@ async function initSchema(db: Client): Promise<void> {
       "ALTER TABLE customers ADD COLUMN no_show_count INTEGER NOT NULL DEFAULT 0"
     );
   }
+
+  const barberColsRes = await db.execute("PRAGMA table_info(barbers)");
+  const existingBarberCols = new Set(
+    barberColsRes.rows.map((r) => String(r.name))
+  );
+  if (!existingBarberCols.has("avatar_url")) {
+    await db.execute(
+      "ALTER TABLE barbers ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"
+    );
+  }
 }
 
 async function seedDefaultServicesForShop(
@@ -515,6 +525,7 @@ function mapBarber(row: Record<string, unknown>): Barber {
     name: String(row.name),
     specialty: String(row.specialty ?? ""),
     avatarColor: String(row.avatar_color ?? "#D4A853"),
+    avatarUrl: String(row.avatar_url ?? ""),
     isOnDuty: Boolean(row.is_on_duty),
   };
 }
@@ -1141,6 +1152,7 @@ export async function upsertBarber(
     name: string;
     specialty?: string;
     avatarColor?: string;
+    avatarUrl?: string;
     isOnDuty?: boolean;
   }
 ): Promise<void> {
@@ -1149,28 +1161,46 @@ export async function upsertBarber(
   const shopId = Number(shopRow.id);
 
   if (input.id) {
-    await db.execute({
-      sql: `UPDATE barbers
-            SET name = ?, specialty = ?, avatar_color = ?, is_on_duty = ?
-            WHERE id = ? AND shop_id = ?`,
-      args: [
-        input.name.trim(),
-        (input.specialty ?? "Master Barber").trim(),
-        input.avatarColor ?? "#D4A853",
-        input.isOnDuty === false ? 0 : 1,
-        input.id,
-        shopId,
-      ],
-    });
+    if (input.avatarUrl !== undefined) {
+      await db.execute({
+        sql: `UPDATE barbers
+              SET name = ?, specialty = ?, avatar_color = ?, avatar_url = ?, is_on_duty = ?
+              WHERE id = ? AND shop_id = ?`,
+        args: [
+          input.name.trim(),
+          (input.specialty ?? "Master Barber").trim(),
+          input.avatarColor ?? "#D4A853",
+          input.avatarUrl,
+          input.isOnDuty === false ? 0 : 1,
+          input.id,
+          shopId,
+        ],
+      });
+    } else {
+      await db.execute({
+        sql: `UPDATE barbers
+              SET name = ?, specialty = ?, avatar_color = ?, is_on_duty = ?
+              WHERE id = ? AND shop_id = ?`,
+        args: [
+          input.name.trim(),
+          (input.specialty ?? "Master Barber").trim(),
+          input.avatarColor ?? "#D4A853",
+          input.isOnDuty === false ? 0 : 1,
+          input.id,
+          shopId,
+        ],
+      });
+    }
   } else {
     await db.execute({
-      sql: `INSERT INTO barbers (shop_id, name, specialty, avatar_color, is_on_duty)
-            VALUES (?, ?, ?, ?, ?)`,
+      sql: `INSERT INTO barbers (shop_id, name, specialty, avatar_color, avatar_url, is_on_duty)
+            VALUES (?, ?, ?, ?, ?, ?)`,
       args: [
         shopId,
         input.name.trim(),
         (input.specialty ?? "Master Barber").trim(),
         input.avatarColor ?? "#D4A853",
+        input.avatarUrl ?? "",
         input.isOnDuty === false ? 0 : 1,
       ],
     });

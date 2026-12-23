@@ -26,6 +26,7 @@ import {
   AlertTriangle,
   Search,
   Music,
+  Camera,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
@@ -82,6 +83,7 @@ export default function TenantAdminPage({
 
   const [newBarberName, setNewBarberName] = useState("");
   const [newBarberSpecialty, setNewBarberSpecialty] = useState("");
+  const [newBarberAvatarUrl, setNewBarberAvatarUrl] = useState("");
 
   const [shopNameInput, setShopNameInput] = useState<string | null>(null);
   const [defaultDurInput, setDefaultDurInput] = useState<string | null>(null);
@@ -336,6 +338,50 @@ export default function TenantAdminPage({
     }
   };
 
+  const handleBarberPhotoUpload = (
+    file: File | undefined,
+    onLoaded: (dataUrl: string) => void
+  ) => {
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      showToast("Photo must be under 1 MB");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      onLoaded(String(reader.result ?? ""));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUpdateBarberAvatar = async (
+    b: {
+      id: number;
+      name: string;
+      specialty: string;
+      avatarColor: string;
+      isOnDuty: boolean;
+    },
+    avatarUrl: string
+  ) => {
+    const res = await fetch(`/api/s/${slug}/barbers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: b.id,
+        name: b.name,
+        specialty: b.specialty,
+        avatarColor: b.avatarColor,
+        avatarUrl,
+        isOnDuty: b.isOnDuty,
+      }),
+    });
+    if (res.ok) {
+      showToast(`Updated photo for ${b.name}`);
+      await refresh();
+    }
+  };
+
   const handleAddBarber = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBarberName.trim()) return;
@@ -346,12 +392,14 @@ export default function TenantAdminPage({
         name: newBarberName.trim(),
         specialty: newBarberSpecialty.trim() || "Master Barber",
         avatarColor: "#113C2D",
+        avatarUrl: newBarberAvatarUrl,
         isOnDuty: true,
       }),
     });
     if (res.ok) {
       setNewBarberName("");
       setNewBarberSpecialty("");
+      setNewBarberAvatarUrl("");
       showToast("Barber added");
       await refresh();
     }
@@ -1537,8 +1585,17 @@ export default function TenantAdminPage({
                     className="flex items-center justify-between p-4"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold text-stone-700">
-                        {b.name.slice(0, 2).toUpperCase()}
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold text-stone-700">
+                        {b.avatarUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={b.avatarUrl}
+                            alt={b.name}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          b.name.slice(0, 2).toUpperCase()
+                        )}
                       </div>
                       <div>
                         <div className="text-sm font-semibold text-stone-900">
@@ -1551,6 +1608,24 @@ export default function TenantAdminPage({
                     </div>
 
                     <div className="flex items-center gap-3">
+                      <label
+                        className="cursor-pointer rounded-lg border border-stone-200 bg-stone-50 p-1.5 text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
+                        title={`Upload photo for ${b.name}`}
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            handleBarberPhotoUpload(file, (dataUrl) => {
+                              void handleUpdateBarberAvatar(b, dataUrl);
+                            });
+                            e.currentTarget.value = "";
+                          }}
+                        />
+                      </label>
                       <button
                         type="button"
                         role="switch"
@@ -1623,6 +1698,41 @@ export default function TenantAdminPage({
                     onChange={(e) => setNewBarberSpecialty(e.target.value)}
                     className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
                   />
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold text-stone-500">
+                    {newBarberAvatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={newBarberAvatarUrl}
+                        alt="New barber preview"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <Camera className="h-4 w-4" />
+                    )}
+                  </div>
+                  <label className="cursor-pointer rounded-lg border border-stone-300 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100">
+                    {newBarberAvatarUrl ? "Change Photo" : "Upload Profile Photo (Optional)"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        handleBarberPhotoUpload(e.target.files?.[0], setNewBarberAvatarUrl);
+                        e.currentTarget.value = "";
+                      }}
+                    />
+                  </label>
+                  {newBarberAvatarUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setNewBarberAvatarUrl("")}
+                      className="text-xs text-stone-500 hover:text-rose-600"
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
                 <button
                   type="submit"
