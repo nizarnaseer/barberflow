@@ -64,7 +64,7 @@ export async function POST(request: Request) {
 
     if (action === "update_plan") {
       const plan = body.plan as SaasPlanConfig;
-      if (!plan || !["starter", "pro", "enterprise"].includes(plan.id)) {
+      if (!plan || !["trial", "starter", "pro", "enterprise"].includes(plan.id)) {
         return NextResponse.json({ error: "Invalid plan ID." }, { status: 400 });
       }
       const plans = await upsertSaasPlan(plan);

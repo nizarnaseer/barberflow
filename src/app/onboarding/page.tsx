@@ -50,7 +50,9 @@ export default function OnboardingPage() {
   const [closeTime, setCloseTime] = useState("22:00");
   const [currency, setCurrency] = useState("RM");
   const [barberNames, setBarberNames] = useState("Aiman, Hakim, Zul");
-  const [plan, setPlan] = useState<"starter" | "pro" | "enterprise">("pro");
+  const [plan, setPlan] = useState<
+    "trial" | "starter" | "pro" | "enterprise"
+  >("trial");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,7 +126,11 @@ export default function OnboardingPage() {
         setError(data.error ?? "Failed to create workspace.");
         return;
       }
-      router.push(`/s/${data.shop.slug}/billing`);
+      if (plan === "trial") {
+        router.push(`/s/${data.shop.slug}/admin`);
+      } else {
+        router.push(`/s/${data.shop.slug}/billing`);
+      }
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -365,10 +371,17 @@ export default function OnboardingPage() {
                 <select
                   value={plan}
                   onChange={(e) =>
-                    setPlan(e.target.value as "starter" | "pro" | "enterprise")
+                    setPlan(
+                      e.target.value as
+                        | "trial"
+                        | "starter"
+                        | "pro"
+                        | "enterprise"
+                    )
                   }
                   className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
                 >
+                  <option value="trial">7-Day Free Trial (RM {planPrices.trial ?? 0})</option>
                   <option value="starter">Starter (RM {planPrices.starter ?? 49}/mo)</option>
                   <option value="pro">Pro (RM {planPrices.pro ?? 99}/mo)</option>
                   <option value="enterprise">Enterprise (RM {planPrices.enterprise ?? 199}/mo)</option>

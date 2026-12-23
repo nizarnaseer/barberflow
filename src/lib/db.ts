@@ -194,6 +194,7 @@ async function initSchema(db: Client): Promise<void> {
     ["close_time", "TEXT NOT NULL DEFAULT '22:00'"],
     ["owner_pin", "TEXT NOT NULL DEFAULT '0000'"],
     ["youtube_url", "TEXT NOT NULL DEFAULT 'https://www.youtube.com/watch?v=Dx5qFachd3A'"],
+    ["trial_ends_at", "INTEGER"],
   ];
   for (const [col, def] of shopAdditions) {
     if (!existingShopCols.has(col)) {
@@ -643,7 +644,7 @@ export async function createShop(input: {
   openHours?: string;
   openTime?: string;
   closeTime?: string;
-  plan?: "starter" | "pro" | "enterprise";
+  plan?: "trial" | "starter" | "pro" | "enterprise";
   adminPin?: string;
   barberNames?: string[];
 }): Promise<ShopSettings> {
@@ -677,11 +678,16 @@ export async function createShop(input: {
   const openHours =
     input.openHours?.trim() || formatOpenHoursRange(openTime, closeTime);
 
+  const chosenPlan = input.plan ?? "pro";
+  const isTrial = chosenPlan === "trial";
+  const subStatus = isTrial ? "active" : "pending";
+  const trialEndsAt = isTrial ? now + 7 * 86_400_000 : null;
+
   const res = await db.execute({
     sql: `INSERT INTO shops (
       slug, name, tagline, logo_url, owner_name, phone, ssm_name, ssm_number, address,
-      currency, default_duration_min, open_hours, open_time, close_time, plan, subscription_status, admin_pin, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+      currency, default_duration_min, open_hours, open_time, close_time, plan, subscription_status, trial_ends_at, admin_pin, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       cleanSlug,
       input.shopName.trim(),
@@ -697,7 +703,9 @@ export async function createShop(input: {
       openHours,
       openTime,
       closeTime,
-      input.plan ?? "pro",
+      chosenPlan,
+      subStatus,
+      trialEndsAt,
       (input.adminPin ?? "1234").trim(),
       now,
     ],
@@ -752,6 +760,8 @@ export async function getShopState(slug: string): Promise<ShopState> {
     subscriptionStatus: (shopRow.subscription_status
       ? String(shopRow.subscription_status)
       : "active") as "pending" | "active",
+    trialEndsAt:
+      shopRow.trial_ends_at != null ? Number(shopRow.trial_ends_at) : null,
     adminPin: String(shopRow.admin_pin),
     ownerPin: String(shopRow.owner_pin ?? "0000"),
     gracePeriodMin: Number(shopRow.grace_period_min ?? 15),
@@ -1591,6 +1601,20 @@ export async function markPreBookingReminded(
 
 export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
   {
+    id: "trial",
+    name: "7-Day Free Trial",
+    priceMyr: 0,
+    description:
+      "Try all Pro features free for 7 days — no payment required upfront.",
+    features: [
+      "Full Pro features for 7 days",
+      "Unlimited barbers & services",
+      "TV Queue Board & QR check-in",
+      "Upgrade anytime via ToyyibPay FPX",
+    ],
+    highlight: false,
+  },
+  {
     id: "starter",
     name: "Starter",
     priceMyr: 49,
@@ -1637,24 +1661,45 @@ export async function getSaasPlans(): Promise<SaasPlanConfig[]> {
   const res = await db.execute(
     "SELECT * FROM saas_plans ORDER BY sort_order ASC"
   );
-  if (res.rows.length === 0) {
+  const existingIds = new Set(res.rows.map((r) => String(r.id)));
+  if (res.rows.length === 0 || !existingIds.has("trial")) {
     for (let i = 0; i < DEFAULT_SAAS_PLANS.length; i++) {
       const p = DEFAULT_SAAS_PLANS[i];
-      await db.execute({
-        sql: `INSERT OR IGNORE INTO saas_plans (id, name, price_myr, description, features_json, highlight, sort_order)
-              VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        args: [
-          p.id,
-          p.name,
-          p.priceMyr,
-          p.description,
-          JSON.stringify(p.features),
-          p.highlight ? 1 : 0,
-          i + 1,
-        ],
-      });
+      if (!existingIds.has(p.id)) {
+        await db.execute({
+          sql: `INSERT OR IGNORE INTO saas_plans (id, name, price_myr, description, features_json, highlight, sort_order)
+                VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          args: [
+            p.id,
+            p.name,
+            p.priceMyr,
+            p.description,
+            JSON.stringify(p.features),
+            p.highlight ? 1 : 0,
+            i,
+          ],
+        });
+      }
     }
-    return DEFAULT_SAAS_PLANS;
+    const refreshed = await db.execute(
+      "SELECT * FROM saas_plans ORDER BY sort_order ASC"
+    );
+    return refreshed.rows.map((r) => {
+      let features: string[] = [];
+      try {
+        features = JSON.parse(String(r.features_json || "[]"));
+      } catch {
+        features = [];
+      }
+      return {
+        id: String(r.id) as SaasPlanConfig["id"],
+        name: String(r.name),
+        priceMyr: Number(r.price_myr),
+        description: String(r.description ?? ""),
+        features,
+        highlight: Boolean(r.highlight),
+      };
+    });
   }
 
   return res.rows.map((r) => {
@@ -1678,7 +1723,13 @@ export async function getSaasPlans(): Promise<SaasPlanConfig[]> {
 export async function upsertSaasPlan(plan: SaasPlanConfig): Promise<SaasPlanConfig[]> {
   const db = await getDb();
   const sortOrder =
-    plan.id === "starter" ? 1 : plan.id === "pro" ? 2 : 3;
+    plan.id === "trial"
+      ? 0
+      : plan.id === "starter"
+        ? 1
+        : plan.id === "pro"
+          ? 2
+          : 3;
   await db.execute({
     sql: `INSERT INTO saas_plans (id, name, price_myr, description, features_json, highlight, sort_order)
           VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -1703,7 +1754,7 @@ export async function upsertSaasPlan(plan: SaasPlanConfig): Promise<SaasPlanConf
 
 export async function updateShopByPlatformAdmin(
   slug: string,
-  input: { plan?: "starter" | "pro" | "enterprise"; subscriptionStatus?: "pending" | "active" }
+  input: { plan?: "trial" | "starter" | "pro" | "enterprise"; subscriptionStatus?: "pending" | "active" }
 ): Promise<void> {
   const db = await getDb();
   if (input.plan) {

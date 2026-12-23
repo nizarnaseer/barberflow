@@ -16,8 +16,9 @@ export interface ShopSettings {
   openHours: string;
   openTime: string;
   closeTime: string;
-  plan: "starter" | "pro" | "enterprise";
+  plan: "trial" | "starter" | "pro" | "enterprise";
   subscriptionStatus: "pending" | "active";
+  trialEndsAt?: number | null;
   adminPin: string;
   ownerPin: string;
   gracePeriodMin: number;
@@ -174,7 +175,7 @@ export interface ShopState {
 }
 
 export interface SaasPlanConfig {
-  id: "starter" | "pro" | "enterprise";
+  id: "trial" | "starter" | "pro" | "enterprise";
   name: string;
   priceMyr: number;
   description: string;

@@ -135,7 +135,10 @@ export default function PlatformAdminPage() {
 
   const handleUpdateShop = async (
     slug: string,
-    patch: { plan?: "starter" | "pro" | "enterprise"; subscriptionStatus?: "pending" | "active" }
+    patch: {
+      plan?: "trial" | "starter" | "pro" | "enterprise";
+      subscriptionStatus?: "pending" | "active";
+    }
   ) => {
     if (!unlockedPin) return;
     const res = await fetch("/api/platform", {
@@ -479,7 +482,7 @@ export default function PlatformAdminPage() {
               Loading packages...
             </div>
           ) : (
-            <div className="grid gap-5 lg:grid-cols-3">
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
               {plans.map((plan) => (
                 <div
                   key={plan.id}
@@ -679,11 +682,16 @@ export default function PlatformAdminPage() {
                     value={shop.plan}
                     onChange={(e) =>
                       handleUpdateShop(shop.slug, {
-                        plan: e.target.value as "starter" | "pro" | "enterprise",
+                        plan: e.target.value as
+                          | "trial"
+                          | "starter"
+                          | "pro"
+                          | "enterprise",
                       })
                     }
                     className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 focus:border-[#113C2D] focus:outline-none"
                   >
+                    <option value="trial">7-Day Trial</option>
                     <option value="starter">Starter</option>
                     <option value="pro">Pro</option>
                     <option value="enterprise">Enterprise</option>

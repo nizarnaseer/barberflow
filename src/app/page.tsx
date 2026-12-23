@@ -24,6 +24,7 @@ export default function SaasLandingPage() {
   const [showActiveShops, setShowActiveShops] = useState(false);
   const [plans, setPlans] = useState<
     {
+      id: string;
       name: string;
       price: string;
       period: string;
@@ -33,6 +34,21 @@ export default function SaasLandingPage() {
     }[]
   >([
     {
+      id: "trial",
+      name: "7-Day Free Trial",
+      price: "RM 0",
+      period: "/ 7 days",
+      desc: "Try all Pro features free for 7 days — no payment required upfront.",
+      features: [
+        "Full Pro features for 7 days",
+        "Unlimited barbers & services",
+        "TV Queue Board & QR check-in",
+        "Upgrade anytime via ToyyibPay FPX",
+      ],
+      highlight: false,
+    },
+    {
+      id: "starter",
       name: "Starter",
       price: "RM 49",
       period: "/mo",
@@ -46,6 +62,7 @@ export default function SaasLandingPage() {
       highlight: false,
     },
     {
+      id: "pro",
       name: "Pro",
       price: "RM 99",
       period: "/mo",
@@ -59,6 +76,7 @@ export default function SaasLandingPage() {
       highlight: true,
     },
     {
+      id: "enterprise",
       name: "Enterprise",
       price: "RM 199",
       period: "/mo",
@@ -82,9 +100,10 @@ export default function SaasLandingPage() {
         if (Array.isArray(d.plans) && d.plans.length > 0) {
           setPlans(
             (d.plans as SaasPlanConfig[]).map((p) => ({
+              id: p.id,
               name: p.name,
               price: `RM ${p.priceMyr}`,
-              period: "/mo",
+              period: p.id === "trial" ? "/ 7 days" : "/mo",
               desc: p.description,
               features: p.features,
               highlight: p.highlight,
@@ -363,10 +382,10 @@ export default function SaasLandingPage() {
             </p>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
             {plans.map((plan) => (
               <div
-                key={plan.name}
+                key={plan.id}
                 className={`flex flex-col justify-between rounded-xl border p-6 ${
                   plan.highlight
                     ? "border-[#113C2D] bg-white shadow-sm"
@@ -408,14 +427,16 @@ export default function SaasLandingPage() {
                 </div>
 
                 <Link
-                  href={`/onboarding?plan=${plan.name.toLowerCase()}`}
+                  href={`/onboarding?plan=${plan.id}`}
                   className={`mt-6 inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-xs font-semibold transition ${
                     plan.highlight
                       ? "bg-[#113C2D] text-white hover:bg-[#0C2C21]"
                       : "border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100"
                   }`}
                 >
-                  Select {plan.name}
+                  {plan.id === "trial"
+                    ? "Start 7-Day Free Trial"
+                    : `Select ${plan.name}`}
                 </Link>
               </div>
             ))}
@@ -433,6 +454,7 @@ export default function SaasLandingPage() {
                 <thead>
                   <tr className="border-b border-stone-200 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                     <th className="px-5 py-3">Feature</th>
+                    <th className="px-5 py-3">7-Day Trial</th>
                     <th className="px-5 py-3">Starter</th>
                     <th className="px-5 py-3 text-[#113C2D]">Pro</th>
                     <th className="px-5 py-3">Enterprise</th>
@@ -440,18 +462,19 @@ export default function SaasLandingPage() {
                 </thead>
                 <tbody className="divide-y divide-stone-100 text-stone-700">
                   {[
-                    ["Active Barbers", "Up to 3", "Unlimited", "Unlimited"],
-                    ["Branch Workspaces", "1 Shop", "1 Shop", "Up to 5 Branches"],
-                    ["Customer QR Walk-In & Busy Status", true, true, true],
-                    ["Custom Service Durations & Working Hours", true, true, true],
-                    ["Cash & DuitNow QR Checkout", true, true, true],
-                    ["Advance Pre-Booking (Future Slots)", false, true, true],
-                    ["TV Queue Board + YouTube Ambience", false, true, true],
-                    ["3h / 1h / 30m & 1-Month Auto-Reminders", false, true, true],
-                    ["AI Style Recommender & AI WhatsApp Drafts", false, true, true],
-                    ["Owner Top Barbers & CSV/PDF Commission Report", false, true, true],
-                    ["Custom Domain & Priority Support", false, false, true],
-                  ].map(([label, starter, pro, ent]) => {
+                    ["Duration / Billing", "7 Days Free", "Monthly", "Monthly", "Monthly"],
+                    ["Active Barbers", "Unlimited", "Up to 3", "Unlimited", "Unlimited"],
+                    ["Branch Workspaces", "1 Shop", "1 Shop", "1 Shop", "Up to 5 Branches"],
+                    ["Customer QR Walk-In & Busy Status", true, true, true, true],
+                    ["Custom Service Durations & Working Hours", true, true, true, true],
+                    ["Cash & DuitNow QR Checkout", true, true, true, true],
+                    ["Advance Pre-Booking (Future Slots)", true, false, true, true],
+                    ["TV Queue Board + YouTube Ambience", true, false, true, true],
+                    ["3h / 1h / 30m & 1-Month Auto-Reminders", true, false, true, true],
+                    ["AI Style Recommender & AI WhatsApp Drafts", true, false, true, true],
+                    ["Owner Top Barbers & CSV/PDF Commission Report", true, false, true, true],
+                    ["Custom Domain & Priority Support", false, false, false, true],
+                  ].map(([label, trial, starter, pro, ent]) => {
                     const renderVal = (v: string | boolean) =>
                       v === true ? (
                         <Check className="h-4 w-4 text-emerald-700" />
@@ -465,6 +488,7 @@ export default function SaasLandingPage() {
                         <td className="px-5 py-3 font-medium text-stone-900">
                           {label}
                         </td>
+                        <td className="px-5 py-3">{renderVal(trial)}</td>
                         <td className="px-5 py-3">{renderVal(starter)}</td>
                         <td className="px-5 py-3 bg-[#113C2D]/[0.02]">
                           {renderVal(pro)}
