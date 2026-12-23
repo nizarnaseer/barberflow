@@ -18,6 +18,7 @@ export interface ShopSettings {
   plan: "starter" | "pro" | "enterprise";
   subscriptionStatus: "pending" | "active";
   adminPin: string;
+  ownerPin: string;
   gracePeriodMin: number;
   depositAmount: number;
 }

@@ -9,9 +9,13 @@ export async function POST(
     const { slug } = await context.params;
     const body = await request.json();
     const pin = String(body.pin ?? "");
-    const valid = await verifyShopPin(slug, pin);
+    const role = body.role === "owner" ? "owner" : "staff";
+    const valid = await verifyShopPin(slug, pin, role);
     if (!valid) {
-      return NextResponse.json({ error: "Invalid staff PIN." }, { status: 401 });
+      return NextResponse.json(
+        { error: role === "owner" ? "Invalid Owner PIN." : "Invalid staff PIN." },
+        { status: 401 }
+      );
     }
     return NextResponse.json({ ok: true });
   } catch (err) {

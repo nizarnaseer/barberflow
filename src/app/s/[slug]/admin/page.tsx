@@ -52,10 +52,18 @@ export default function TenantAdminPage({
   const [pinError, setPinError] = useState<string | null>(null);
   const [verifyingPin, setVerifyingPin] = useState(false);
 
+  const [ownerUnlocked, setOwnerUnlocked] = useState(false);
+  const [ownerPinGateInput, setOwnerPinGateInput] = useState("");
+  const [ownerPinError, setOwnerPinError] = useState<string | null>(null);
+  const [verifyingOwnerPin, setVerifyingOwnerPin] = useState(false);
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       if (sessionStorage.getItem(`barbers_pin_${slug}`) === "1") {
         setUnlocked(true);
+      }
+      if (sessionStorage.getItem(`barbers_owner_${slug}`) === "1") {
+        setOwnerUnlocked(true);
       }
     }
   }, [slug]);
@@ -79,6 +87,7 @@ export default function TenantAdminPage({
   const [closeTimeInput, setCloseTimeInput] = useState<string | null>(null);
   const [gracePeriodInput, setGracePeriodInput] = useState<string | null>(null);
   const [adminPinInput, setAdminPinInput] = useState<string | null>(null);
+  const [ownerPinInput, setOwnerPinInput] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -112,7 +121,46 @@ export default function TenantAdminPage({
 
   const handleLockConsole = () => {
     sessionStorage.removeItem(`barbers_pin_${slug}`);
+    sessionStorage.removeItem(`barbers_owner_${slug}`);
     setUnlocked(false);
+    setOwnerUnlocked(false);
+  };
+
+  const handleUnlockOwner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOwnerPinError(null);
+    setVerifyingOwnerPin(true);
+    try {
+      const res = await fetch(`/api/s/${slug}/auth`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: ownerPinGateInput, role: "owner" }),
+      });
+      if (!res.ok) {
+        setOwnerPinError("Incorrect Owner PIN.");
+        return;
+      }
+      sessionStorage.setItem(`barbers_owner_${slug}`, "1");
+      setOwnerUnlocked(true);
+      setOwnerPinGateInput("");
+    } catch {
+      setOwnerPinError("Network error.");
+    } finally {
+      setVerifyingOwnerPin(false);
+    }
+  };
+
+  const handleDeleteBarber = async (id: number, name: string) => {
+    const res = await fetch(`/api/s/${slug}/barbers?id=${id}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      showToast(`Removed staff "${name}"`);
+      await refresh();
+    } else {
+      const d = await res.json();
+      setError(d.error ?? "Failed to remove staff");
+    }
   };
 
   const handleBookingAction = async (
@@ -312,10 +360,12 @@ export default function TenantAdminPage({
           gracePeriodInput ?? state.settings.gracePeriodMin
         ),
         ...(adminPinInput ? { adminPin: adminPinInput } : {}),
+        ...(ownerPinInput ? { ownerPin: ownerPinInput } : {}),
       }),
     });
     if (res.ok) {
       setAdminPinInput(null);
+      setOwnerPinInput(null);
       showToast("Settings saved");
       await refresh();
     }
@@ -1161,12 +1211,66 @@ export default function TenantAdminPage({
           </div>
         )}
 
-        {tab === "barbers" && (
+        {tab === "barbers" && !ownerUnlocked && (
+          <div className="mx-auto max-w-md rounded-xl border border-stone-200 bg-white p-6 shadow-xs">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#113C2D] text-white">
+                <Lock className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-stone-900">
+                  Owner Access Required
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Only the shop owner can toggle/remove staff or edit shop
+                  settings.
+                </p>
+              </div>
+            </div>
+            <form onSubmit={handleUnlockOwner} className="space-y-3">
+              <input
+                type="password"
+                inputMode="numeric"
+                required
+                value={ownerPinGateInput}
+                onChange={(e) => setOwnerPinGateInput(e.target.value)}
+                placeholder="Owner PIN (demo: 0000)"
+                className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-center font-mono text-base tracking-[0.25em] text-stone-900 focus:border-[#113C2D] focus:outline-none"
+              />
+              {ownerPinError && (
+                <div className="text-center text-xs text-rose-600">
+                  {ownerPinError}
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={verifyingOwnerPin}
+                className="w-full rounded-lg bg-[#113C2D] py-2.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+              >
+                {verifyingOwnerPin ? "Verifying..." : "Unlock Owner Controls"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {tab === "barbers" && ownerUnlocked && (
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="space-y-4">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                Barbers
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                  Barbers (Owner Control)
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sessionStorage.removeItem(`barbers_owner_${slug}`);
+                    setOwnerUnlocked(false);
+                  }}
+                  className="text-xs font-medium text-stone-500 hover:text-stone-900"
+                >
+                  Lock Owner
+                </button>
+              </div>
               <div className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
                 {barbers.map((b) => (
                   <div
@@ -1187,25 +1291,52 @@ export default function TenantAdminPage({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleToggleBarberDuty(
-                          b.id,
-                          b.name,
-                          b.specialty,
-                          b.avatarColor,
-                          b.isOnDuty
-                        )
-                      }
-                      className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
-                        b.isOnDuty
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                          : "border-stone-200 bg-stone-100 text-stone-500"
-                      }`}
-                    >
-                      {b.isOnDuty ? "On Duty" : "Off Duty"}
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={b.isOnDuty}
+                        onClick={() =>
+                          handleToggleBarberDuty(
+                            b.id,
+                            b.name,
+                            b.specialty,
+                            b.avatarColor,
+                            b.isOnDuty
+                          )
+                        }
+                        className="flex items-center gap-2"
+                      >
+                        <span
+                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                            b.isOnDuty ? "bg-[#113C2D]" : "bg-stone-300"
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                              b.isOnDuty ? "translate-x-4.5" : "translate-x-1"
+                            }`}
+                          />
+                        </span>
+                        <span
+                          className={`text-xs font-medium ${
+                            b.isOnDuty ? "text-emerald-700" : "text-stone-500"
+                          }`}
+                        >
+                          {b.isOnDuty ? "On" : "Off"}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBarber(b.id, b.name)}
+                        className="rounded-lg border border-stone-200 p-1.5 text-stone-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                        title={`Remove ${b.name}`}
+                        aria-label={`Remove ${b.name}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1310,7 +1441,7 @@ export default function TenantAdminPage({
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1.5 block text-xs text-stone-600">
                     No-Show Grace (min)
@@ -1331,7 +1462,19 @@ export default function TenantAdminPage({
                     type="password"
                     value={adminPinInput ?? ""}
                     onChange={(e) => setAdminPinInput(e.target.value)}
-                    placeholder="New PIN"
+                    placeholder="New Staff PIN"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs text-stone-600">
+                    Owner PIN
+                  </label>
+                  <input
+                    type="password"
+                    value={ownerPinInput ?? ""}
+                    onChange={(e) => setOwnerPinInput(e.target.value)}
+                    placeholder="New Owner PIN"
                     className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
                   />
                 </div>

@@ -168,6 +168,7 @@ async function initSchema(db: Client): Promise<void> {
     ["deposit_amount", "REAL NOT NULL DEFAULT 0"],
     ["open_time", "TEXT NOT NULL DEFAULT '10:00'"],
     ["close_time", "TEXT NOT NULL DEFAULT '22:00'"],
+    ["owner_pin", "TEXT NOT NULL DEFAULT '0000'"],
   ];
   for (const [col, def] of shopAdditions) {
     if (!existingShopCols.has(col)) {
@@ -711,6 +712,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
       ? String(shopRow.subscription_status)
       : "active") as "pending" | "active",
     adminPin: String(shopRow.admin_pin),
+    ownerPin: String(shopRow.owner_pin ?? "0000"),
     gracePeriodMin: Number(shopRow.grace_period_min ?? 15),
     depositAmount: Number(shopRow.deposit_amount ?? 0),
   };
@@ -1171,6 +1173,15 @@ export async function upsertBarber(
   }
 }
 
+export async function deleteBarber(slug: string, id: number): Promise<void> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  await db.execute({
+    sql: "DELETE FROM barbers WHERE id = ? AND shop_id = ?",
+    args: [id, Number(shopRow.id)],
+  });
+}
+
 export async function updateShopSettings(
   slug: string,
   input: Partial<ShopSettings>
@@ -1218,6 +1229,9 @@ export async function updateShopSettings(
   if (input.adminPin !== undefined && input.adminPin.trim()) {
     updates.push(["admin_pin", input.adminPin.trim()]);
   }
+  if (input.ownerPin !== undefined && input.ownerPin.trim()) {
+    updates.push(["owner_pin", input.ownerPin.trim()]);
+  }
 
   for (const [col, val] of updates) {
     await db.execute({
@@ -1229,10 +1243,17 @@ export async function updateShopSettings(
 
 export async function verifyShopPin(
   slug: string,
-  pin: string
+  pin: string,
+  role: "staff" | "owner" = "staff"
 ): Promise<boolean> {
   const shopRow = await getShopRowBySlug(slug);
-  return String(shopRow.admin_pin ?? "1234") === pin.trim();
+  const cleanPin = pin.trim();
+  const ownerPin = String(shopRow.owner_pin ?? "0000");
+  const staffPin = String(shopRow.admin_pin ?? "1234");
+  if (role === "owner") {
+    return cleanPin === ownerPin;
+  }
+  return cleanPin === staffPin || cleanPin === ownerPin;
 }
 
 export async function activateShopSubscription(slug: string): Promise<void> {

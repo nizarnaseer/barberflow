@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { upsertBarber } from "@/lib/db";
+import { deleteBarber, upsertBarber } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
 
 export async function POST(
@@ -27,6 +27,27 @@ export async function POST(
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to save barber.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ slug: string }> }
+) {
+  try {
+    const { slug } = await context.params;
+    const { searchParams } = new URL(request.url);
+    const id = Number(searchParams.get("id"));
+    if (!Number.isFinite(id)) {
+      return NextResponse.json({ error: "Invalid barber ID" }, { status: 400 });
+    }
+    await deleteBarber(slug, id);
+    broadcastShopUpdate(slug, "barber_deleted");
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Failed to remove barber.";
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
