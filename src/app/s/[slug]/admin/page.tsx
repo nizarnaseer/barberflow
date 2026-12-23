@@ -27,13 +27,14 @@ import {
   Search,
   Music,
   Camera,
+  Trophy,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
 import { QrModal } from "@/components/QrModal";
 import type { Booking, Service } from "@/lib/types";
 
-type AdminTab = "floor" | "music" | "services" | "customers" | "barbers";
+type AdminTab = "floor" | "music" | "services" | "customers" | "reports" | "barbers";
 
 export default function TenantAdminPage({
   params,
@@ -84,6 +85,7 @@ export default function TenantAdminPage({
   const [newBarberName, setNewBarberName] = useState("");
   const [newBarberSpecialty, setNewBarberSpecialty] = useState("");
   const [newBarberAvatarUrl, setNewBarberAvatarUrl] = useState("");
+  const [rankingPeriod, setRankingPeriod] = useState<"month" | "today" | "all">("month");
 
   const [shopNameInput, setShopNameInput] = useState<string | null>(null);
   const [defaultDurInput, setDefaultDurInput] = useState<string | null>(null);
@@ -521,6 +523,11 @@ export default function TenantAdminPage({
     todayCashRevenue,
     todayQrRevenue,
     todayPaidCount,
+    monthRevenue,
+    monthCashRevenue,
+    monthQrRevenue,
+    monthPaidCount,
+    barberStats,
   } = state;
 
   if (!unlocked) {
@@ -647,6 +654,18 @@ export default function TenantAdminPage({
             >
               <MessageCircle className="h-3.5 w-3.5" />
               Customers ({customers.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("reports")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+                tab === "reports"
+                  ? "bg-[#113C2D] text-white"
+                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+              }`}
+            >
+              <Trophy className="h-3.5 w-3.5" />
+              Sales &amp; Ranking
             </button>
             <button
               type="button"
@@ -1517,6 +1536,296 @@ export default function TenantAdminPage({
             </div>
           </div>
         )}
+
+        {tab === "reports" && !ownerUnlocked && (
+          <div className="mx-auto max-w-md rounded-xl border border-stone-200 bg-white p-6 shadow-xs">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#113C2D] text-white">
+                <Lock className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-stone-900">
+                  Owner Access Required
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Only the shop owner can view monthly sales and barber revenue
+                  rankings.
+                </p>
+              </div>
+            </div>
+            <form onSubmit={handleUnlockOwner} className="space-y-3">
+              <input
+                type="password"
+                inputMode="numeric"
+                required
+                value={ownerPinGateInput}
+                onChange={(e) => setOwnerPinGateInput(e.target.value)}
+                placeholder="Owner PIN (demo: 0000)"
+                className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-center font-mono text-base tracking-[0.25em] text-stone-900 focus:border-[#113C2D] focus:outline-none"
+              />
+              {ownerPinError && (
+                <div className="text-center text-xs text-rose-600">
+                  {ownerPinError}
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={verifyingOwnerPin}
+                className="w-full rounded-lg bg-[#113C2D] py-2.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+              >
+                {verifyingOwnerPin ? "Verifying..." : "Unlock Owner Reports"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {tab === "reports" && ownerUnlocked && (() => {
+          const sortedBarbers = [...barberStats].sort((a, b) => {
+            if (rankingPeriod === "today") {
+              return b.todayRevenue - a.todayRevenue || b.todayCuts - a.todayCuts;
+            }
+            if (rankingPeriod === "all") {
+              return b.allTimeRevenue - a.allTimeRevenue || b.allTimeCuts - a.allTimeCuts;
+            }
+            return b.monthRevenue - a.monthRevenue || b.monthCuts - a.monthCuts;
+          });
+          const topRev = Math.max(
+            1,
+            ...sortedBarbers.map((b) =>
+              rankingPeriod === "today"
+                ? b.todayRevenue
+                : rankingPeriod === "all"
+                  ? b.allTimeRevenue
+                  : b.monthRevenue
+            )
+          );
+          const rankLabel = (idx: number) => {
+            if (idx === 0) return "#1 Top Barber";
+            if (idx === 1) return "#2 Second Barber";
+            if (idx === 2) return "#3 Third Barber";
+            return `#${idx + 1}`;
+          };
+
+          return (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                  Daily &amp; Monthly Sales Summary
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sessionStorage.removeItem(`barbers_owner_${slug}`);
+                    setOwnerUnlocked(false);
+                  }}
+                  className="text-xs font-medium text-stone-500 hover:text-stone-900"
+                >
+                  Lock Owner
+                </button>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                      Today&apos;s Sales (Daily)
+                    </span>
+                    <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-medium text-stone-700">
+                      {todayPaidCount} Paid Cuts
+                    </span>
+                  </div>
+                  <div className="mt-2 font-mono text-3xl font-bold tabular-nums text-[#113C2D]">
+                    {settings.currency} {todayRevenue.toFixed(2)}
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-3 border-t border-stone-100 pt-3 text-xs">
+                    <div>
+                      <div className="text-stone-500">Cash</div>
+                      <div className="mt-0.5 font-mono font-semibold text-emerald-700">
+                        {settings.currency} {todayCashRevenue.toFixed(2)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-stone-500">DuitNow QR</div>
+                      <div className="mt-0.5 font-mono font-semibold text-stone-900">
+                        {settings.currency} {todayQrRevenue.toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                      This Month&apos;s Sales (Monthly)
+                    </span>
+                    <span className="rounded-full bg-[#113C2D]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#113C2D]">
+                      {monthPaidCount} Paid Cuts
+                    </span>
+                  </div>
+                  <div className="mt-2 font-mono text-3xl font-bold tabular-nums text-[#113C2D]">
+                    {settings.currency} {monthRevenue.toFixed(2)}
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-3 border-t border-stone-100 pt-3 text-xs">
+                    <div>
+                      <div className="text-stone-500">Cash</div>
+                      <div className="mt-0.5 font-mono font-semibold text-emerald-700">
+                        {settings.currency} {monthCashRevenue.toFixed(2)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-stone-500">DuitNow QR</div>
+                      <div className="mt-0.5 font-mono font-semibold text-stone-900">
+                        {settings.currency} {monthQrRevenue.toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+                <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div>
+                    <h3 className="text-sm font-semibold text-stone-900">
+                      Top Barbers &amp; Individual Revenue
+                    </h3>
+                    <p className="text-xs text-stone-500">
+                      Ranked from #1 Top Barber, #2 Second Barber, and so on by
+                      completed paid revenue.
+                    </p>
+                  </div>
+                  <div className="inline-flex rounded-lg border border-stone-200 bg-stone-50 p-1 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setRankingPeriod("month")}
+                      className={`rounded-md px-3 py-1 font-medium transition ${
+                        rankingPeriod === "month"
+                          ? "bg-[#113C2D] text-white"
+                          : "text-stone-600 hover:text-stone-900"
+                      }`}
+                    >
+                      This Month
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRankingPeriod("today")}
+                      className={`rounded-md px-3 py-1 font-medium transition ${
+                        rankingPeriod === "today"
+                          ? "bg-[#113C2D] text-white"
+                          : "text-stone-600 hover:text-stone-900"
+                      }`}
+                    >
+                      Today
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRankingPeriod("all")}
+                      className={`rounded-md px-3 py-1 font-medium transition ${
+                        rankingPeriod === "all"
+                          ? "bg-[#113C2D] text-white"
+                          : "text-stone-600 hover:text-stone-900"
+                      }`}
+                    >
+                      All Time
+                    </button>
+                  </div>
+                </div>
+
+                {sortedBarbers.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-stone-500">
+                    No barbers configured yet.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-stone-200">
+                    {sortedBarbers.map((b, idx) => {
+                      const rev =
+                        rankingPeriod === "today"
+                          ? b.todayRevenue
+                          : rankingPeriod === "all"
+                            ? b.allTimeRevenue
+                            : b.monthRevenue;
+                      const cuts =
+                        rankingPeriod === "today"
+                          ? b.todayCuts
+                          : rankingPeriod === "all"
+                            ? b.allTimeCuts
+                            : b.monthCuts;
+                      const cash =
+                        rankingPeriod === "today"
+                          ? b.todayCashRevenue
+                          : b.monthCashRevenue;
+                      const qr =
+                        rankingPeriod === "today"
+                          ? b.todayQrRevenue
+                          : b.monthQrRevenue;
+                      const pct = Math.min(100, Math.round((rev / topRev) * 100));
+
+                      return (
+                        <div key={b.barberId} className="py-4 first:pt-1 last:pb-1">
+                          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                            <div className="flex items-center gap-3">
+                              <span
+                                className={`inline-flex items-center justify-center rounded-md px-2.5 py-1 text-[11px] font-semibold ${
+                                  idx === 0
+                                    ? "bg-amber-100 text-amber-800"
+                                    : idx === 1
+                                      ? "bg-stone-200 text-stone-800"
+                                      : idx === 2
+                                        ? "bg-orange-100 text-orange-800"
+                                        : "bg-stone-100 text-stone-600"
+                                }`}
+                              >
+                                {rankLabel(idx)}
+                              </span>
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold text-stone-700">
+                                {b.avatarUrl ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={b.avatarUrl}
+                                    alt={b.barberName}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  b.barberName.slice(0, 2).toUpperCase()
+                                )}
+                              </div>
+                              <div>
+                                <div className="text-sm font-semibold text-stone-900">
+                                  {b.barberName}
+                                </div>
+                                <div className="text-xs text-stone-500">
+                                  {b.specialty} • {cuts} cut(s)
+                                  {rankingPeriod !== "all" && (
+                                    <span className="ml-1.5 text-stone-400">
+                                      (Cash {settings.currency} {cash.toFixed(0)} • QR{" "}
+                                      {settings.currency} {qr.toFixed(0)})
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="text-left sm:text-right">
+                              <div className="font-mono text-lg font-bold tabular-nums text-[#113C2D]">
+                                {settings.currency} {rev.toFixed(2)}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-stone-100">
+                            <div
+                              className="h-full rounded-full bg-[#113C2D] transition-all"
+                              style={{ width: `${rev > 0 ? Math.max(4, pct) : 0}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {tab === "barbers" && !ownerUnlocked && (
           <div className="mx-auto max-w-md rounded-xl border border-stone-200 bg-white p-6 shadow-xs">

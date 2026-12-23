@@ -4,6 +4,7 @@ import { createClient, type Client, type InValue } from "@libsql/client";
 import { formatOpenHoursRange, isWithinWorkingHours } from "./hours";
 import type {
   Barber,
+  BarberRevenueStat,
   BarberWithStatus,
   Booking,
   BookingStatus,
@@ -798,8 +799,14 @@ export async function getShopState(slug: string): Promise<ShopState> {
     };
   });
 
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  const mytOffsetMs = 8 * 60 * 60 * 1000;
+  const mytNow = new Date(now + mytOffsetMs);
+  const startOfDayMs =
+    Date.UTC(mytNow.getUTCFullYear(), mytNow.getUTCMonth(), mytNow.getUTCDate()) -
+    mytOffsetMs;
+  const startOfMonthMs =
+    Date.UTC(mytNow.getUTCFullYear(), mytNow.getUTCMonth(), 1) - mytOffsetMs;
+
   const revRes = await db.execute({
     sql: `SELECT
             COALESCE(SUM(total_price), 0) as rev,
@@ -808,9 +815,81 @@ export async function getShopState(slug: string): Promise<ShopState> {
             COUNT(*) as cnt
           FROM bookings
           WHERE shop_id = ? AND payment_status = 'paid' AND completed_at >= ?`,
-    args: [shopId, startOfDay.getTime()],
+    args: [shopId, startOfDayMs],
   });
   const revRow = revRes.rows[0];
+
+  const monthRevRes = await db.execute({
+    sql: `SELECT
+            COALESCE(SUM(total_price), 0) as rev,
+            COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_price ELSE 0 END), 0) as cash_rev,
+            COALESCE(SUM(CASE WHEN payment_method = 'duitnow_qr' THEN total_price ELSE 0 END), 0) as qr_rev,
+            COUNT(*) as cnt
+          FROM bookings
+          WHERE shop_id = ? AND payment_status = 'paid' AND completed_at >= ?`,
+    args: [shopId, startOfMonthMs],
+  });
+  const monthRevRow = monthRevRes.rows[0];
+
+  const barberRevRes = await db.execute({
+    sql: `SELECT
+            barber_id,
+            COALESCE(SUM(CASE WHEN completed_at >= ? THEN total_price ELSE 0 END), 0) as today_rev,
+            COALESCE(SUM(CASE WHEN completed_at >= ? AND payment_method = 'cash' THEN total_price ELSE 0 END), 0) as today_cash,
+            COALESCE(SUM(CASE WHEN completed_at >= ? AND payment_method = 'duitnow_qr' THEN total_price ELSE 0 END), 0) as today_qr,
+            COALESCE(SUM(CASE WHEN completed_at >= ? THEN 1 ELSE 0 END), 0) as today_cuts,
+            COALESCE(SUM(CASE WHEN completed_at >= ? THEN total_price ELSE 0 END), 0) as month_rev,
+            COALESCE(SUM(CASE WHEN completed_at >= ? AND payment_method = 'cash' THEN total_price ELSE 0 END), 0) as month_cash,
+            COALESCE(SUM(CASE WHEN completed_at >= ? AND payment_method = 'duitnow_qr' THEN total_price ELSE 0 END), 0) as month_qr,
+            COALESCE(SUM(CASE WHEN completed_at >= ? THEN 1 ELSE 0 END), 0) as month_cuts,
+            COALESCE(SUM(total_price), 0) as all_rev,
+            COUNT(*) as all_cuts
+          FROM bookings
+          WHERE shop_id = ? AND payment_status = 'paid' AND barber_id IS NOT NULL
+          GROUP BY barber_id`,
+    args: [
+      startOfDayMs,
+      startOfDayMs,
+      startOfDayMs,
+      startOfDayMs,
+      startOfMonthMs,
+      startOfMonthMs,
+      startOfMonthMs,
+      startOfMonthMs,
+      shopId,
+    ],
+  });
+  const barberRevMap = new Map<number, Record<string, unknown>>();
+  for (const row of barberRevRes.rows) {
+    barberRevMap.set(Number(row.barber_id), row as unknown as Record<string, unknown>);
+  }
+
+  const barberStats: BarberRevenueStat[] = rawBarbers
+    .map((b) => {
+      const r = barberRevMap.get(b.id);
+      return {
+        barberId: b.id,
+        barberName: b.name,
+        specialty: b.specialty,
+        avatarUrl: b.avatarUrl,
+        todayRevenue: Number(r?.today_rev ?? 0),
+        todayCashRevenue: Number(r?.today_cash ?? 0),
+        todayQrRevenue: Number(r?.today_qr ?? 0),
+        todayCuts: Number(r?.today_cuts ?? 0),
+        monthRevenue: Number(r?.month_rev ?? 0),
+        monthCashRevenue: Number(r?.month_cash ?? 0),
+        monthQrRevenue: Number(r?.month_qr ?? 0),
+        monthCuts: Number(r?.month_cuts ?? 0),
+        allTimeRevenue: Number(r?.all_rev ?? 0),
+        allTimeCuts: Number(r?.all_cuts ?? 0),
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.monthRevenue - a.monthRevenue ||
+        b.todayRevenue - a.todayRevenue ||
+        b.allTimeRevenue - a.allTimeRevenue
+    );
 
   const custRes = await db.execute({
     sql: "SELECT * FROM customers WHERE shop_id = ? ORDER BY last_visit_at DESC LIMIT 100",
@@ -858,6 +937,11 @@ export async function getShopState(slug: string): Promise<ShopState> {
     todayCashRevenue: Number(revRow?.cash_rev ?? 0),
     todayQrRevenue: Number(revRow?.qr_rev ?? 0),
     todayPaidCount: Number(revRow?.cnt ?? 0),
+    monthRevenue: Number(monthRevRow?.rev ?? 0),
+    monthCashRevenue: Number(monthRevRow?.cash_rev ?? 0),
+    monthQrRevenue: Number(monthRevRow?.qr_rev ?? 0),
+    monthPaidCount: Number(monthRevRow?.cnt ?? 0),
+    barberStats,
     serverTime: now,
   };
 }

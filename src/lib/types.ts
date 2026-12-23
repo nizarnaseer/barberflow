@@ -133,6 +133,23 @@ export interface BarberWithStatus extends Barber {
   estimatedWaitMin: number;
 }
 
+export interface BarberRevenueStat {
+  barberId: number;
+  barberName: string;
+  specialty: string;
+  avatarUrl: string;
+  todayRevenue: number;
+  todayCashRevenue: number;
+  todayQrRevenue: number;
+  todayCuts: number;
+  monthRevenue: number;
+  monthCashRevenue: number;
+  monthQrRevenue: number;
+  monthCuts: number;
+  allTimeRevenue: number;
+  allTimeCuts: number;
+}
+
 export interface ShopState {
   settings: ShopSettings;
   services: Service[];
@@ -147,5 +164,10 @@ export interface ShopState {
   todayCashRevenue: number;
   todayQrRevenue: number;
   todayPaidCount: number;
+  monthRevenue: number;
+  monthCashRevenue: number;
+  monthQrRevenue: number;
+  monthPaidCount: number;
+  barberStats: BarberRevenueStat[];
   serverTime: number;
 }
