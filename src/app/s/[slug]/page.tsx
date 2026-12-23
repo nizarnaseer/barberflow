@@ -12,6 +12,8 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
+  Sparkles,
+  Camera,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
@@ -45,6 +47,16 @@ export default function TenantCustomerPage({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [myTicketId, setMyTicketId] = useState<number | null>(null);
+
+  const [aiOpen, setAiOpen] = useState(false);
+  const [faceShape, setFaceShape] = useState("Oval");
+  const [hairType, setHairType] = useState("Straight");
+  const [selfieDataUrl, setSelfieDataUrl] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiSuggestions, setAiSuggestions] = useState<
+    { title: string; beard: string; reason: string; barberNote: string }[]
+  >([]);
+  const [styleNote, setStyleNote] = useState("");
 
   const activeServices = useMemo(
     () => (state?.services ?? []).filter((s) => s.isActive),
@@ -137,6 +149,7 @@ export default function TenantCustomerPage({
           serviceIds: selectedServiceIds,
           bookingType,
           scheduledAt,
+          styleNote,
         }),
       });
       const data = await res.json();
@@ -148,6 +161,10 @@ export default function TenantCustomerPage({
       setCustomerName("");
       setCustomerPhone("");
       setSelectedServiceIds([]);
+      setStyleNote("");
+      setAiSuggestions([]);
+      setSelfieDataUrl("");
+      setAiOpen(false);
       await refresh();
     } catch {
       setError("Network error. Please try again.");
@@ -797,6 +814,167 @@ export default function TenantCustomerPage({
                   pre-booking reminders, and shop promotions.
                 </span>
               </label>
+
+              {/* AI Haircut & Beard Style Recommender */}
+              <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-[#113C2D]" />
+                    <div>
+                      <div className="text-xs font-semibold text-stone-900">
+                        AI Haircut &amp; Beard Style Recommender (Optional)
+                      </div>
+                      <div className="text-[11px] text-stone-500">
+                        Get style suggestions &amp; attach a note straight to your
+                        barber&apos;s floor card.
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAiOpen((v) => !v)}
+                    className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
+                  >
+                    {aiOpen ? "Hide AI Stylist" : "Try AI Stylist"}
+                  </button>
+                </div>
+
+                {aiOpen && (
+                  <div className="mt-4 space-y-3 border-t border-stone-200 pt-3">
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                          Face Shape
+                        </label>
+                        <select
+                          value={faceShape}
+                          onChange={(e) => setFaceShape(e.target.value)}
+                          className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                        >
+                          <option value="Oval">Oval</option>
+                          <option value="Round">Round</option>
+                          <option value="Square">Square</option>
+                          <option value="Heart">Heart</option>
+                          <option value="Diamond">Diamond</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                          Hair Type
+                        </label>
+                        <select
+                          value={hairType}
+                          onChange={(e) => setHairType(e.target.value)}
+                          className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                        >
+                          <option value="Straight">Straight</option>
+                          <option value="Wavy">Wavy</option>
+                          <option value="Curly">Curly</option>
+                          <option value="Thick">Thick</option>
+                          <option value="Thin / Receding">Thin / Receding</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                          Selfie / Reference (Optional)
+                        </label>
+                        <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs font-medium text-stone-700 hover:bg-stone-100">
+                          <Camera className="h-3.5 w-3.5" />
+                          {selfieDataUrl ? "Photo Attached" : "Upload Photo"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file || file.size > 2 * 1024 * 1024) return;
+                              const reader = new FileReader();
+                              reader.onload = () =>
+                                setSelfieDataUrl(String(reader.result ?? ""));
+                              reader.readAsDataURL(file);
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={aiLoading}
+                      onClick={async () => {
+                        setAiLoading(true);
+                        try {
+                          const res = await fetch("/api/ai/style-recommend", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              faceShape,
+                              hairType,
+                              imageDataUrl: selfieDataUrl,
+                            }),
+                          });
+                          const data = await res.json();
+                          if (res.ok && Array.isArray(data.suggestions)) {
+                            setAiSuggestions(data.suggestions);
+                          }
+                        } finally {
+                          setAiLoading(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      {aiLoading ? "Analyzing..." : "Get AI Style Suggestions"}
+                    </button>
+
+                    {aiSuggestions.length > 0 && (
+                      <div className="grid gap-2.5 sm:grid-cols-3">
+                        {aiSuggestions.map((s) => {
+                          const chosen = styleNote === s.barberNote;
+                          return (
+                            <button
+                              key={s.title}
+                              type="button"
+                              onClick={() => setStyleNote(s.barberNote)}
+                              className={`rounded-lg border p-3 text-left transition ${
+                                chosen
+                                  ? "border-[#113C2D] bg-[#113C2D]/5 ring-1 ring-[#113C2D]"
+                                  : "border-stone-200 bg-white hover:border-stone-300"
+                              }`}
+                            >
+                              <div className="text-xs font-semibold text-stone-900">
+                                {s.title}
+                              </div>
+                              <div className="mt-0.5 text-[11px] font-medium text-[#113C2D]">
+                                Beard: {s.beard}
+                              </div>
+                              <p className="mt-1 text-[11px] leading-snug text-stone-500">
+                                {s.reason}
+                              </p>
+                              <div className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-stone-700">
+                                {chosen ? "✓ Attached to Ticket" : "Tap to Select"}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                        Barber Style Note (Sent to Barber&apos;s Floor Card)
+                      </label>
+                      <input
+                        type="text"
+                        value={styleNote}
+                        onChange={(e) => setStyleNote(e.target.value)}
+                        placeholder="e.g. Mid taper fade, keep top textured"
+                        className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {error && (
                 <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">

@@ -189,6 +189,7 @@ async function initSchema(db: Client): Promise<void> {
     ["booking_type", "TEXT NOT NULL DEFAULT 'walk_in'"],
     ["scheduled_at", "INTEGER"],
     ["deposit_ref", "TEXT NOT NULL DEFAULT ''"],
+    ["style_note", "TEXT NOT NULL DEFAULT ''"],
     ["reminded_3h", "INTEGER NOT NULL DEFAULT 0"],
     ["reminded_1h", "INTEGER NOT NULL DEFAULT 0"],
     ["reminded_30m", "INTEGER NOT NULL DEFAULT 0"],
@@ -564,6 +565,7 @@ function mapBooking(
       : "walk_in") as Booking["bookingType"],
     scheduledAt: row.scheduled_at != null ? Number(row.scheduled_at) : null,
     depositRef: String(row.deposit_ref ?? ""),
+    styleNote: String(row.style_note ?? ""),
     status: String(row.status) as BookingStatus,
     paymentStatus: (row.payment_status
       ? String(row.payment_status)
@@ -957,6 +959,7 @@ export async function createBooking(
     bookingType?: "walk_in" | "pre_book";
     scheduledAt?: number | null;
     depositRef?: string;
+    styleNote?: string;
   }
 ): Promise<Booking> {
   const db = await getDb();
@@ -1015,14 +1018,15 @@ export async function createBooking(
   const scheduledAt =
     bookingType === "pre_book" ? input.scheduledAt ?? null : null;
   const depositRef = (input.depositRef ?? "").trim();
+  const styleNote = (input.styleNote ?? "").trim().slice(0, 240);
 
   const result = await db.execute({
     sql: `INSERT INTO bookings (
       shop_id, ticket_code, customer_name, customer_phone, marketing_opt_in, barber_id,
       service_ids, service_names, total_duration_min, total_price,
-      booking_type, scheduled_at, deposit_ref,
+      booking_type, scheduled_at, deposit_ref, style_note,
       status, payment_status, payment_method, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting', 'unpaid', '', ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting', 'unpaid', '', ?)`,
     args: [
       shopId,
       ticketCode,
@@ -1037,6 +1041,7 @@ export async function createBooking(
       bookingType,
       scheduledAt,
       depositRef,
+      styleNote,
       now,
     ],
   });

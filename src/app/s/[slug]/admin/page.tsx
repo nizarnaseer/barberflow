@@ -28,6 +28,10 @@ import {
   Music,
   Camera,
   Trophy,
+  Sparkles,
+  Download,
+  Printer,
+  Copy,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
@@ -86,6 +90,16 @@ export default function TenantAdminPage({
   const [newBarberSpecialty, setNewBarberSpecialty] = useState("");
   const [newBarberAvatarUrl, setNewBarberAvatarUrl] = useState("");
   const [rankingPeriod, setRankingPeriod] = useState<"month" | "today" | "all">("month");
+  const [commissionRate, setCommissionRate] = useState("50");
+  const [aiWaLang, setAiWaLang] = useState<"manglish" | "bm" | "en">("manglish");
+  const [aiWaCampaign, setAiWaCampaign] = useState<"inactive" | "payday" | "raya" | "weekend">("inactive");
+  const [aiWaCustomer, setAiWaCustomer] = useState<{
+    id: number;
+    name: string;
+    phone: string;
+  } | null>(null);
+  const [aiWaDraft, setAiWaDraft] = useState("");
+  const [aiWaLoading, setAiWaLoading] = useState(false);
 
   const [shopNameInput, setShopNameInput] = useState<string | null>(null);
   const [defaultDurInput, setDefaultDurInput] = useState<string | null>(null);
@@ -787,6 +801,11 @@ export default function TenantAdminPage({
                             <div className="mt-0.5 text-stone-700">
                               {barber.currentJob.serviceNames}
                             </div>
+                            {barber.currentJob.styleNote && (
+                              <div className="mt-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-900">
+                                Style: {barber.currentJob.styleNote}
+                              </div>
+                            )}
                             <div className="mt-1.5 flex items-center gap-1 tabular-nums text-stone-500">
                               <Clock className="h-3 w-3" />~
                               {barber.remainingMin}m remaining
@@ -874,6 +893,11 @@ export default function TenantAdminPage({
                               {settings.currency} {ticket.totalPrice}
                             </span>
                           </div>
+                          {ticket.styleNote && (
+                            <div className="mt-1 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
+                              Style: {ticket.styleNote}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -1442,6 +1466,100 @@ export default function TenantAdminPage({
               </div>
             </div>
 
+            {/* AI-Drafted WhatsApp Promo Composer */}
+            <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#113C2D]" />
+                  <div>
+                    <div className="text-xs font-semibold text-stone-900">
+                      AI-Drafted WhatsApp Follow-Up &amp; Promo Campaigns
+                    </div>
+                    <div className="text-[11px] text-stone-500">
+                      Pick a language &amp; campaign, then click &ldquo;AI Draft&rdquo;
+                      next to any customer.
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    value={aiWaLang}
+                    onChange={(e) =>
+                      setAiWaLang(e.target.value as "manglish" | "bm" | "en")
+                    }
+                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                  >
+                    <option value="manglish">Manglish</option>
+                    <option value="bm">Bahasa Melayu</option>
+                    <option value="en">English</option>
+                  </select>
+                  <select
+                    value={aiWaCampaign}
+                    onChange={(e) =>
+                      setAiWaCampaign(
+                        e.target.value as "inactive" | "payday" | "raya" | "weekend"
+                      )
+                    }
+                    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                  >
+                    <option value="inactive">1-Month Inactive</option>
+                    <option value="payday">Payday Cut</option>
+                    <option value="raya">Raya / Festive Promo</option>
+                    <option value="weekend">Weekend Fresh Cut</option>
+                  </select>
+                </div>
+              </div>
+
+              {aiWaCustomer && (
+                <div className="mt-4 space-y-2.5 border-t border-stone-200 pt-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-stone-800">
+                      Draft for {aiWaCustomer.name} ({aiWaCustomer.phone})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAiWaCustomer(null)}
+                      className="text-stone-400 hover:text-stone-700"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={aiWaDraft}
+                    onChange={(e) => setAiWaDraft(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-stone-50 p-2.5 text-xs text-stone-900 focus:border-[#113C2D] focus:bg-white focus:outline-none"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={`https://wa.me/${
+                        aiWaCustomer.phone.replace(/[^0-9]/g, "").startsWith("0")
+                          ? `60${aiWaCustomer.phone.replace(/[^0-9]/g, "").slice(1)}`
+                          : aiWaCustomer.phone.replace(/[^0-9]/g, "")
+                      }?text=${encodeURIComponent(aiWaDraft)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Send via WhatsApp
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(aiWaDraft);
+                        showToast("Message copied");
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {customers.length === 0 ? (
               <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
                 No customer records yet. Numbers are saved automatically when
@@ -1488,15 +1606,51 @@ export default function TenantAdminPage({
                         </div>
                       </div>
 
-                      <a
-                        href={`https://wa.me/${waPhone}?text=${waText}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        WhatsApp Notify / Promo
-                      </a>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={aiWaLoading}
+                          onClick={async () => {
+                            setAiWaLoading(true);
+                            setAiWaCustomer({
+                              id: c.id,
+                              name: c.name,
+                              phone: c.phone,
+                            });
+                            try {
+                              const res = await fetch("/api/ai/whatsapp-draft", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  customerName: c.name,
+                                  shopName: settings.shopName,
+                                  language: aiWaLang,
+                                  campaign: aiWaCampaign,
+                                }),
+                              });
+                              const data = await res.json();
+                              if (res.ok && data.message) {
+                                setAiWaDraft(data.message);
+                              }
+                            } finally {
+                              setAiWaLoading(false);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50 disabled:opacity-50"
+                        >
+                          <Sparkles className="h-3.5 w-3.5 text-[#113C2D]" />
+                          AI Draft
+                        </button>
+                        <a
+                          href={`https://wa.me/${waPhone}?text=${waText}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          WhatsApp
+                        </a>
+                      </div>
                     </div>
                   );
                 })}
@@ -1606,22 +1760,212 @@ export default function TenantAdminPage({
             return `#${idx + 1}`;
           };
 
+          const commPct = Math.min(100, Math.max(0, Number(commissionRate) || 0));
+
+          const handleExportCsv = () => {
+            const rows: string[][] = [
+              [
+                "Rank",
+                "Barber",
+                "Specialty",
+                "Period",
+                "Cuts",
+                `Cash (${settings.currency})`,
+                `DuitNow QR (${settings.currency})`,
+                `Gross Revenue (${settings.currency})`,
+                "Commission %",
+                `Barber Commission (${settings.currency})`,
+                `Shop Net (${settings.currency})`,
+              ],
+            ];
+            sortedBarbers.forEach((b, idx) => {
+              const rev =
+                rankingPeriod === "today"
+                  ? b.todayRevenue
+                  : rankingPeriod === "all"
+                    ? b.allTimeRevenue
+                    : b.monthRevenue;
+              const cuts =
+                rankingPeriod === "today"
+                  ? b.todayCuts
+                  : rankingPeriod === "all"
+                    ? b.allTimeCuts
+                    : b.monthCuts;
+              const cash =
+                rankingPeriod === "today"
+                  ? b.todayCashRevenue
+                  : b.monthCashRevenue;
+              const qr =
+                rankingPeriod === "today"
+                  ? b.todayQrRevenue
+                  : b.monthQrRevenue;
+              const comm = (rev * commPct) / 100;
+              const net = rev - comm;
+              rows.push([
+                rankLabel(idx),
+                b.barberName,
+                b.specialty,
+                rankingPeriod,
+                String(cuts),
+                cash.toFixed(2),
+                qr.toFixed(2),
+                rev.toFixed(2),
+                `${commPct}%`,
+                comm.toFixed(2),
+                net.toFixed(2),
+              ]);
+            });
+            rows.push([]);
+            rows.push([
+              "SUMMARY",
+              settings.shopName,
+              "",
+              "today",
+              String(todayPaidCount),
+              todayCashRevenue.toFixed(2),
+              todayQrRevenue.toFixed(2),
+              todayRevenue.toFixed(2),
+              "",
+              "",
+              "",
+            ]);
+            rows.push([
+              "SUMMARY",
+              settings.shopName,
+              "",
+              "month",
+              String(monthPaidCount),
+              monthCashRevenue.toFixed(2),
+              monthQrRevenue.toFixed(2),
+              monthRevenue.toFixed(2),
+              "",
+              "",
+              "",
+            ]);
+            const csv = rows
+              .map((r) =>
+                r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")
+              )
+              .join("\n");
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `barbers-${slug}-${rankingPeriod}-sales.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast("CSV sales & commission report exported");
+          };
+
+          const handlePrintPdf = () => {
+            const win = window.open("", "_blank", "width=900,height=700");
+            if (!win) return;
+            const tableRows = sortedBarbers
+              .map((b, idx) => {
+                const rev =
+                  rankingPeriod === "today"
+                    ? b.todayRevenue
+                    : rankingPeriod === "all"
+                      ? b.allTimeRevenue
+                      : b.monthRevenue;
+                const cuts =
+                  rankingPeriod === "today"
+                    ? b.todayCuts
+                    : rankingPeriod === "all"
+                      ? b.allTimeCuts
+                      : b.monthCuts;
+                const cash =
+                  rankingPeriod === "today"
+                    ? b.todayCashRevenue
+                    : b.monthCashRevenue;
+                const qr =
+                  rankingPeriod === "today"
+                    ? b.todayQrRevenue
+                    : b.monthQrRevenue;
+                const comm = (rev * commPct) / 100;
+                const net = rev - comm;
+                return `<tr>
+                  <td>${rankLabel(idx)}</td>
+                  <td><strong>${b.barberName}</strong><br/><small>${b.specialty}</small></td>
+                  <td>${cuts}</td>
+                  <td>${settings.currency} ${cash.toFixed(2)}</td>
+                  <td>${settings.currency} ${qr.toFixed(2)}</td>
+                  <td><strong>${settings.currency} ${rev.toFixed(2)}</strong></td>
+                  <td>${settings.currency} ${comm.toFixed(2)} (${commPct}%)</td>
+                  <td>${settings.currency} ${net.toFixed(2)}</td>
+                </tr>`;
+              })
+              .join("");
+
+            win.document.write(`<!doctype html><html><head><title>${settings.shopName} Sales & Commission Report</title>
+              <style>
+                body{font-family:system-ui,-apple-system,sans-serif;padding:32px;color:#1c1917}
+                h1{margin:0 0 4px;font-size:20px;color:#113C2D}
+                p{margin:0 0 20px;font-size:12px;color:#57534e}
+                .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+                .card{border:1px solid #e7e5e4;border-radius:8px;padding:12px}
+                .label{font-size:11px;text-transform:uppercase;color:#78716c}
+                .val{font-size:20px;font-weight:700;color:#113C2D;margin-top:4px}
+                table{width:100%;border-collapse:collapse;font-size:12px}
+                th,td{border-bottom:1px solid #e7e5e4;padding:8px 6px;text-align:left}
+                th{font-size:11px;text-transform:uppercase;color:#57534e;background:#f7f6f2}
+              </style></head><body>
+              <h1>${settings.shopName} — Sales &amp; Barber Commission Report</h1>
+              <p>SSM: ${settings.ssmName} (${settings.ssmNumber}) • Period: ${rankingPeriod.toUpperCase()} • Generated: ${new Date().toLocaleString("en-MY")}</p>
+              <div class="grid">
+                <div class="card"><div class="label">Today&apos;s Sales (${todayPaidCount} cuts)</div><div class="val">${settings.currency} ${todayRevenue.toFixed(2)}</div><div>Cash: ${settings.currency} ${todayCashRevenue.toFixed(2)} • QR: ${settings.currency} ${todayQrRevenue.toFixed(2)}</div></div>
+                <div class="card"><div class="label">This Month&apos;s Sales (${monthPaidCount} cuts)</div><div class="val">${settings.currency} ${monthRevenue.toFixed(2)}</div><div>Cash: ${settings.currency} ${monthCashRevenue.toFixed(2)} • QR: ${settings.currency} ${monthQrRevenue.toFixed(2)}</div></div>
+              </div>
+              <table><thead><tr><th>Rank</th><th>Barber</th><th>Cuts</th><th>Cash</th><th>DuitNow QR</th><th>Gross</th><th>Commission</th><th>Shop Net</th></tr></thead><tbody>${tableRows}</tbody></table>
+              <script>window.onload=()=>{window.print();}</script></body></html>`);
+            win.document.close();
+          };
+
           return (
             <div className="space-y-6">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                  Daily &amp; Monthly Sales Summary
+                  Daily &amp; Monthly Sales &amp; Commission Report
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sessionStorage.removeItem(`barbers_owner_${slug}`);
-                    setOwnerUnlocked(false);
-                  }}
-                  className="text-xs font-medium text-stone-500 hover:text-stone-900"
-                >
-                  Lock Owner
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-700">
+                    <span>Commission %</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={commissionRate}
+                      onChange={(e) => setCommissionRate(e.target.value)}
+                      className="w-12 rounded border border-stone-300 px-1.5 py-0.5 text-center font-mono text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleExportCsv}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePrintPdf}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    Print / PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sessionStorage.removeItem(`barbers_owner_${slug}`);
+                      setOwnerUnlocked(false);
+                    }}
+                    className="ml-1 text-xs font-medium text-stone-500 hover:text-stone-900"
+                  >
+                    Lock Owner
+                  </button>
+                </div>
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
@@ -1807,6 +2151,15 @@ export default function TenantAdminPage({
                             <div className="text-left sm:text-right">
                               <div className="font-mono text-lg font-bold tabular-nums text-[#113C2D]">
                                 {settings.currency} {rev.toFixed(2)}
+                              </div>
+                              <div className="font-mono text-[11px] text-stone-500">
+                                Comm ({commPct}%):{" "}
+                                <span className="font-semibold text-stone-800">
+                                  {settings.currency}{" "}
+                                  {((rev * commPct) / 100).toFixed(2)}
+                                </span>{" "}
+                                • Shop Net: {settings.currency}{" "}
+                                {(rev - (rev * commPct) / 100).toFixed(2)}
                               </div>
                             </div>
                           </div>

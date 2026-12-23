@@ -86,6 +86,7 @@ export interface Booking {
   bookingType: BookingType;
   scheduledAt: number | null;
   depositRef: string;
+  styleNote: string;
   status: BookingStatus;
   paymentStatus: PaymentStatus;
   paymentMethod: PaymentMethod;

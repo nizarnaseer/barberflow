@@ -40,6 +40,7 @@ export async function POST(
       body.bookingType === "pre_book" ? "pre_book" : "walk_in";
     const scheduledAt = body.scheduledAt ? Number(body.scheduledAt) : null;
     const depositRef = body.depositRef ? String(body.depositRef) : "";
+    const styleNote = body.styleNote ? String(body.styleNote) : "";
 
     const booking = await createBooking(slug, {
       customerName,
@@ -50,6 +51,7 @@ export async function POST(
       bookingType,
       scheduledAt,
       depositRef,
+      styleNote,
     });
 
     if (bookingType === "pre_book" && scheduledAt) {
