@@ -20,7 +20,7 @@ async function sendSingleEmail(params: {
     return { sent: false, provider: "simulated" };
   }
 
-  const from = emailFrom || "Barbers <onboarding@resend.dev>";
+  const from = emailFrom || "Barbers <noreply@barbers.com.my>";
 
   try {
     const res = await fetch("https://api.resend.com/emails", {
@@ -43,6 +43,88 @@ async function sendSingleEmail(params: {
     // Fallback to simulated if network fails
   }
   return { sent: false, provider: "simulated" };
+}
+
+function wrapEmailLayout(params: {
+  title: string;
+  eyebrow: string;
+  bodyHtml: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+}): string {
+  const year = new Date().getFullYear();
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${params.title}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F7F6F2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1C1917;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7F6F2;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background-color:#FFFFFF;border:1px solid #E7E5E4;border-radius:12px;overflow:hidden;">
+          <!-- Header -->
+          <tr>
+            <td style="padding:24px 28px;border-bottom:1px solid #E7E5E4;background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td style="vertical-align:middle;">
+                    <table role="presentation" cellspacing="0" cellpadding="0">
+                      <tr>
+                        <td style="vertical-align:middle;padding-right:12px;">
+                          <img src="https://barbers.com.my/apple-icon" width="36" height="36" alt="Barbers" style="display:block;border-radius:8px;border:1px solid #E7E5E4;" />
+                        </td>
+                        <td style="vertical-align:middle;">
+                          <div style="font-size:15px;font-weight:700;letter-spacing:-0.01em;color:#1C1917;">Barbers</div>
+                          <div style="font-size:11px;color:#78716C;letter-spacing:0.04em;">barbers.com.my</div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td align="right" style="vertical-align:middle;">
+                    <span style="display:inline-block;padding:4px 10px;border-radius:6px;background-color:#F7F6F2;border:1px solid #E7E5E4;font-size:10px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#113C2D;">
+                      ${params.eyebrow}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Content -->
+          <tr>
+            <td style="padding:28px;">
+              <h1 style="margin:0 0 14px;font-size:20px;font-weight:700;letter-spacing:-0.02em;color:#113C2D;">
+                ${params.title}
+              </h1>
+              ${params.bodyHtml}
+              ${
+                params.ctaLabel && params.ctaUrl
+                  ? `<div style="margin-top:24px;">
+                      <a href="${params.ctaUrl}" style="display:inline-block;background-color:#113C2D;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:600;padding:11px 20px;border-radius:8px;">
+                        ${params.ctaLabel}
+                      </a>
+                    </div>`
+                  : ""
+              }
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:18px 28px;background-color:#F7F6F2;border-top:1px solid #E7E5E4;font-size:11px;color:#78716C;line-height:1.5;">
+              <div>&copy; ${year} barbers.com.my. All rights reserved.</div>
+              <div style="margin-top:2px;">Cloud Queue, Booking &amp; Operations Platform for Barbershops</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }
 
 export async function sendOnboardingEmails(params: {
@@ -70,44 +152,97 @@ export async function sendOnboardingEmails(params: {
   const adminUrl = `${origin}/s/${slug}/admin`;
   const displayUrl = `${origin}/s/${slug}/display`;
   const billingUrl = `${origin}/s/${slug}/billing`;
+  const planLabel = plan === "trial" ? "7-Day Free Trial" : plan.toUpperCase();
 
   // Email 1: Welcome Message
-  const welcome = await sendSingleEmail({
-    to: toEmail,
-    subject: `Welcome to Barbers (barbers.com.my) — ${shopName} is ready!`,
-    html: `
-      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;color:#1c1917;line-height:1.6">
-        <h2 style="color:#113C2D;margin-bottom:8px">Welcome to Barbers, ${ownerName}!</h2>
-        <p>Thank you for registering <strong>${shopName}</strong> on <strong>barbers.com.my</strong>.</p>
-        <p>Your workspace (<strong>/s/${slug}</strong>) is now set up on the <strong>${plan.toUpperCase()}</strong> plan. We have sent a second email with all your workspace links, Staff PIN, and Owner PIN.</p>
-        <p style="margin-top:20px;font-size:13px;color:#57534e">— Team Barbers (barbers.com.my)</p>
-      </div>
+  const welcomeHtml = wrapEmailLayout({
+    eyebrow: "Workspace Active",
+    title: `Welcome to Barbers, ${ownerName}`,
+    ctaLabel: "Open Operations Console",
+    ctaUrl: adminUrl,
+    bodyHtml: `
+      <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#44403C;">
+        Your barbershop workspace for <strong>${shopName}</strong> is now active on <strong>barbers.com.my</strong>.
+      </p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;margin:16px 0;">
+        <tr>
+          <td style="padding:14px 16px;font-size:13px;color:#44403C;">
+            <div style="margin-bottom:6px;"><span style="color:#78716C;">Workspace:</span> <strong style="color:#1C1917;font-family:monospace;">/s/${slug}</strong></div>
+            <div><span style="color:#78716C;">Active Plan:</span> <strong style="color:#113C2D;">${planLabel}</strong></div>
+          </td>
+        </tr>
+      </table>
+      <p style="margin:0;font-size:13px;line-height:1.65;color:#57534E;">
+        A separate email containing your Customer QR Check-In link, Operations Console link, TV Queue Board link, and default access PINs has been sent to this address.
+      </p>
     `,
   });
 
+  const welcome = await sendSingleEmail({
+    to: toEmail,
+    subject: `Welcome to Barbers — ${shopName} Workspace Activated`,
+    html: welcomeHtml,
+  });
+
   // Email 2: Workspace Links, PINs & Password Details
+  const detailsHtml = wrapEmailLayout({
+    eyebrow: "Access Details",
+    title: `${shopName} — Links & Access PINs`,
+    ctaLabel: "Go to Operations Console",
+    ctaUrl: adminUrl,
+    bodyHtml: `
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#44403C;">
+        Below are the direct links and default security PINs for your barbershop workspace. Please keep your Owner PIN confidential.
+      </p>
+
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #E7E5E4;border-radius:8px;border-collapse:separate;overflow:hidden;margin-bottom:18px;">
+        <tr>
+          <td style="padding:11px 14px;border-bottom:1px solid #E7E5E4;font-size:12px;color:#78716C;width:40%;">Customer QR Check-In</td>
+          <td style="padding:11px 14px;border-bottom:1px solid #E7E5E4;font-size:12px;"><a href="${checkInUrl}" style="color:#113C2D;font-weight:600;text-decoration:none;">${checkInUrl}</a></td>
+        </tr>
+        <tr>
+          <td style="padding:11px 14px;border-bottom:1px solid #E7E5E4;font-size:12px;color:#78716C;">Operations Console (Admin)</td>
+          <td style="padding:11px 14px;border-bottom:1px solid #E7E5E4;font-size:12px;"><a href="${adminUrl}" style="color:#113C2D;font-weight:600;text-decoration:none;">${adminUrl}</a></td>
+        </tr>
+        ${
+          plan !== "starter"
+            ? `<tr>
+                <td style="padding:11px 14px;border-bottom:1px solid #E7E5E4;font-size:12px;color:#78716C;">TV Queue Board</td>
+                <td style="padding:11px 14px;border-bottom:1px solid #E7E5E4;font-size:12px;"><a href="${displayUrl}" style="color:#113C2D;font-weight:600;text-decoration:none;">${displayUrl}</a></td>
+              </tr>`
+            : ""
+        }
+        <tr>
+          <td style="padding:11px 14px;font-size:12px;color:#78716C;">Billing &amp; Plan</td>
+          <td style="padding:11px 14px;font-size:12px;"><a href="${billingUrl}" style="color:#113C2D;font-weight:600;text-decoration:none;">${billingUrl}</a></td>
+        </tr>
+      </table>
+
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;">
+        <tr>
+          <td style="padding:16px;">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#57534E;margin-bottom:10px;">
+              Default Access Credentials
+            </div>
+            <div style="font-size:13px;color:#1C1917;margin-bottom:6px;">
+              Staff Console PIN: <span style="display:inline-block;background:#FFFFFF;border:1px solid #D6D3D1;border-radius:4px;padding:2px 8px;font-family:monospace;font-weight:700;letter-spacing:0.12em;">${adminPin}</span>
+            </div>
+            <div style="font-size:13px;color:#1C1917;margin-bottom:10px;">
+              Owner PIN (Password): <span style="display:inline-block;background:#FFFFFF;border:1px solid #D6D3D1;border-radius:4px;padding:2px 8px;font-family:monospace;font-weight:700;letter-spacing:0.12em;">${ownerPin}</span>
+            </div>
+            <div style="font-size:12px;color:#57534E;line-height:1.5;">
+              You can change both your Staff PIN and Owner PIN anytime inside <strong>Operations Console &rarr; Settings &rarr; Shop Configuration</strong>.
+            </div>
+          </td>
+        </tr>
+      </table>
+    `,
+  });
+
   const details = await sendSingleEmail({
     to: toEmail,
-    subject: `${shopName} — Your Links, Console PIN & Owner Password`,
-    html: `
-      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;color:#1c1917;line-height:1.6">
-        <h2 style="color:#113C2D;margin-bottom:8px">${shopName} — Workspace Access Details</h2>
-        <p>Keep these links and PINs safe for your shop:</p>
-        <ul style="padding-left:18px">
-          <li><strong>Customer QR Check-In Link:</strong> <a href="${checkInUrl}">${checkInUrl}</a></li>
-          <li><strong>Operations Console (Admin) Link:</strong> <a href="${adminUrl}">${adminUrl}</a></li>
-          <li><strong>TV Queue Board Link:</strong> <a href="${displayUrl}">${displayUrl}</a></li>
-          <li><strong>Billing / Plan Upgrade Link:</strong> <a href="${billingUrl}">${billingUrl}</a></li>
-        </ul>
-        <div style="background:#f7f6f2;border:1px solid #e7e5e4;border-radius:8px;padding:14px;margin:16px 0">
-          <div><strong>Staff Console PIN:</strong> <code>${adminPin}</code></div>
-          <div style="margin-top:6px"><strong>Owner PIN (Password):</strong> <code>${ownerPin}</code></div>
-          <p style="margin:8px 0 0;font-size:12px;color:#57534e">
-            Note: You can change both your Staff PIN and Owner PIN anytime inside <strong>Operations Console → Settings → Shop Configuration</strong>.
-          </p>
-        </div>
-      </div>
-    `,
+    subject: `${shopName} — Workspace Links, Console PIN & Owner Password`,
+    html: detailsHtml,
   });
 
   return { welcome, details };
