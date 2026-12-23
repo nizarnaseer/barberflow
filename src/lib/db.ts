@@ -1787,3 +1787,22 @@ export async function saveToyyibPayConfig(input: {
 
   return getToyyibPayConfig();
 }
+
+export async function getShowActiveShops(): Promise<boolean> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: "SELECT value FROM platform_config WHERE key = 'show_active_shops' LIMIT 1",
+    args: [],
+  });
+  return String(res.rows[0]?.value ?? "false") === "true";
+}
+
+export async function setShowActiveShops(show: boolean): Promise<boolean> {
+  const db = await getDb();
+  await db.execute({
+    sql: `INSERT INTO platform_config (key, value) VALUES ('show_active_shops', ?)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    args: [show ? "true" : "false"],
+  });
+  return show;
+}

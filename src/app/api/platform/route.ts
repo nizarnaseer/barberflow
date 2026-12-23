@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import {
   deleteShopBySlug,
   getSaasPlans,
+  getShowActiveShops,
   getToyyibPayConfig,
   listShops,
   saveToyyibPayConfig,
+  setShowActiveShops,
   updateShopByPlatformAdmin,
   upsertSaasPlan,
 } from "@/lib/db";
@@ -18,15 +20,17 @@ function isAuthorizedPin(pin: string): boolean {
 }
 
 export async function GET() {
-  const [plans, shops, tp] = await Promise.all([
+  const [plans, shops, tp, showActiveShops] = await Promise.all([
     getSaasPlans(),
     listShops(),
     getToyyibPayConfig(),
+    getShowActiveShops(),
   ]);
   return NextResponse.json(
     {
       plans,
       shops,
+      showActiveShops,
       toyyibpay: {
         configured: Boolean(tp.secretKey && tp.categoryCode),
         hasSecretKey: Boolean(tp.secretKey),
@@ -109,6 +113,11 @@ export async function POST(request: Request) {
           sandbox: saved.sandbox,
         },
       });
+    }
+
+    if (action === "set_show_active_shops") {
+      const show = await setShowActiveShops(Boolean(body.showActiveShops));
+      return NextResponse.json({ ok: true, showActiveShops: show });
     }
 
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });

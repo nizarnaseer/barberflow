@@ -5,17 +5,23 @@ import Link from "next/link";
 import {
   ArrowRight,
   Check,
-  Clock,
   Monitor,
   QrCode,
   Scissors,
   SlidersHorizontal,
   Users,
+  Sparkles,
+  Banknote,
+  Trophy,
+  MessageCircle,
+  Lock,
+  Minus,
 } from "lucide-react";
 import type { SaasPlanConfig, ShopSummary } from "@/lib/types";
 
 export default function SaasLandingPage() {
   const [shops, setShops] = useState<ShopSummary[]>([]);
+  const [showActiveShops, setShowActiveShops] = useState(false);
   const [plans, setPlans] = useState<
     {
       name: string;
@@ -72,6 +78,7 @@ export default function SaasLandingPage() {
       .then((r) => r.json())
       .then((d) => {
         setShops(d.shops ?? []);
+        setShowActiveShops(Boolean(d.showActiveShops));
         if (Array.isArray(d.plans) && d.plans.length > 0) {
           setPlans(
             (d.plans as SaasPlanConfig[]).map((p) => ({
@@ -107,11 +114,19 @@ export default function SaasLandingPage() {
 
           <nav className="flex items-center gap-5">
             <a
-              href="#workspaces"
+              href="#features"
               className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 sm:inline"
             >
-              Live Shops
+              Features
             </a>
+            {showActiveShops && shops.length > 0 && (
+              <a
+                href="#workspaces"
+                className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 sm:inline"
+              >
+                Live Shops
+              </a>
+            )}
             <a
               href="#pricing"
               className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 sm:inline"
@@ -163,51 +178,87 @@ export default function SaasLandingPage() {
           </div>
         </section>
 
-        {/* Capabilities Grid */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              icon: QrCode,
-              title: "QR Walk-In & Pre-Book",
-              desc: "Instant browser check-in at the door or advance time-slot booking from any phone.",
-            },
-            {
-              icon: Users,
-              title: "Real-Time Chair Status",
-              desc: "Active cuts automatically mark barbers as Busy with live remaining-time estimates.",
-            },
-            {
-              icon: Clock,
-              title: "Per-Service Durations",
-              desc: "30-minute standard default, with granular admin control over every service.",
-            },
-            {
-              icon: Monitor,
-              title: "Browser-Based Sync",
-              desc: "Works on any phone, tablet, laptop, or screen you already own — no hardware required.",
-            },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.title}
-                className="rounded-xl border border-stone-200 bg-white p-6"
-              >
-                <div className="mb-4 flex h-9 w-9 items-center justify-center rounded-lg bg-[#113C2D]/10 text-[#113C2D]">
-                  <Icon className="h-4 w-4" />
+        {/* What We Provide */}
+        <section id="features" className="space-y-6">
+          <div className="border-b border-stone-200 pb-4">
+            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
+              Everything Your Barbershop Needs
+            </div>
+            <h2 className="mt-1 text-xl font-semibold text-stone-900">
+              What Barbers Provides
+            </h2>
+            <p className="mt-1 text-xs text-stone-500">
+              Built for Malaysian barbershops — zero hardware supplied, works
+              instantly on any phone, iPad, laptop, or Smart TV.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                icon: QrCode,
+                title: "QR Walk-In & Pre-Book",
+                desc: "Customers scan your counter QR on entry or book future time slots within your shop's open/close hours.",
+              },
+              {
+                icon: Users,
+                title: "Live Busy / Available Status",
+                desc: "Barbers with an active cut automatically show Busy with remaining minutes; off-duty or closed hours show Off.",
+              },
+              {
+                icon: Monitor,
+                title: "TV Queue Board + Music",
+                desc: "Full-screen lobby TV display showing Now Serving, Up Next, QR check-in, and built-in YouTube ambience music.",
+              },
+              {
+                icon: Banknote,
+                title: "Cash & DuitNow QR Checkout",
+                desc: "Record every ticket as Cash or DuitNow QR on completion for clean daily and monthly sales tracking.",
+              },
+              {
+                icon: Trophy,
+                title: "Top Barbers & Commission",
+                desc: "Owner-only daily & monthly sales breakdown, #1/#2/#3 barber rankings, commission %, and CSV/PDF export.",
+              },
+              {
+                icon: Sparkles,
+                title: "AI Style Recommender",
+                desc: "Customers can pick face shape / hair type or upload a selfie to get AI style suggestions sent to the barber.",
+              },
+              {
+                icon: MessageCircle,
+                title: "WhatsApp Auto-Reminders & AI",
+                desc: "Automatic 3h, 1h & 30m pre-book reminders, 1-month inactive alerts, plus AI-drafted BM / Manglish / EN promos.",
+              },
+              {
+                icon: Lock,
+                title: "Staff & Owner PIN Control",
+                desc: "Staff PIN for daily floor operations; separate Owner PIN to protect services, staff, settings, and revenue.",
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="rounded-xl border border-stone-200 bg-white p-5"
+                >
+                  <div className="mb-3.5 flex h-9 w-9 items-center justify-center rounded-lg bg-[#113C2D]/10 text-[#113C2D]">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <h3 className="text-sm font-semibold text-stone-900">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-stone-500">
+                    {item.desc}
+                  </p>
                 </div>
-                <h3 className="text-sm font-semibold text-stone-900">
-                  {item.title}
-                </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-stone-500">
-                  {item.desc}
-                </p>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </section>
 
-        {/* Active Tenant Workspaces */}
+        {/* Active Tenant Workspaces (Controlled from /admin) */}
+        {showActiveShops && shops.length > 0 && (
         <section id="workspaces" className="space-y-6">
           <div className="flex flex-col justify-between gap-2 border-b border-stone-200 pb-4 sm:flex-row sm:items-end">
             <div>
@@ -295,6 +346,7 @@ export default function SaasLandingPage() {
             ))}
           </div>
         </section>
+        )}
 
         {/* Pricing */}
         <section id="pricing" className="space-y-8">
@@ -368,8 +420,77 @@ export default function SaasLandingPage() {
               </div>
             ))}
           </div>
+
+          {/* Package Comparison Table */}
+          <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
+            <div className="border-b border-stone-200 bg-stone-50 px-5 py-3.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-700">
+                Compare Packages — What&apos;s Different
+              </h3>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-stone-200 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                    <th className="px-5 py-3">Feature</th>
+                    <th className="px-5 py-3">Starter</th>
+                    <th className="px-5 py-3 text-[#113C2D]">Pro</th>
+                    <th className="px-5 py-3">Enterprise</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100 text-stone-700">
+                  {[
+                    ["Active Barbers", "Up to 3", "Unlimited", "Unlimited"],
+                    ["Branch Workspaces", "1 Shop", "1 Shop", "Up to 5 Branches"],
+                    ["Customer QR Walk-In & Busy Status", true, true, true],
+                    ["Custom Service Durations & Working Hours", true, true, true],
+                    ["Cash & DuitNow QR Checkout", true, true, true],
+                    ["Advance Pre-Booking (Future Slots)", false, true, true],
+                    ["TV Queue Board + YouTube Ambience", false, true, true],
+                    ["3h / 1h / 30m & 1-Month Auto-Reminders", false, true, true],
+                    ["AI Style Recommender & AI WhatsApp Drafts", false, true, true],
+                    ["Owner Top Barbers & CSV/PDF Commission Report", false, true, true],
+                    ["Custom Domain & Priority Support", false, false, true],
+                  ].map(([label, starter, pro, ent]) => {
+                    const renderVal = (v: string | boolean) =>
+                      v === true ? (
+                        <Check className="h-4 w-4 text-emerald-700" />
+                      ) : v === false ? (
+                        <Minus className="h-4 w-4 text-stone-300" />
+                      ) : (
+                        <span className="font-medium text-stone-900">{v}</span>
+                      );
+                    return (
+                      <tr key={String(label)}>
+                        <td className="px-5 py-3 font-medium text-stone-900">
+                          {label}
+                        </td>
+                        <td className="px-5 py-3">{renderVal(starter)}</td>
+                        <td className="px-5 py-3 bg-[#113C2D]/[0.02]">
+                          {renderVal(pro)}
+                        </td>
+                        <td className="px-5 py-3">{renderVal(ent)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </section>
       </main>
+
+      <footer className="border-t border-stone-200 bg-white py-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs text-stone-500 sm:flex-row sm:px-6">
+          <span>
+            Barbers (barbers.com.my) — Cloud Queue &amp; Booking SaaS for
+            Barbershops
+          </span>
+          <Link href="/admin" className="hover:text-stone-900">
+            Platform Admin
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

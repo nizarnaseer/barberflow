@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
-import { createShop, getSaasPlans, listShops } from "@/lib/db";
+import { createShop, getSaasPlans, getShowActiveShops, listShops } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [shops, plans] = await Promise.all([listShops(), getSaasPlans()]);
+  const [showActiveShops, plans] = await Promise.all([
+    getShowActiveShops(),
+    getSaasPlans(),
+  ]);
+  const shops = showActiveShops ? await listShops() : [];
   return NextResponse.json(
-    { shops, plans },
+    { shops, plans, showActiveShops },
     { headers: { "Cache-Control": "no-store" } }
   );
 }

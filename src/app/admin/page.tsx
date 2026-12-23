@@ -35,6 +35,8 @@ export default function PlatformAdminPage() {
   const [tpConfigured, setTpConfigured] = useState(false);
   const [tpSecretHint, setTpSecretHint] = useState("");
   const [savingTp, setSavingTp] = useState(false);
+  const [showActiveShops, setShowActiveShops] = useState(false);
+  const [togglingShowShops, setTogglingShowShops] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -48,6 +50,7 @@ export default function PlatformAdminPage() {
         const data = await res.json();
         setPlans(data.plans ?? []);
         setShops(data.shops ?? []);
+        setShowActiveShops(Boolean(data.showActiveShops));
         if (data.toyyibpay) {
           setTpConfigured(Boolean(data.toyyibpay.configured));
           setTpSecretHint(String(data.toyyibpay.secretKeyHint ?? ""));
@@ -201,6 +204,34 @@ export default function PlatformAdminPage() {
       showToast("ToyyibPay keys saved! Live FPX checkout is ready.");
     } finally {
       setSavingTp(false);
+    }
+  };
+
+  const handleToggleShowActiveShops = async () => {
+    if (!unlockedPin) return;
+    setTogglingShowShops(true);
+    try {
+      const next = !showActiveShops;
+      const res = await fetch("/api/platform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_show_active_shops",
+          pin: unlockedPin,
+          showActiveShops: next,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setShowActiveShops(Boolean(data.showActiveShops));
+        showToast(
+          data.showActiveShops
+            ? "Active Barbershops are now visible on barbers.com.my"
+            : "Active Barbershops hidden from barbers.com.my homepage"
+        );
+      }
+    } finally {
+      setTogglingShowShops(false);
     }
   };
 
@@ -557,16 +588,49 @@ export default function PlatformAdminPage() {
 
         {/* Registered Barbershops */}
         <section className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-[#113C2D]" />
-            <div>
-              <h2 className="text-sm font-semibold text-stone-900">
-                Registered Barbershop Workspaces ({shops.length})
-              </h2>
-              <p className="text-xs text-stone-500">
-                Manage shop subscriptions, plans, or remove test workspaces.
-              </p>
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-stone-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2.5">
+              <Building2 className="h-4 w-4 text-[#113C2D]" />
+              <div>
+                <h2 className="text-sm font-semibold text-stone-900">
+                  Registered Barbershop Workspaces ({shops.length})
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Control whether active barbershops appear on the public{" "}
+                  <span className="font-mono">barbers.com.my</span> homepage.
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showActiveShops}
+              disabled={togglingShowShops}
+              onClick={handleToggleShowActiveShops}
+              className="inline-flex items-center gap-2.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs font-medium text-stone-800 transition hover:bg-stone-100 disabled:opacity-50"
+            >
+              <span
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                  showActiveShops ? "bg-[#113C2D]" : "bg-stone-300"
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                    showActiveShops ? "translate-x-4.5" : "translate-x-1"
+                  }`}
+                />
+              </span>
+              <span>
+                Homepage Directory:{" "}
+                <strong
+                  className={
+                    showActiveShops ? "text-emerald-700" : "text-stone-500"
+                  }
+                >
+                  {showActiveShops ? "ON (Visible)" : "OFF (Hidden)"}
+                </strong>
+              </span>
+            </button>
           </div>
 
           <div className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
