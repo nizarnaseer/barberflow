@@ -75,7 +75,7 @@ export function TopNav({
           </Link>
         </div>
 
-        <nav className="flex items-center gap-1 sm:gap-1.5">
+        <nav className="flex items-center gap-1 overflow-x-auto sm:gap-1.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
@@ -83,7 +83,7 @@ export function TopNav({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition sm:px-3 ${
+                className={`flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition sm:gap-1.5 sm:px-3 sm:text-xs ${
                   active
                     ? "bg-[#113C2D] text-white"
                     : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
@@ -98,7 +98,7 @@ export function TopNav({
             <button
               type="button"
               onClick={onOpenQr}
-              className="ml-1 flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50 sm:px-3"
+              className="ml-0.5 flex shrink-0 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-[11px] font-medium text-stone-700 transition hover:bg-stone-50 sm:ml-1 sm:px-3 sm:text-xs"
             >
               <QrCode className="h-3.5 w-3.5 text-[#113C2D]" />
               <span className="hidden sm:inline">Counter QR</span>

@@ -65,7 +65,7 @@ export default function TenantDisplayPage({
         connected={connected}
       />
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8 2xl:max-w-[1600px]">
         <div className="grid gap-6 lg:grid-cols-12">
           <section className="space-y-4 lg:col-span-7">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
