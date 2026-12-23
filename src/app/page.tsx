@@ -594,8 +594,7 @@ export default function SaasLandingPage() {
       <footer className="border-t border-stone-200 bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs text-stone-500 sm:flex-row sm:px-6">
           <span>
-            Barbers (barbers.com.my) — Cloud Queue &amp; Booking SaaS for
-            Barbershops
+            © {new Date().getFullYear()} barbers.com.my. All rights reserved.
           </span>
           <Link href="/admin" className="hover:text-stone-900">
             Platform Admin
