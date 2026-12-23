@@ -15,6 +15,7 @@ import {
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
 import { toYouTubeEmbedUrl } from "@/lib/youtube";
+import { isWithinWorkingHours } from "@/lib/hours";
 
 export default function TenantDisplayPage({
   params,
@@ -95,6 +96,7 @@ export default function TenantDisplayPage({
   const onDuty = barbers.filter((b) => b.isOnDuty);
   const qrUrl = `${origin}/s/${slug}`;
   const youtubeEmbed = toYouTubeEmbedUrl(settings.youtubeUrl, muted);
+  const isShopOpen = isWithinWorkingHours(settings.openTime, settings.closeTime);
 
   return (
     <div className="min-h-screen bg-[#F7F6F2] text-stone-900">
@@ -123,8 +125,9 @@ export default function TenantDisplayPage({
               </div>
               <div className="flex items-center gap-2.5">
                 <span className="font-mono text-xs text-stone-500">
-                  {onDuty.filter((b) => !b.isBusy).length}/{onDuty.length}{" "}
-                  Available
+                  {isShopOpen
+                    ? `${onDuty.filter((b) => !b.isBusy).length}/${onDuty.length} Available`
+                    : `0/${onDuty.length} • Closed`}
                 </span>
                 <button
                   type="button"
@@ -170,16 +173,26 @@ export default function TenantDisplayPage({
 
                     <span
                       className={`rounded border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                        barber.isBusy
-                          ? "border-rose-200 bg-rose-50 text-rose-700"
-                          : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        !isShopOpen
+                          ? "border-stone-200 bg-stone-100 text-stone-500"
+                          : barber.isBusy
+                            ? "border-rose-200 bg-rose-50 text-rose-700"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-700"
                       }`}
                     >
-                      {barber.isBusy ? "Busy" : "Available"}
+                      {!isShopOpen
+                        ? "Off"
+                        : barber.isBusy
+                          ? "Busy"
+                          : "Available"}
                     </span>
                   </div>
 
-                  {barber.isBusy && barber.currentJob ? (
+                  {!isShopOpen ? (
+                    <div className="mt-4 flex h-20 items-center justify-center rounded-lg border border-dashed border-stone-200 bg-stone-50 text-xs font-medium text-stone-500">
+                      Shop Closed ({settings.openHours})
+                    </div>
+                  ) : barber.isBusy && barber.currentJob ? (
                     <div className="mt-4 rounded-lg border border-stone-200 bg-stone-50 p-4">
                       <div className="flex items-baseline justify-between">
                         <span className="font-mono text-2xl font-bold tabular-nums text-[#113C2D]">

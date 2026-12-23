@@ -257,8 +257,12 @@ export default function TenantCustomerPage({
 
           <div className="grid grid-cols-3 divide-x divide-stone-200 rounded-xl border border-stone-200 bg-white shadow-xs lg:w-80">
             <div className="p-4 text-center">
-              <div className="text-xl font-bold tabular-nums text-emerald-700">
-                {availableCount}
+              <div
+                className={`text-xl font-bold tabular-nums ${
+                  isShopOpen ? "text-emerald-700" : "text-stone-400"
+                }`}
+              >
+                {isShopOpen ? availableCount : 0}
               </div>
               <div className="mt-0.5 text-[11px] text-stone-500">Available</div>
             </div>
@@ -396,22 +400,39 @@ export default function TenantCustomerPage({
 
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                      barber.isBusy
-                        ? "border-rose-200 bg-rose-50 text-rose-700"
-                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      !isShopOpen
+                        ? "border-stone-200 bg-stone-100 text-stone-500"
+                        : barber.isBusy
+                          ? "border-rose-200 bg-rose-50 text-rose-700"
+                          : "border-emerald-200 bg-emerald-50 text-emerald-700"
                     }`}
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        barber.isBusy ? "bg-rose-600" : "bg-emerald-600"
+                        !isShopOpen
+                          ? "bg-stone-400"
+                          : barber.isBusy
+                            ? "bg-rose-600"
+                            : "bg-emerald-600"
                       }`}
                     />
-                    {barber.isBusy ? "Busy" : "Available"}
+                    {!isShopOpen
+                      ? "Off"
+                      : barber.isBusy
+                        ? "Busy"
+                        : "Available"}
                   </span>
                 </div>
 
                 <div className="mt-4 space-y-1.5 border-t border-stone-100 pt-3 text-xs">
-                  {barber.isBusy && barber.currentJob ? (
+                  {!isShopOpen ? (
+                    <div className="flex items-center justify-between text-stone-500">
+                      <span>Chair</span>
+                      <span className="font-medium text-stone-500">
+                        Shop closed
+                      </span>
+                    </div>
+                  ) : barber.isBusy && barber.currentJob ? (
                     <>
                       <div className="flex items-center justify-between text-stone-500">
                         <span>Active</span>
@@ -681,21 +702,29 @@ export default function TenantCustomerPage({
 
                         <span
                           className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                            barber.isBusy
-                              ? "border-rose-200 bg-rose-50 text-rose-700"
-                              : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            !isShopOpen
+                              ? "border-stone-200 bg-stone-100 text-stone-500"
+                              : barber.isBusy
+                                ? "border-rose-200 bg-rose-50 text-rose-700"
+                                : "border-emerald-200 bg-emerald-50 text-emerald-700"
                           }`}
                         >
-                          {barber.isBusy ? "Busy" : "Available"}
+                          {!isShopOpen
+                            ? "Off"
+                            : barber.isBusy
+                              ? "Busy"
+                              : "Available"}
                         </span>
                       </div>
 
                       <div className="mt-3 text-[11px] tabular-nums text-stone-500">
-                        {barber.isBusy
-                          ? `Busy • ~${barber.estimatedWaitMin}m est. wait (${barber.waitingCount} queued)`
-                          : barber.waitingCount > 0
-                            ? `${barber.waitingCount} queued • ~${barber.estimatedWaitMin}m wait`
-                            : "Available immediately"}
+                        {!isShopOpen
+                          ? "Shop closed — pre-book for working hours"
+                          : barber.isBusy
+                            ? `Busy • ~${barber.estimatedWaitMin}m est. wait (${barber.waitingCount} queued)`
+                            : barber.waitingCount > 0
+                              ? `${barber.waitingCount} queued • ~${barber.estimatedWaitMin}m wait`
+                              : "Available immediately"}
                       </div>
                     </button>
                   );
