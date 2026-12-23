@@ -1889,3 +1889,52 @@ export async function setShowActiveShops(show: boolean): Promise<boolean> {
   });
   return show;
 }
+
+export interface EmailGatewayConfig {
+  apiKey: string;
+  emailFrom: string;
+}
+
+export async function getEmailConfig(): Promise<EmailGatewayConfig> {
+  const db = await getDb();
+  const res = await db.execute(
+    "SELECT key, value FROM platform_config WHERE key IN ('resend_api_key', 'email_from')"
+  );
+  const map = new Map<string, string>();
+  for (const r of res.rows) {
+    map.set(String(r.key), String(r.value));
+  }
+  return {
+    apiKey: map.get("resend_api_key") || process.env.RESEND_API_KEY || "",
+    emailFrom:
+      map.get("email_from") ||
+      process.env.EMAIL_FROM ||
+      "Barbers <onboarding@resend.dev>",
+  };
+}
+
+export async function saveEmailConfig(input: {
+  apiKey?: string;
+  emailFrom: string;
+}): Promise<EmailGatewayConfig> {
+  const db = await getDb();
+  const current = await getEmailConfig();
+  const nextKey =
+    input.apiKey && input.apiKey.trim()
+      ? input.apiKey.trim()
+      : current.apiKey;
+  const nextFrom =
+    input.emailFrom.trim() || "Barbers <onboarding@resend.dev>";
+
+  for (const [k, v] of [
+    ["resend_api_key", nextKey],
+    ["email_from", nextFrom],
+  ] as const) {
+    await db.execute({
+      sql: `INSERT INTO platform_config (key, value) VALUES (?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      args: [k, v],
+    });
+  }
+  return getEmailConfig();
+}

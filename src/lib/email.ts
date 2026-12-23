@@ -1,3 +1,5 @@
+import { getEmailConfig } from "./db";
+
 export interface EmailDispatchResult {
   sent: boolean;
   provider: "resend" | "simulated";
@@ -8,13 +10,12 @@ async function sendSingleEmail(params: {
   subject: string;
   html: string;
 }): Promise<EmailDispatchResult> {
-  const apiKey = process.env.RESEND_API_KEY;
+  const { apiKey, emailFrom } = await getEmailConfig();
   if (!apiKey) {
     return { sent: false, provider: "simulated" };
   }
 
-  const from =
-    process.env.EMAIL_FROM || "Barbers <onboarding@resend.dev>";
+  const from = emailFrom || "Barbers <onboarding@resend.dev>";
 
   try {
     const res = await fetch("https://api.resend.com/emails", {

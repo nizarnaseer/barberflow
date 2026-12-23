@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import {
   deleteShopBySlug,
+  getEmailConfig,
   getSaasPlans,
   getShowActiveShops,
   getToyyibPayConfig,
   listShops,
+  saveEmailConfig,
   saveToyyibPayConfig,
   setShowActiveShops,
   updateShopByPlatformAdmin,
@@ -20,17 +22,23 @@ function isAuthorizedPin(pin: string): boolean {
 }
 
 export async function GET() {
-  const [plans, shops, tp, showActiveShops] = await Promise.all([
+  const [plans, shops, tp, showActiveShops, emailCfg] = await Promise.all([
     getSaasPlans(),
     listShops(),
     getToyyibPayConfig(),
     getShowActiveShops(),
+    getEmailConfig(),
   ]);
   return NextResponse.json(
     {
       plans,
       shops,
       showActiveShops,
+      email: {
+        configured: Boolean(emailCfg.apiKey),
+        apiKeyHint: emailCfg.apiKey ? `••••${emailCfg.apiKey.slice(-4)}` : "",
+        emailFrom: emailCfg.emailFrom,
+      },
       toyyibpay: {
         configured: Boolean(tp.secretKey && tp.categoryCode),
         hasSecretKey: Boolean(tp.secretKey),
@@ -118,6 +126,21 @@ export async function POST(request: Request) {
     if (action === "set_show_active_shops") {
       const show = await setShowActiveShops(Boolean(body.showActiveShops));
       return NextResponse.json({ ok: true, showActiveShops: show });
+    }
+
+    if (action === "save_email") {
+      const saved = await saveEmailConfig({
+        apiKey: typeof body.apiKey === "string" ? body.apiKey : undefined,
+        emailFrom: String(body.emailFrom ?? ""),
+      });
+      return NextResponse.json({
+        ok: true,
+        email: {
+          configured: Boolean(saved.apiKey),
+          apiKeyHint: saved.apiKey ? `••••${saved.apiKey.slice(-4)}` : "",
+          emailFrom: saved.emailFrom,
+        },
+      });
     }
 
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });

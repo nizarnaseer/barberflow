@@ -37,6 +37,11 @@ export default function PlatformAdminPage() {
   const [savingTp, setSavingTp] = useState(false);
   const [showActiveShops, setShowActiveShops] = useState(false);
   const [togglingShowShops, setTogglingShowShops] = useState(false);
+  const [emailApiKey, setEmailApiKey] = useState("");
+  const [emailFrom, setEmailFrom] = useState("Barbers <noreply@barbers.com.my>");
+  const [emailConfigured, setEmailConfigured] = useState(false);
+  const [emailKeyHint, setEmailKeyHint] = useState("");
+  const [savingEmail, setSavingEmail] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -51,6 +56,13 @@ export default function PlatformAdminPage() {
         setPlans(data.plans ?? []);
         setShops(data.shops ?? []);
         setShowActiveShops(Boolean(data.showActiveShops));
+        if (data.email) {
+          setEmailConfigured(Boolean(data.email.configured));
+          setEmailKeyHint(String(data.email.apiKeyHint ?? ""));
+          if (data.email.emailFrom) {
+            setEmailFrom(String(data.email.emailFrom));
+          }
+        }
         if (data.toyyibpay) {
           setTpConfigured(Boolean(data.toyyibpay.configured));
           setTpSecretHint(String(data.toyyibpay.secretKeyHint ?? ""));
@@ -207,6 +219,36 @@ export default function PlatformAdminPage() {
       showToast("ToyyibPay keys saved! Live FPX checkout is ready.");
     } finally {
       setSavingTp(false);
+    }
+  };
+
+  const handleSaveEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!unlockedPin) return;
+    setSavingEmail(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/platform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save_email",
+          pin: unlockedPin,
+          apiKey: emailApiKey,
+          emailFrom,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Failed to save email settings.");
+        return;
+      }
+      setEmailConfigured(Boolean(data.email?.configured));
+      setEmailKeyHint(String(data.email?.apiKeyHint ?? ""));
+      setEmailApiKey("");
+      showToast("Resend email settings saved! Live onboarding emails active.");
+    } finally {
+      setSavingEmail(false);
     }
   };
 
@@ -458,6 +500,71 @@ export default function PlatformAdminPage() {
             >
               <Save className="h-3.5 w-3.5" />
               {savingTp ? "Saving..." : "Save ToyyibPay"}
+            </button>
+          </form>
+        </section>
+
+        {/* Email Delivery (Resend) */}
+        <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+          <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="text-sm font-semibold text-stone-900">
+                Onboarding Email Delivery (Resend)
+              </h2>
+              <p className="text-xs text-stone-500">
+                Paste your Resend API Key to send Welcome + Links &amp; PINs
+                emails automatically on barbershop registration.
+              </p>
+            </div>
+            <span
+              className={`inline-flex w-fit items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                emailConfigured
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : "border-amber-200 bg-amber-50 text-amber-700"
+              }`}
+            >
+              {emailConfigured ? "Connected (Live)" : "Not Configured (Logged Only)"}
+            </span>
+          </div>
+
+          <form
+            onSubmit={handleSaveEmail}
+            className="grid gap-3 sm:grid-cols-3 sm:items-end"
+          >
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                Resend API Key {emailKeyHint ? `(Saved: ${emailKeyHint})` : ""}
+              </label>
+              <input
+                type="password"
+                value={emailApiKey}
+                onChange={(e) => setEmailApiKey(e.target.value)}
+                placeholder={
+                  emailKeyHint ? "Leave blank to keep saved key" : "re_xxxxxxxxx"
+                }
+                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                Sender (From)
+              </label>
+              <input
+                type="text"
+                required
+                value={emailFrom}
+                onChange={(e) => setEmailFrom(e.target.value)}
+                placeholder="Barbers <noreply@barbers.com.my>"
+                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={savingEmail}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {savingEmail ? "Saving..." : "Save Email Settings"}
             </button>
           </form>
         </section>
