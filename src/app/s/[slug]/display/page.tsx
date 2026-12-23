@@ -3,7 +3,15 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
-import { Clock, Scissors, Volume2, VolumeX, Music } from "lucide-react";
+import {
+  Clock,
+  Scissors,
+  Volume2,
+  VolumeX,
+  Music,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
 import { toYouTubeEmbedUrl } from "@/lib/youtube";
@@ -17,12 +25,44 @@ export default function TenantDisplayPage({
   const { state, loading, notFound, connected } = useLiveShopState(slug);
   const [origin, setOrigin] = useState("https://barbers.com.my");
   const [muted, setMuted] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [clockText, setClockText] = useState("");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       setOrigin(window.location.origin);
     }
+    const updateClock = () => {
+      setClockText(
+        new Date().toLocaleTimeString("en-MY", {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      );
+    };
+    updateClock();
+    const t = setInterval(updateClock, 15_000);
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("fullscreenchange", onFsChange);
+    };
   }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Ignore if fullscreen blocked
+    }
+  };
 
   if (notFound) {
     return (
@@ -58,24 +98,53 @@ export default function TenantDisplayPage({
 
   return (
     <div className="min-h-screen bg-[#F7F6F2] text-stone-900">
-      <TopNav
-        slug={slug}
-        shopName={settings.shopName}
-        logoUrl={settings.logoUrl}
-        connected={connected}
-      />
+      {!isFullscreen && (
+        <TopNav
+          slug={slug}
+          shopName={settings.shopName}
+          logoUrl={settings.logoUrl}
+          connected={connected}
+        />
+      )}
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8 2xl:max-w-[1600px]">
         <div className="grid gap-6 lg:grid-cols-12">
           <section className="space-y-4 lg:col-span-7">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
-              <h1 className="text-lg font-semibold uppercase tracking-wider text-stone-900">
-                Now Serving
-              </h1>
-              <span className="font-mono text-xs text-stone-500">
-                {onDuty.filter((b) => !b.isBusy).length}/{onDuty.length}{" "}
-                Available
-              </span>
+              <div className="flex items-center gap-3">
+                <h1 className="text-lg font-semibold uppercase tracking-wider text-stone-900">
+                  Now Serving
+                </h1>
+                {clockText && (
+                  <span className="rounded-md border border-stone-200 bg-white px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-stone-600">
+                    {clockText}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="font-mono text-xs text-stone-500">
+                  {onDuty.filter((b) => !b.isBusy).length}/{onDuty.length}{" "}
+                  Available
+                </span>
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
+                  title={isFullscreen ? "Exit Fullscreen" : "Fullscreen TV Mode"}
+                >
+                  {isFullscreen ? (
+                    <>
+                      <Minimize2 className="h-3.5 w-3.5" />
+                      Exit Fullscreen
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="h-3.5 w-3.5" />
+                      Fullscreen
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
