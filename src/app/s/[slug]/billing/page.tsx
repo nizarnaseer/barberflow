@@ -1,7 +1,7 @@
 "use client";
 
-import { use, useState } from "react";
-import { useRouter } from "next/navigation";
+import { use, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   Building2,
@@ -20,10 +20,36 @@ export default function SaasBillingPage({
 }) {
   const { slug } = use(params);
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { state, loading } = useLiveShopState(slug);
-  const [method, setMethod] = useState<"fpx" | "card">("fpx");
+  const [method, setMethod] = useState<"toyyibpay" | "card">("toyyibpay");
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verifiedSuccess, setVerifiedSuccess] = useState(false);
+
+  const statusId = searchParams.get("status_id");
+  const billCode = searchParams.get("billcode");
+
+  useEffect(() => {
+    if (statusId === "1" && billCode) {
+      fetch(
+        `/api/s/${slug}/billing?status_id=${encodeURIComponent(statusId)}&billcode=${encodeURIComponent(billCode)}`
+      )
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.activated) {
+            setVerifiedSuccess(true);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [slug, statusId, billCode]);
+
+  const displayError =
+    error ??
+    (statusId === "3"
+      ? "ToyyibPay payment was cancelled or failed. Please try again."
+      : null);
 
   if (loading || !state) {
     return (
@@ -105,16 +131,16 @@ export default function SaasBillingPage({
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={() => setMethod("fpx")}
+                onClick={() => setMethod("toyyibpay")}
                 className={`flex items-center gap-2.5 rounded-lg border p-3.5 text-left text-xs font-medium transition ${
-                  method === "fpx"
+                  method === "toyyibpay"
                     ? "border-[#113C2D] bg-[#113C2D]/5 text-stone-900"
                     : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
                 }`}
               >
                 <Building2 className="h-4 w-4 text-[#113C2D]" />
                 <div>
-                  <div>FPX Online Banking</div>
+                  <div>ToyyibPay (FPX)</div>
                   <div className="text-[10px] text-stone-500">
                     Maybank2u, CIMB, RHB, Public
                   </div>
@@ -141,10 +167,25 @@ export default function SaasBillingPage({
             </div>
           </div>
 
-          {error && (
+          {verifiedSuccess && (
+            <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
+              <span className="flex items-center gap-2 font-medium">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                ToyyibPay payment confirmed! Workspace is now active.
+              </span>
+              <Link
+                href={`/s/${slug}/admin`}
+                className="shrink-0 font-semibold underline"
+              >
+                Open Console
+              </Link>
+            </div>
+          )}
+
+          {displayError && (
             <div className="mt-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
               <AlertCircle className="h-4 w-4 shrink-0" />
-              {error}
+              {displayError}
             </div>
           )}
 
@@ -164,7 +205,7 @@ export default function SaasBillingPage({
           <div className="mt-4 flex items-center justify-between text-[11px] text-stone-500">
             <span className="inline-flex items-center gap-1">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Secured by Stripe MY / FPX
+              Secured by ToyyibPay FPX / Stripe MY
             </span>
             <Link
               href={`/s/${slug}/admin`}
