@@ -75,7 +75,8 @@ export default function TenantAdminPage({
 
   const [shopNameInput, setShopNameInput] = useState<string | null>(null);
   const [defaultDurInput, setDefaultDurInput] = useState<string | null>(null);
-  const [openHoursInput, setOpenHoursInput] = useState<string | null>(null);
+  const [openTimeInput, setOpenTimeInput] = useState<string | null>(null);
+  const [closeTimeInput, setCloseTimeInput] = useState<string | null>(null);
   const [gracePeriodInput, setGracePeriodInput] = useState<string | null>(null);
   const [adminPinInput, setAdminPinInput] = useState<string | null>(null);
 
@@ -304,7 +305,8 @@ export default function TenantAdminPage({
         defaultDurationMin: Number(
           defaultDurInput ?? state.settings.defaultDurationMin
         ),
-        openHours: openHoursInput ?? state.settings.openHours,
+        openTime: openTimeInput ?? state.settings.openTime,
+        closeTime: closeTimeInput ?? state.settings.closeTime,
         duitnowQrUrl: duitnowQrInput ?? state.settings.duitnowQrUrl,
         gracePeriodMin: Number(
           gracePeriodInput ?? state.settings.gracePeriodMin
@@ -1270,10 +1272,10 @@ export default function TenantAdminPage({
                 />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1.5 block text-xs text-stone-600">
-                    Default Cut Duration (min)
+                    Default Cut (min)
                   </label>
                   <input
                     type="number"
@@ -1286,13 +1288,24 @@ export default function TenantAdminPage({
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs text-stone-600">
-                    Opening Hours
+                    Open Time
                   </label>
                   <input
-                    type="text"
-                    value={openHoursInput ?? settings.openHours}
-                    onChange={(e) => setOpenHoursInput(e.target.value)}
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                    type="time"
+                    value={openTimeInput ?? settings.openTime}
+                    onChange={(e) => setOpenTimeInput(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs text-stone-600">
+                    Close Time
+                  </label>
+                  <input
+                    type="time"
+                    value={closeTimeInput ?? settings.closeTime}
+                    onChange={(e) => setCloseTimeInput(e.target.value)}
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
                   />
                 </div>
               </div>

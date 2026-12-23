@@ -64,7 +64,9 @@ export async function POST(request: Request) {
       defaultDurationMin: body.defaultDurationMin
         ? Number(body.defaultDurationMin)
         : 30,
-      openHours: body.openHours ? String(body.openHours) : "10:00 AM – 10:00 PM",
+      openHours: body.openHours ? String(body.openHours) : undefined,
+      openTime: body.openTime ? String(body.openTime) : "10:00",
+      closeTime: body.closeTime ? String(body.closeTime) : "22:00",
       plan: body.plan ?? "pro",
       adminPin: body.adminPin ? String(body.adminPin) : "1234",
       barberNames: Array.isArray(body.barberNames)

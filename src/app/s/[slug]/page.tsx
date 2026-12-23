@@ -16,6 +16,7 @@ import {
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
 import { QrModal } from "@/components/QrModal";
+import { generateTimeSlots, isWithinWorkingHours } from "@/lib/hours";
 import type { Booking } from "@/lib/types";
 
 export default function TenantCustomerPage({
@@ -110,7 +111,13 @@ export default function TenantCustomerPage({
 
     let scheduledAt: number | null = null;
     if (bookingType === "pre_book") {
-      scheduledAt = new Date(`${preBookDate}T${preBookTime}:00`).getTime();
+      const slots = state
+        ? generateTimeSlots(state.settings.openTime, state.settings.closeTime, 30)
+        : ["17:00"];
+      const effectiveTime = slots.includes(preBookTime)
+        ? preBookTime
+        : slots[0] ?? "10:00";
+      scheduledAt = new Date(`${preBookDate}T${effectiveTime}:00`).getTime();
       if (!Number.isFinite(scheduledAt) || scheduledAt < Date.now()) {
         setError("Please choose a future date and time slot.");
         return;
@@ -180,6 +187,9 @@ export default function TenantCustomerPage({
   }
 
   const { settings, queue } = state;
+  const isShopOpen = isWithinWorkingHours(settings.openTime, settings.closeTime);
+  const preBookSlots = generateTimeSlots(settings.openTime, settings.closeTime, 30);
+  const walkInBlocked = bookingType === "walk_in" && !isShopOpen;
 
   return (
     <div className="min-h-screen bg-[#F7F6F2] pb-20 text-stone-900">
@@ -195,8 +205,19 @@ export default function TenantCustomerPage({
         {/* Header Summary */}
         <section className="flex flex-col justify-between gap-6 border-b border-stone-200 pb-8 lg:flex-row lg:items-end">
           <div className="max-w-2xl space-y-2.5">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#113C2D]">
-              Walk-In Check-In • {settings.openHours}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#113C2D]">
+                Walk-In Check-In • {settings.openHours}
+              </span>
+              <span
+                className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                  isShopOpen
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : "border-rose-200 bg-rose-50 text-rose-700"
+                }`}
+              >
+                {isShopOpen ? "Open Now" : "Closed"}
+              </span>
             </div>
             <h1 className="text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">
               {settings.shopName}
@@ -469,6 +490,22 @@ export default function TenantCustomerPage({
               </div>
             </div>
 
+            {walkInBlocked && (
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 sm:flex-row sm:items-center">
+                <div>
+                  <strong>Shop is currently closed</strong> ({settings.openHours}
+                  ). Walk-in check-in is only available during working hours.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBookingType("pre_book")}
+                  className="shrink-0 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+                >
+                  Pre-Book Future Slot
+                </button>
+              </div>
+            )}
+
             {bookingType === "pre_book" && (
               <div className="space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-4">
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#113C2D]">
@@ -492,31 +529,15 @@ export default function TenantCustomerPage({
                       Time Slot *
                     </label>
                     <select
-                      value={preBookTime}
+                      value={
+                        preBookSlots.includes(preBookTime)
+                          ? preBookTime
+                          : preBookSlots[0] ?? "10:00"
+                      }
                       onChange={(e) => setPreBookTime(e.target.value)}
                       className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
                     >
-                      {[
-                        "10:00",
-                        "10:30",
-                        "11:00",
-                        "11:30",
-                        "12:00",
-                        "12:30",
-                        "14:00",
-                        "14:30",
-                        "15:00",
-                        "15:30",
-                        "16:00",
-                        "16:30",
-                        "17:00",
-                        "17:30",
-                        "18:00",
-                        "19:00",
-                        "20:00",
-                        "20:30",
-                        "21:00",
-                      ].map((t) => (
+                      {preBookSlots.map((t) => (
                         <option key={t} value={t}>
                           {t}
                         </option>
@@ -751,10 +772,18 @@ export default function TenantCustomerPage({
 
                 <button
                   type="submit"
-                  disabled={submitting || selectedServices.length === 0}
+                  disabled={
+                    submitting ||
+                    selectedServices.length === 0 ||
+                    walkInBlocked
+                  }
                   className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#113C2D] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
                 >
-                  {submitting ? "Submitting..." : "Confirm Queue Ticket"}
+                  {walkInBlocked
+                    ? "Shop Closed for Walk-In"
+                    : submitting
+                      ? "Submitting..."
+                      : "Confirm Queue Ticket"}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>

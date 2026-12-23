@@ -13,6 +13,8 @@ export interface ShopSettings {
   currency: string;
   defaultDurationMin: number;
   openHours: string;
+  openTime: string;
+  closeTime: string;
   plan: "starter" | "pro" | "enterprise";
   subscriptionStatus: "pending" | "active";
   adminPin: string;

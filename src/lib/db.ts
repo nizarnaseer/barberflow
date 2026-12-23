@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createClient, type Client, type InValue } from "@libsql/client";
+import { formatOpenHoursRange, isWithinWorkingHours } from "./hours";
 import type {
   Barber,
   BarberWithStatus,
@@ -165,6 +166,8 @@ async function initSchema(db: Client): Promise<void> {
     ["subscription_status", "TEXT NOT NULL DEFAULT 'active'"],
     ["grace_period_min", "INTEGER NOT NULL DEFAULT 15"],
     ["deposit_amount", "REAL NOT NULL DEFAULT 0"],
+    ["open_time", "TEXT NOT NULL DEFAULT '10:00'"],
+    ["close_time", "TEXT NOT NULL DEFAULT '22:00'"],
   ];
   for (const [col, def] of shopAdditions) {
     if (!existingShopCols.has(col)) {
@@ -599,6 +602,8 @@ export async function createShop(input: {
   currency?: string;
   defaultDurationMin?: number;
   openHours?: string;
+  openTime?: string;
+  closeTime?: string;
   plan?: "starter" | "pro" | "enterprise";
   adminPin?: string;
   barberNames?: string[];
@@ -628,11 +633,16 @@ export async function createShop(input: {
   );
   const now = Date.now();
 
+  const openTime = (input.openTime ?? "10:00").trim();
+  const closeTime = (input.closeTime ?? "22:00").trim();
+  const openHours =
+    input.openHours?.trim() || formatOpenHoursRange(openTime, closeTime);
+
   const res = await db.execute({
     sql: `INSERT INTO shops (
       slug, name, tagline, logo_url, owner_name, phone, ssm_name, ssm_number, address,
-      currency, default_duration_min, open_hours, plan, subscription_status, admin_pin, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+      currency, default_duration_min, open_hours, open_time, close_time, plan, subscription_status, admin_pin, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
     args: [
       cleanSlug,
       input.shopName.trim(),
@@ -645,7 +655,9 @@ export async function createShop(input: {
       (input.address ?? "").trim(),
       (input.currency ?? "RM").trim(),
       defaultDur,
-      (input.openHours ?? "10:00 AM – 10:00 PM").trim(),
+      openHours,
+      openTime,
+      closeTime,
       input.plan ?? "pro",
       (input.adminPin ?? "1234").trim(),
       now,
@@ -692,6 +704,8 @@ export async function getShopState(slug: string): Promise<ShopState> {
     currency: String(shopRow.currency),
     defaultDurationMin: Number(shopRow.default_duration_min),
     openHours: String(shopRow.open_hours),
+    openTime: String(shopRow.open_time ?? "10:00"),
+    closeTime: String(shopRow.close_time ?? "22:00"),
     plan: String(shopRow.plan) as ShopSettings["plan"],
     subscriptionStatus: (shopRow.subscription_status
       ? String(shopRow.subscription_status)
@@ -847,6 +861,21 @@ export async function createBooking(
   const db = await getDb();
   const state = await getShopState(slug);
   const shopId = state.settings.id;
+
+  const isPreBook = input.bookingType === "pre_book";
+  if (isPreBook) {
+    if (!input.scheduledAt || !isWithinWorkingHours(state.settings.openTime, state.settings.closeTime, input.scheduledAt)) {
+      throw new Error(
+        `Selected slot is outside working hours (${state.settings.openHours}).`
+      );
+    }
+  } else {
+    if (!isWithinWorkingHours(state.settings.openTime, state.settings.closeTime, Date.now())) {
+      throw new Error(
+        `Shop is currently closed (${state.settings.openHours}). Walk-in check-in is closed; you can pre-book a future slot.`
+      );
+    }
+  }
 
   const selectedServices = state.services.filter(
     (s) => s.isActive && input.serviceIds.includes(s.id)
@@ -1161,6 +1190,13 @@ export async function updateShopSettings(
     ]);
   }
   if (input.openHours !== undefined) updates.push(["open_hours", input.openHours.trim()]);
+  if (input.openTime !== undefined) updates.push(["open_time", input.openTime.trim()]);
+  if (input.closeTime !== undefined) updates.push(["close_time", input.closeTime.trim()]);
+  if (input.openTime !== undefined || input.closeTime !== undefined) {
+    const nextOpen = input.openTime?.trim() ?? String(shopRow.open_time ?? "10:00");
+    const nextClose = input.closeTime?.trim() ?? String(shopRow.close_time ?? "22:00");
+    updates.push(["open_hours", formatOpenHoursRange(nextOpen, nextClose)]);
+  }
   if (input.logoUrl !== undefined) updates.push(["logo_url", input.logoUrl.trim()]);
   if (input.duitnowQrUrl !== undefined) {
     updates.push(["duitnow_qr_url", input.duitnowQrUrl.trim()]);

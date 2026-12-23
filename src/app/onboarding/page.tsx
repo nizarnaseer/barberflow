@@ -25,6 +25,8 @@ export default function OnboardingPage() {
   const [ssmNumber, setSsmNumber] = useState("");
   const [address, setAddress] = useState("");
   const [defaultDurationMin, setDefaultDurationMin] = useState("30");
+  const [openTime, setOpenTime] = useState("10:00");
+  const [closeTime, setCloseTime] = useState("22:00");
   const [currency, setCurrency] = useState("RM");
   const [barberNames, setBarberNames] = useState("Aiman, Hakim, Zul");
   const [plan, setPlan] = useState<"starter" | "pro" | "enterprise">("pro");
@@ -87,6 +89,8 @@ export default function OnboardingPage() {
           address,
           currency,
           defaultDurationMin: Number(defaultDurationMin) || 30,
+          openTime,
+          closeTime,
           plan,
           barberNames: barberNames
             .split(",")
@@ -276,6 +280,33 @@ export default function OnboardingPage() {
                 placeholder="e.g. No. 18, Jalan Bukit Bintang, 55100 Kuala Lumpur"
                 className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
               />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                  Open Time *
+                </label>
+                <input
+                  type="time"
+                  required
+                  value={openTime}
+                  onChange={(e) => setOpenTime(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                  Close Time *
+                </label>
+                <input
+                  type="time"
+                  required
+                  value={closeTime}
+                  onChange={(e) => setCloseTime(e.target.value)}
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                />
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
