@@ -1324,6 +1324,17 @@ export async function upsertBarber(
       });
     }
   } else {
+    if (String(shopRow.plan) === "starter") {
+      const cntRes = await db.execute({
+        sql: "SELECT COUNT(*) as cnt FROM barbers WHERE shop_id = ?",
+        args: [shopId],
+      });
+      if (Number(cntRes.rows[0]?.cnt ?? 0) >= 3) {
+        throw new Error(
+          "Starter plan supports up to 3 barbers. Upgrade to Pro for unlimited barbers."
+        );
+      }
+    }
     await db.execute({
       sql: `INSERT INTO barbers (shop_id, name, specialty, avatar_color, avatar_url, is_on_duty)
             VALUES (?, ?, ?, ?, ?, ?)`,
@@ -1610,7 +1621,7 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
       "Full Pro features for 7 days",
       "Unlimited barbers & services",
       "TV Queue Board & QR check-in",
-      "Upgrade anytime via ToyyibPay FPX",
+      "Upgrade anytime when ready",
     ],
     highlight: false,
   },
@@ -1621,7 +1632,7 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
     description: "Essential walk-in queue for independent 1–3 chair shops.",
     features: [
       "Dedicated QR check-in page",
-      "Up to 3 active barbers",
+      "Up to 3 barbers",
       "Live Busy / Available chair status",
       "Configurable service durations",
     ],
@@ -1648,7 +1659,7 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
     description: "Multi-location management for barbershop groups.",
     features: [
       "Up to 5 branch workspaces",
-      "Custom domain & brand controls",
+      "Brand logo & DuitNow QR controls",
       "Centralized floor oversight",
       "Priority onboarding & support",
     ],
@@ -1661,6 +1672,23 @@ export async function getSaasPlans(): Promise<SaasPlanConfig[]> {
   const res = await db.execute(
     "SELECT * FROM saas_plans ORDER BY sort_order ASC"
   );
+  // Clean up legacy wording in existing DB rows if still present
+  for (const r of res.rows) {
+    const id = String(r.id);
+    const fj = String(r.features_json ?? "");
+    if (
+      (id === "trial" && fj.includes("ToyyibPay")) ||
+      (id === "enterprise" && fj.includes("Custom domain"))
+    ) {
+      const defPlan = DEFAULT_SAAS_PLANS.find((p) => p.id === id);
+      if (defPlan) {
+        await db.execute({
+          sql: "UPDATE saas_plans SET features_json = ? WHERE id = ?",
+          args: [JSON.stringify(defPlan.features), id],
+        });
+      }
+    }
+  }
   const existingIds = new Set(res.rows.map((r) => String(r.id)));
   if (res.rows.length === 0 || !existingIds.has("trial")) {
     for (let i = 0; i < DEFAULT_SAAS_PLANS.length; i++) {

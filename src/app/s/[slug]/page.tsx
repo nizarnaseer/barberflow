@@ -19,6 +19,7 @@ import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
 import { QrModal } from "@/components/QrModal";
 import { generateTimeSlots, isWithinWorkingHours } from "@/lib/hours";
+import { hasProFeatures } from "@/lib/plans";
 import type { Booking } from "@/lib/types";
 
 export default function TenantCustomerPage({
@@ -205,6 +206,7 @@ export default function TenantCustomerPage({
 
   const { settings, queue } = state;
   const isShopOpen = isWithinWorkingHours(settings.openTime, settings.closeTime);
+  const isProPlan = hasProFeatures(settings.plan);
   const preBookSlots = generateTimeSlots(settings.openTime, settings.closeTime, 30);
   const walkInBlocked = bookingType === "walk_in" && !isShopOpen;
 
@@ -511,30 +513,32 @@ export default function TenantCustomerPage({
                 </h2>
               </div>
 
-              <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-1">
-                <button
-                  type="button"
-                  onClick={() => setBookingType("walk_in")}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                    bookingType === "walk_in"
-                      ? "bg-[#113C2D] text-white"
-                      : "text-stone-600 hover:text-stone-900"
-                  }`}
-                >
-                  Walk-In Now
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBookingType("pre_book")}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                    bookingType === "pre_book"
-                      ? "bg-[#113C2D] text-white"
-                      : "text-stone-600 hover:text-stone-900"
-                  }`}
-                >
-                  Pre-Book Future Slot
-                </button>
-              </div>
+              {isProPlan && (
+                <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setBookingType("walk_in")}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                      bookingType === "walk_in"
+                        ? "bg-[#113C2D] text-white"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    Walk-In Now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBookingType("pre_book")}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                      bookingType === "pre_book"
+                        ? "bg-[#113C2D] text-white"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    Pre-Book Future Slot
+                  </button>
+                </div>
+              )}
             </div>
 
             {walkInBlocked && (
@@ -815,7 +819,8 @@ export default function TenantCustomerPage({
                 </span>
               </label>
 
-              {/* AI Haircut & Beard Style Recommender */}
+              {/* AI Haircut & Beard Style Recommender (Pro / Trial / Enterprise) */}
+              {isProPlan && (
               <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -975,6 +980,7 @@ export default function TenantCustomerPage({
                   </div>
                 )}
               </div>
+              )}
 
               {error && (
                 <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">

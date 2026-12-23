@@ -34,6 +34,7 @@ import {
   Copy,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
+import { hasProFeatures } from "@/lib/plans";
 import { TopNav } from "@/components/TopNav";
 import { QrModal } from "@/components/QrModal";
 import type { Booking, Service } from "@/lib/types";
@@ -1429,7 +1430,25 @@ export default function TenantAdminPage({
           </div>
         )}
 
-        {tab === "customers" && (
+        {tab === "customers" && !hasProFeatures(settings.plan) && (
+          <div className="mx-auto max-w-md rounded-xl border border-stone-200 bg-white p-6 text-center shadow-xs">
+            <h2 className="text-sm font-semibold text-stone-900">
+              AI WhatsApp &amp; Auto-Reminders Require Pro
+            </h2>
+            <p className="mt-2 text-xs text-stone-500">
+              Upgrade from Starter to Pro to unlock 3h/1h/30m &amp; 1-month
+              automated reminders and AI-drafted WhatsApp promo campaigns.
+            </p>
+            <Link
+              href={`/s/${slug}/billing`}
+              className="mt-4 inline-flex rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+            >
+              Upgrade to Pro
+            </Link>
+          </div>
+        )}
+
+        {tab === "customers" && hasProFeatures(settings.plan) && (
           <div className="space-y-8">
             <div className="flex flex-col justify-between gap-4 rounded-xl border border-stone-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center">
               <div className="text-xs text-stone-600">
@@ -1733,7 +1752,25 @@ export default function TenantAdminPage({
           </div>
         )}
 
-        {tab === "reports" && ownerUnlocked && (() => {
+        {tab === "reports" && ownerUnlocked && !hasProFeatures(settings.plan) && (
+          <div className="mx-auto max-w-md rounded-xl border border-stone-200 bg-white p-6 text-center shadow-xs">
+            <h2 className="text-sm font-semibold text-stone-900">
+              Top Barbers &amp; Commission Reports Require Pro
+            </h2>
+            <p className="mt-2 text-xs text-stone-500">
+              Upgrade from Starter to Pro to unlock monthly sales, #1/#2/#3 top
+              barber rankings, and CSV/PDF commission exports.
+            </p>
+            <Link
+              href={`/s/${slug}/billing`}
+              className="mt-4 inline-flex rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+            >
+              Upgrade to Pro
+            </Link>
+          </div>
+        )}
+
+        {tab === "reports" && ownerUnlocked && hasProFeatures(settings.plan) && (() => {
           const sortedBarbers = [...barberStats].sort((a, b) => {
             if (rankingPeriod === "today") {
               return b.todayRevenue - a.todayRevenue || b.todayCuts - a.todayCuts;

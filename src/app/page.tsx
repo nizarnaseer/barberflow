@@ -43,7 +43,7 @@ export default function SaasLandingPage() {
         "Full Pro features for 7 days",
         "Unlimited barbers & services",
         "TV Queue Board & QR check-in",
-        "Upgrade anytime via ToyyibPay FPX",
+        "Upgrade anytime when ready",
       ],
       highlight: false,
     },
@@ -55,7 +55,7 @@ export default function SaasLandingPage() {
       desc: "Essential walk-in queue for independent 1–3 chair shops.",
       features: [
         "Dedicated QR check-in page",
-        "Up to 3 active barbers",
+        "Up to 3 barbers",
         "Live Busy / Available chair status",
         "Configurable service durations",
       ],
@@ -83,7 +83,7 @@ export default function SaasLandingPage() {
       desc: "Multi-location management for barbershop groups.",
       features: [
         "Up to 5 branch workspaces",
-        "Custom domain & brand controls",
+        "Brand logo & DuitNow QR controls",
         "Centralized floor oversight",
         "Priority onboarding & support",
       ],
@@ -473,7 +473,7 @@ export default function SaasLandingPage() {
                     ["3h / 1h / 30m & 1-Month Auto-Reminders", true, false, true, true],
                     ["AI Style Recommender & AI WhatsApp Drafts", true, false, true, true],
                     ["Owner Top Barbers & CSV/PDF Commission Report", true, false, true, true],
-                    ["Custom Domain & Priority Support", false, false, false, true],
+                    ["Priority Onboarding & Support", false, false, false, true],
                   ].map(([label, trial, starter, pro, ent]) => {
                     const renderVal = (v: string | boolean) =>
                       v === true ? (

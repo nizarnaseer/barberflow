@@ -14,6 +14,7 @@ import {
   SkipForward,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
+import { hasProFeatures } from "@/lib/plans";
 import { TopNav } from "@/components/TopNav";
 import { extractYouTubeVideoId } from "@/lib/youtube";
 import { isWithinWorkingHours } from "@/lib/hours";
@@ -222,6 +223,36 @@ export default function TenantDisplayPage({
         <TopNav slug={slug} />
         <div className="mx-auto max-w-6xl px-4 py-16 text-center text-xs text-stone-500">
           Loading Queue Board...
+        </div>
+      </div>
+    );
+  }
+
+  if (!hasProFeatures(state.settings.plan)) {
+    return (
+      <div className="min-h-screen bg-[#F7F6F2] text-stone-800">
+        <TopNav
+          slug={slug}
+          shopName={state.settings.shopName}
+          logoUrl={state.settings.logoUrl}
+          connected={connected}
+        />
+        <div className="mx-auto max-w-md px-4 py-20 text-center">
+          <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs">
+            <h1 className="text-base font-semibold text-stone-900">
+              TV Queue Board Requires Pro Plan
+            </h1>
+            <p className="mt-2 text-xs text-stone-500">
+              Your workspace is currently on the Starter plan. Upgrade to Pro to
+              unlock the Lobby TV Queue Board &amp; YouTube Ambience player.
+            </p>
+            <Link
+              href={`/s/${slug}/billing`}
+              className="mt-5 inline-flex rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+            >
+              Upgrade to Pro
+            </Link>
+          </div>
         </div>
       </div>
     );
