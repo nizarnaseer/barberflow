@@ -11,6 +11,12 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
+import {
+  computeYearlySavings,
+  getMaxYearlyDiscountPercent,
+  type BillingCycle,
+} from "@/lib/plans";
+import type { SaasPlanConfig } from "@/lib/types";
 
 export default function SaasBillingPage({
   params,
@@ -24,22 +30,42 @@ export default function SaasBillingPage({
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [verifiedSuccess, setVerifiedSuccess] = useState(false);
-  const [planPrices, setPlanPrices] = useState<Record<string, number>>({
-    starter: 49,
-    pro: 99,
-    enterprise: 199,
-  });
+  const [plans, setPlans] = useState<SaasPlanConfig[]>([
+    {
+      id: "starter",
+      name: "Starter",
+      priceMyr: 49,
+      yearlyPriceMyr: 490,
+      description: "",
+      features: [],
+      highlight: false,
+    },
+    {
+      id: "pro",
+      name: "Pro",
+      priceMyr: 99,
+      yearlyPriceMyr: 990,
+      description: "",
+      features: [],
+      highlight: true,
+    },
+    {
+      id: "enterprise",
+      name: "Enterprise",
+      priceMyr: 199,
+      yearlyPriceMyr: 1990,
+      description: "",
+      features: [],
+      highlight: false,
+    },
+  ]);
 
   useEffect(() => {
     fetch("/api/platform", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
-        if (Array.isArray(d.plans)) {
-          const map: Record<string, number> = {};
-          for (const p of d.plans as Array<{ id: string; priceMyr: number }>) {
-            map[p.id] = p.priceMyr;
-          }
-          setPlanPrices((prev) => ({ ...prev, ...map }));
+        if (Array.isArray(d.plans) && d.plans.length > 0) {
+          setPlans(d.plans as SaasPlanConfig[]);
         }
       })
       .catch(() => {});
@@ -48,7 +74,11 @@ export default function SaasBillingPage({
   const statusId = searchParams.get("status_id");
   const billCode = searchParams.get("billcode");
   const planFromUrl = searchParams.get("plan") ?? "";
+  const cycleFromUrl = searchParams.get("cycle") ?? "";
   const upgradeParam = searchParams.get("upgrade") ?? "";
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>(() =>
+    cycleFromUrl === "yearly" ? "yearly" : "monthly"
+  );
   const [selectedPlanOverride, setSelectedPlanOverride] = useState<
     "starter" | "pro" | "enterprise" | null
   >(() =>
@@ -62,8 +92,11 @@ export default function SaasBillingPage({
   useEffect(() => {
     if (statusId === "1" && billCode) {
       const planQs = planFromUrl ? `&plan=${encodeURIComponent(planFromUrl)}` : "";
+      const cycleQs = cycleFromUrl
+        ? `&cycle=${encodeURIComponent(cycleFromUrl)}`
+        : "";
       fetch(
-        `/api/s/${slug}/billing?status_id=${encodeURIComponent(statusId)}&billcode=${encodeURIComponent(billCode)}${planQs}`
+        `/api/s/${slug}/billing?status_id=${encodeURIComponent(statusId)}&billcode=${encodeURIComponent(billCode)}${planQs}${cycleQs}`
       )
         .then((r) => r.json())
         .then((data) => {
@@ -73,7 +106,7 @@ export default function SaasBillingPage({
         })
         .catch(() => {});
     }
-  }, [slug, statusId, billCode, planFromUrl]);
+  }, [slug, statusId, billCode, planFromUrl, cycleFromUrl]);
 
   const displayError =
     error ??
@@ -98,9 +131,27 @@ export default function SaasBillingPage({
         : (settings.plan as "starter" | "pro" | "enterprise");
   const selectedPlan: "starter" | "pro" | "enterprise" =
     selectedPlanOverride ?? defaultTargetPlan;
+
+  const getPlanPricing = (pid: "starter" | "pro" | "enterprise") => {
+    const found = plans.find((p) => p.id === pid);
+    const monthly =
+      found?.priceMyr ?? (pid === "enterprise" ? 199 : pid === "starter" ? 49 : 99);
+    const yearly =
+      found?.yearlyPriceMyr ??
+      (pid === "enterprise" ? 1990 : pid === "starter" ? 490 : 990);
+    return {
+      monthly,
+      yearly,
+      savings: computeYearlySavings(monthly, yearly),
+    };
+  };
+
+  const maxDiscount = getMaxYearlyDiscountPercent(plans);
+  const selectedPricing = getPlanPricing(selectedPlan);
   const priceNum =
-    planPrices[selectedPlan] ??
-    (selectedPlan === "enterprise" ? 199 : selectedPlan === "starter" ? 49 : 99);
+    billingCycle === "yearly"
+      ? selectedPricing.savings.effectiveYearlyPrice
+      : selectedPricing.monthly;
   const price = `RM ${priceNum.toFixed(2)}`;
 
   const handleCheckout = async () => {
@@ -110,7 +161,11 @@ export default function SaasBillingPage({
       const res = await fetch(`/api/s/${slug}/billing`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ method: "toyyibpay", targetPlan: selectedPlan }),
+        body: JSON.stringify({
+          method: "toyyibpay",
+          targetPlan: selectedPlan,
+          billingCycle,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -141,24 +196,64 @@ export default function SaasBillingPage({
               Activate {settings.shopName}
             </h1>
             <p className="mt-1 text-xs text-stone-500">
-              SSM: {settings.ssmName} ({settings.ssmNumber}) • Monthly plan —
-              cancel anytime.
+              SSM: {settings.ssmName} ({settings.ssmNumber}) • Monthly or yearly
+              plan — stop renewing anytime.
             </p>
           </div>
 
-          <div className="my-5 space-y-2.5">
-            <div className="text-xs font-medium text-stone-700">
-              Choose / Upgrade Plan
+          <div className="my-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-medium text-stone-700">
+                Choose / Upgrade Plan
+              </div>
+              <div className="inline-flex items-center rounded-full border border-stone-200 bg-stone-100 p-0.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle("monthly")}
+                  className={`rounded-full px-3 py-1 transition ${
+                    billingCycle === "monthly"
+                      ? "bg-white text-stone-900 shadow-xs"
+                      : "text-stone-500 hover:text-stone-800"
+                  }`}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle("yearly")}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition ${
+                    billingCycle === "yearly"
+                      ? "bg-[#113C2D] text-white shadow-xs"
+                      : "text-stone-500 hover:text-stone-800"
+                  }`}
+                >
+                  Yearly
+                  {maxDiscount > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                        billingCycle === "yearly"
+                          ? "bg-emerald-400 text-[#0C2C21]"
+                          : "bg-emerald-100 text-emerald-800"
+                      }`}
+                    >
+                      Save {maxDiscount}%
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
+
             <div className="grid grid-cols-3 gap-2.5">
               {(["starter", "pro", "enterprise"] as const).map((pid) => {
                 const isSelected = selectedPlan === pid;
                 const isCurrent =
                   settings.plan === pid &&
                   settings.subscriptionStatus === "active";
-                const pVal =
-                  planPrices[pid] ??
-                  (pid === "enterprise" ? 199 : pid === "starter" ? 49 : 99);
+                const info = getPlanPricing(pid);
+                const shownPrice =
+                  billingCycle === "yearly"
+                    ? info.savings.effectiveYearlyPrice
+                    : info.monthly;
                 return (
                   <button
                     key={pid}
@@ -181,25 +276,50 @@ export default function SaasBillingPage({
                       )}
                     </div>
                     <div className="mt-1 font-mono text-sm font-bold tabular-nums text-[#113C2D]">
-                      RM {pVal}
+                      RM {shownPrice}
                       <span className="text-[10px] font-normal text-stone-500">
-                        /mo
+                        {billingCycle === "yearly" ? "/yr" : "/mo"}
                       </span>
                     </div>
+                    {billingCycle === "yearly" && info.savings.hasDiscount && (
+                      <div className="mt-1 text-[10px] font-semibold text-emerald-700">
+                        Save RM {info.savings.savingsMyr}
+                      </div>
+                    )}
+                    {billingCycle === "monthly" && info.savings.hasDiscount && (
+                      <div className="mt-1 text-[10px] text-stone-500">
+                        RM {info.savings.effectiveYearlyPrice}/yr saves{" "}
+                        {info.savings.discountPercent}%
+                      </div>
+                    )}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="mb-6 flex items-center justify-between rounded-lg border border-stone-200 bg-stone-50 p-4">
+          <div className="mb-6 flex items-center justify-between gap-3 rounded-lg border border-stone-200 bg-stone-50 p-4">
             <div>
               <div className="text-xs font-semibold uppercase tracking-wider text-stone-700">
-                {selectedPlan} Plan
+                {selectedPlan} Plan ({billingCycle === "yearly" ? "Yearly" : "Monthly"})
               </div>
               <div className="text-[11px] text-stone-500">
-                Billed monthly • Cancel anytime
+                {billingCycle === "yearly"
+                  ? `Billed yearly (365 days) • ~RM ${selectedPricing.savings.monthlyEquivalentRounded}/mo`
+                  : "Billed monthly (30 days) • Stop renewing anytime"}
               </div>
+              {billingCycle === "yearly" &&
+                selectedPricing.savings.hasDiscount && (
+                  <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+                    <span className="font-normal text-stone-400 line-through">
+                      RM {selectedPricing.savings.fullAnnualPrice}
+                    </span>
+                    <span>
+                      Save RM {selectedPricing.savings.savingsMyr} (
+                      {selectedPricing.savings.discountPercent}% off)
+                    </span>
+                  </div>
+                )}
               {settings.nextBillingAt != null && (
                 <div
                   className={`mt-1 text-[11px] font-medium ${
@@ -214,8 +334,13 @@ export default function SaasBillingPage({
                 </div>
               )}
             </div>
-            <div className="font-mono text-2xl font-bold tabular-nums text-stone-900">
-              {price}
+            <div className="text-right">
+              <div className="font-mono text-2xl font-bold tabular-nums text-stone-900">
+                {price}
+              </div>
+              <div className="text-[10px] text-stone-500">
+                {billingCycle === "yearly" ? "per year" : "per month"}
+              </div>
             </div>
           </div>
 

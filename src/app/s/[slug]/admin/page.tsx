@@ -36,6 +36,7 @@ import {
   Printer,
   Copy,
   Mail,
+  HelpCircle,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { compressImageFile } from "@/lib/imageCompress";
@@ -52,6 +53,7 @@ import {
 import { DEMO_SHOP_SLUG } from "@/lib/demoGuard";
 import { TopNav } from "@/components/TopNav";
 import { QrModal } from "@/components/QrModal";
+import { AdminGuideModal } from "@/components/AdminGuideModal";
 import type {
   Booking,
   DailySummaryMetrics,
@@ -79,6 +81,7 @@ export default function TenantAdminPage({
     useLiveShopState(slug);
   const [tab, setTab] = useState<AdminTab>("floor");
   const [qrOpen, setQrOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [checkoutBooking, setCheckoutBooking] = useState<Booking | null>(null);
   const [duitnowQrInput, setDuitnowQrInput] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -104,6 +107,15 @@ export default function TenantAdminPage({
       }
     }
   }, [slug]);
+
+  useEffect(() => {
+    if (!unlocked || !state || typeof window === "undefined") return;
+    if (localStorage.getItem(`barbers_admin_guide_${slug}`) === "1") return;
+    const id = setTimeout(() => {
+      setGuideOpen(true);
+    }, 350);
+    return () => clearTimeout(id);
+  }, [unlocked, state, slug]);
 
   const [editingServices, setEditingServices] = useState<
     Record<number, Partial<Service>>
@@ -1243,6 +1255,15 @@ export default function TenantAdminPage({
             >
               <Settings className="h-3.5 w-3.5" />
               Settings
+            </button>
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              title="Quick Guide"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-600 transition hover:border-[#113C2D]/40 hover:text-[#113C2D]"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              Quick Guide
             </button>
             <button
               type="button"
@@ -4475,6 +4496,20 @@ export default function TenantAdminPage({
           </div>
         </div>
       )}
+
+      <AdminGuideModal
+        open={guideOpen}
+        isProPlan={hasProFeatures(settings.plan, settings.trialEndsAt)}
+        onJumpTab={(nextTab) => setTab(nextTab)}
+        onClose={() => {
+          setGuideOpen(false);
+          try {
+            localStorage.setItem(`barbers_admin_guide_${slug}`, "1");
+          } catch {
+            // Ignore storage errors
+          }
+        }}
+      />
     </div>
   );
 }

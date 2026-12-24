@@ -12,10 +12,13 @@ export async function POST(request: Request) {
     const orderParts = orderId.split("__");
     const slug = orderParts[0]?.trim();
     const rawPlan = orderParts[1]?.trim() ?? "";
+    const rawCycle = orderParts[2]?.trim() ?? "";
     const parsedPlan =
       rawPlan === "starter" || rawPlan === "pro" || rawPlan === "enterprise"
         ? rawPlan
         : undefined;
+    const parsedCycle: "monthly" | "yearly" =
+      rawCycle === "yearly" ? "yearly" : "monthly";
 
     if (!slug || !billCode) {
       return NextResponse.json({ ok: false, error: "Missing order_id or billcode" }, { status: 400 });
@@ -52,12 +55,18 @@ export async function POST(request: Request) {
       }
     }
 
-    await activateShopSubscription(slug, parsedPlan);
+    await activateShopSubscription(slug, parsedPlan, parsedCycle);
     broadcastShopUpdate(slug, "subscription_activated");
     const origin = new URL(request.url).origin;
     await dispatchWelcomeEmailsForShop(slug, origin);
 
-    return NextResponse.json({ ok: true, slug, billCode, activated: true });
+    return NextResponse.json({
+      ok: true,
+      slug,
+      billCode,
+      activated: true,
+      billingCycle: parsedCycle,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Callback processing failed";
     return NextResponse.json({ error: message }, { status: 500 });

@@ -28,6 +28,9 @@ export async function GET(
     const billCode = searchParams.get("billcode") ?? "";
     const statusId = searchParams.get("status_id") ?? "";
     const planParam = searchParams.get("plan") ?? "";
+    const cycleParam = searchParams.get("cycle") ?? "";
+    const billingCycle: "monthly" | "yearly" =
+      cycleParam === "yearly" ? "yearly" : "monthly";
     const validPlan =
       planParam === "starter" || planParam === "pro" || planParam === "enterprise"
         ? planParam
@@ -63,11 +66,16 @@ export async function GET(
       }
     }
 
-    await activateShopSubscription(slug, validPlan);
+    await activateShopSubscription(slug, validPlan, billingCycle);
     broadcastShopUpdate(slug, "subscription_activated");
     const origin = new URL(request.url).origin;
     await dispatchWelcomeEmailsForShop(slug, origin);
-    return NextResponse.json({ ok: true, activated: true, plan: validPlan });
+    return NextResponse.json({
+      ok: true,
+      activated: true,
+      plan: validPlan,
+      billingCycle,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Verification failed.";
     return NextResponse.json({ error: message }, { status: 400 });
@@ -90,6 +98,8 @@ export async function POST(
     }
     const body = await request.json();
     const rawTarget = String(body.targetPlan ?? "");
+    const billingCycle: "monthly" | "yearly" =
+      body.billingCycle === "yearly" ? "yearly" : "monthly";
     const state = await getShopState(slug);
     const effectivePlan: "starter" | "pro" | "enterprise" =
       rawTarget === "starter" || rawTarget === "pro" || rawTarget === "enterprise"
@@ -100,9 +110,15 @@ export async function POST(
     const plans = await getSaasPlans();
     const matchedPlan = plans.find((p) => p.id === effectivePlan);
     const origin = new URL(request.url).origin;
-    const amountCents = matchedPlan
+    const baseMonthlyCents = matchedPlan
       ? Math.round(matchedPlan.priceMyr * 100)
       : getDefaultPlanAmountCents(effectivePlan);
+    const amountCents =
+      billingCycle === "yearly"
+        ? matchedPlan && matchedPlan.yearlyPriceMyr > 0
+          ? Math.round(matchedPlan.yearlyPriceMyr * 100)
+          : baseMonthlyCents * 12
+        : baseMonthlyCents;
 
     // 1. ToyyibPay (Malaysian FPX Online Banking)
     const tp = await getToyyibPayConfig();
@@ -111,8 +127,9 @@ export async function POST(
         ? "https://dev.toyyibpay.com"
         : "https://toyyibpay.com";
       const phoneDigits = state.settings.phone.replace(/[^0-9]/g, "") || "0123456789";
-      const billName = `Barbers ${effectivePlan.toUpperCase()} Plan`.slice(0, 30);
-      const billDescription = `Monthly ${effectivePlan.toUpperCase()} subscription for ${state.settings.shopName}`.slice(0, 100);
+      const cycleTag = billingCycle === "yearly" ? "Yearly" : "Monthly";
+      const billName = `Barbers ${effectivePlan.toUpperCase()} ${cycleTag}`.slice(0, 30);
+      const billDescription = `${cycleTag} ${effectivePlan.toUpperCase()} subscription for ${state.settings.shopName}`.slice(0, 100);
 
       const form = new URLSearchParams({
         userSecretKey: tp.secretKey,
@@ -122,9 +139,9 @@ export async function POST(
         billPriceSetting: "1",
         billPayorInfo: "1",
         billAmount: String(amountCents),
-        billReturnUrl: `${origin}/s/${slug}/billing?plan=${effectivePlan}`,
+        billReturnUrl: `${origin}/s/${slug}/billing?plan=${effectivePlan}&cycle=${billingCycle}`,
         billCallbackUrl: `${origin}/api/toyyibpay/callback`,
-        billExternalReferenceNo: `${slug}__${effectivePlan}__${Date.now()}`,
+        billExternalReferenceNo: `${slug}__${effectivePlan}__${billingCycle}__${Date.now()}`,
         billTo: (state.settings.ownerName || state.settings.shopName).slice(0, 100),
         billEmail: state.settings.email || "billing@barbers.com.my",
         billPhone: phoneDigits,
@@ -161,7 +178,7 @@ export async function POST(
     }
 
     // 2. Demo / Sandbox fallback when ToyyibPay keys are not yet configured in /admin
-    await activateShopSubscription(slug, effectivePlan);
+    await activateShopSubscription(slug, effectivePlan, billingCycle);
     broadcastShopUpdate(slug, "subscription_activated");
     await dispatchWelcomeEmailsForShop(slug, origin);
     return NextResponse.json({

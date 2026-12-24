@@ -258,6 +258,7 @@ export interface SaasPlanConfig {
   id: "trial" | "starter" | "pro" | "enterprise";
   name: string;
   priceMyr: number;
+  yearlyPriceMyr: number;
   description: string;
   features: string[];
   highlight: boolean;

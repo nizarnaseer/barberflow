@@ -16,6 +16,11 @@ import {
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/lib/i18n";
 import { compressImageFile } from "@/lib/imageCompress";
+import {
+  computeYearlySavings,
+  getMaxYearlyDiscountPercent,
+  type BillingCycle,
+} from "@/lib/plans";
 import type { SaasPlanConfig, ShopSettings } from "@/lib/types";
 
 const FIELD_CLASS =
@@ -33,6 +38,17 @@ export default function OnboardingPage() {
     pro: 99,
     enterprise: 199,
   });
+  const [yearlyPlanPrices, setYearlyPlanPrices] = useState<
+    Record<string, number>
+  >({
+    trial: 0,
+    starter: 490,
+    pro: 990,
+    enterprise: 1990,
+  });
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
 
   const [logoUrl, setLogoUrl] = useState("");
   const [logoName, setLogoName] = useState("");
@@ -64,7 +80,8 @@ export default function OnboardingPage() {
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        const param = new URLSearchParams(window.location.search).get("plan");
+        const sp = new URLSearchParams(window.location.search);
+        const param = sp.get("plan");
         if (
           param === "trial" ||
           param === "starter" ||
@@ -72,6 +89,9 @@ export default function OnboardingPage() {
           param === "enterprise"
         ) {
           setPlan(param);
+        }
+        if (sp.get("cycle") === "yearly") {
+          setBillingCycle("yearly");
         }
       } catch {
         // Ignore URL parse error
@@ -83,10 +103,13 @@ export default function OnboardingPage() {
       .then((d) => {
         if (Array.isArray(d.plans)) {
           const map: Record<string, number> = {};
+          const yMap: Record<string, number> = {};
           for (const p of d.plans as SaasPlanConfig[]) {
             map[p.id] = p.priceMyr;
+            yMap[p.id] = p.yearlyPriceMyr ?? 0;
           }
           setPlanPrices((prev) => ({ ...prev, ...map }));
+          setYearlyPlanPrices((prev) => ({ ...prev, ...yMap }));
         }
       })
       .catch(() => {});
@@ -170,6 +193,15 @@ export default function OnboardingPage() {
       );
       return;
     }
+    if (!termsAccepted) {
+      setError(
+        t(
+          "Please agree to the Terms of Service and Privacy Notice to create your account.",
+          "Sila bersetuju dengan Terma Perkhidmatan dan Notis Privasi untuk mencipta akaun anda."
+        )
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -195,6 +227,8 @@ export default function OnboardingPage() {
             .split(",")
             .map((s) => s.trim())
             .filter(Boolean),
+          termsAccepted: true,
+          marketingOptIn,
         }),
       });
       const data = await res.json();
@@ -217,7 +251,7 @@ export default function OnboardingPage() {
           emailsSent: Boolean(data.emailsSent),
         });
       } else {
-        router.push(`/s/${data.shop.slug}/billing`);
+        router.push(`/s/${data.shop.slug}/billing?cycle=${billingCycle}`);
       }
     } catch {
       setError(
@@ -709,6 +743,87 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
+              {plan !== "trial" && (() => {
+                const monthly = planPrices[plan] ?? (plan === "enterprise" ? 199 : plan === "starter" ? 49 : 99);
+                const yearly = yearlyPlanPrices[plan] ?? monthly * 10;
+                const savings = computeYearlySavings(monthly, yearly);
+                const maxDiscount = getMaxYearlyDiscountPercent([
+                  { id: "starter", priceMyr: planPrices.starter ?? 49, yearlyPriceMyr: yearlyPlanPrices.starter ?? 490 },
+                  { id: "pro", priceMyr: planPrices.pro ?? 99, yearlyPriceMyr: yearlyPlanPrices.pro ?? 990 },
+                  { id: "enterprise", priceMyr: planPrices.enterprise ?? 199, yearlyPriceMyr: yearlyPlanPrices.enterprise ?? 1990 },
+                ]);
+                return (
+                  <div className="flex flex-col gap-2.5 rounded-xl border border-stone-200 bg-stone-50/80 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="inline-flex w-fit items-center rounded-full border border-stone-200 bg-white p-0.5 text-xs font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setBillingCycle("monthly")}
+                        className={`rounded-full px-3.5 py-1 transition ${
+                          billingCycle === "monthly"
+                            ? "bg-stone-900 text-white"
+                            : "text-stone-500 hover:text-stone-800"
+                        }`}
+                      >
+                        {t("Monthly", "Bulanan")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBillingCycle("yearly")}
+                        className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1 transition ${
+                          billingCycle === "yearly"
+                            ? "bg-[#113C2D] text-white"
+                            : "text-stone-500 hover:text-stone-800"
+                        }`}
+                      >
+                        {t("Yearly", "Tahunan")}
+                        {maxDiscount > 0 && (
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                              billingCycle === "yearly"
+                                ? "bg-emerald-400 text-[#0C2C21]"
+                                : "bg-emerald-100 text-emerald-800"
+                            }`}
+                          >
+                            -{maxDiscount}%
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                    <div className="text-xs text-stone-700">
+                      {billingCycle === "yearly" ? (
+                        <span className="font-medium">
+                          RM {savings.effectiveYearlyPrice}/{t("yr", "thn")}{" "}
+                          <span className="text-stone-500">
+                            (~RM {savings.monthlyEquivalentRounded}/{t("mo", "bln")})
+                          </span>
+                          {savings.hasDiscount && (
+                            <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                              {t(
+                                `Save RM ${savings.savingsMyr} (${savings.discountPercent}%)`,
+                                `Jimat RM ${savings.savingsMyr} (${savings.discountPercent}%)`
+                              )}
+                            </span>
+                          )}
+                        </span>
+                      ) : (
+                        <span className="text-stone-600">
+                          RM {monthly}/{t("mo", "bln")}
+                          {savings.hasDiscount && (
+                            <span className="ml-1.5 text-emerald-700 font-medium">
+                              •{" "}
+                              {t(
+                                `Yearly saves RM ${savings.savingsMyr}`,
+                                `Tahunan jimat RM ${savings.savingsMyr}`
+                              )}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
               {plan === "trial" && (
                 <p className="text-[11px] text-stone-500">
                   {t(
@@ -726,6 +841,56 @@ export default function OnboardingPage() {
                 </p>
               )}
             </section>
+
+            {/* Consent Checkboxes */}
+            <div className="space-y-2.5 rounded-xl border border-stone-200 bg-stone-50/70 p-4">
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-stone-700">
+                <input
+                  type="checkbox"
+                  checked={termsAccepted}
+                  onChange={(e) => setTermsAccepted(e.target.checked)}
+                  required
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-stone-300 accent-[#113C2D]"
+                />
+                <span>
+                  {t("I agree to the ", "Saya bersetuju dengan ")}
+                  <Link
+                    href="/terms"
+                    target="_blank"
+                    className="font-semibold text-[#113C2D] underline underline-offset-2 hover:text-[#0C2C21]"
+                  >
+                    {t("Terms of Service", "Terma Perkhidmatan")}
+                  </Link>
+                  {t(" and ", " dan ")}
+                  <Link
+                    href="/privacy"
+                    target="_blank"
+                    className="font-semibold text-[#113C2D] underline underline-offset-2 hover:text-[#0C2C21]"
+                  >
+                    {t("Privacy Notice", "Notis Privasi")}
+                  </Link>
+                  {t(
+                    ", and allow Barbers to process my data to provide this account.",
+                    ", serta membenarkan Barbers memproses data saya untuk menyediakan akaun ini."
+                  )}
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-stone-600">
+                <input
+                  type="checkbox"
+                  checked={marketingOptIn}
+                  onChange={(e) => setMarketingOptIn(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-stone-300 accent-[#113C2D]"
+                />
+                <span>
+                  {t(
+                    "Email me Barbers tips and offers (optional). You can stop at any time.",
+                    "Emel saya tip dan tawaran Barbers (pilihan). Anda boleh berhenti bila-bila masa."
+                  )}
+                </span>
+              </label>
+            </div>
 
             {error && (
               <div className="space-y-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">

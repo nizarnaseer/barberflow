@@ -80,6 +80,15 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    if (body.termsAccepted !== true) {
+      return NextResponse.json(
+        {
+          error:
+            "Please agree to the Terms of Service and Privacy Notice to create your account.",
+        },
+        { status: 400 }
+      );
+    }
 
     const shop = await createShop({
       shopName,
@@ -103,6 +112,8 @@ export async function POST(request: Request) {
       barberNames: Array.isArray(body.barberNames)
         ? body.barberNames.map(String)
         : undefined,
+      termsAccepted: true,
+      marketingOptIn: Boolean(body.marketingOptIn),
     });
 
     const origin = new URL(request.url).origin;

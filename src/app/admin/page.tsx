@@ -18,6 +18,7 @@ import {
   CalendarClock,
 } from "lucide-react";
 import {
+  computeYearlySavings,
   getDaysUntilExpiry,
   getRenewalDueAt,
   getSubscriptionHealth,
@@ -181,7 +182,11 @@ export default function PlatformAdminPage() {
         return;
       }
       setPlans(data.plans);
-      showToast(`Saved ${plan.name} package (RM ${plan.priceMyr}/mo)`);
+      showToast(
+        plan.id === "trial"
+          ? `Saved ${plan.name} package (RM ${plan.priceMyr})`
+          : `Saved ${plan.name} (RM ${plan.priceMyr}/mo • RM ${plan.yearlyPriceMyr}/yr)`
+      );
     } finally {
       setSavingPlanId(null);
     }
@@ -822,11 +827,12 @@ export default function PlatformAdminPage() {
             <Tag className="h-4 w-4 text-[#113C2D]" />
             <div>
               <h2 className="text-sm font-semibold text-stone-900">
-                SaaS Packages &amp; Monthly Pricing
+                Packages &amp; Monthly / Yearly Pricing
               </h2>
               <p className="text-xs text-stone-500">
-                Changes here update the Homepage, Onboarding, Billing Checkout,
-                and ToyyibPay amounts immediately.
+                Edit Monthly and Yearly prices here. Savings badges and
+                percentages auto-calculate across the Homepage, Onboarding,
+                Billing Checkout, and ToyyibPay immediately.
               </p>
             </div>
           </div>
@@ -837,7 +843,18 @@ export default function PlatformAdminPage() {
             </div>
           ) : (
             <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-              {plans.map((plan) => (
+              {plans.map((plan) => {
+                const isTrial = plan.id === "trial";
+                const savings = computeYearlySavings(
+                  plan.priceMyr,
+                  plan.yearlyPriceMyr ?? 0
+                );
+                const overFullAnnual =
+                  !isTrial &&
+                  (plan.yearlyPriceMyr ?? 0) > savings.fullAnnualPrice &&
+                  savings.fullAnnualPrice > 0;
+
+                return (
                 <div
                   key={plan.id}
                   className="flex flex-col justify-between space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
@@ -862,23 +879,24 @@ export default function PlatformAdminPage() {
                       </label>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                        Package Name
+                      </label>
+                      <input
+                        type="text"
+                        value={plan.name}
+                        onChange={(e) =>
+                          updatePlanField(plan.id, { name: e.target.value })
+                        }
+                        className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                      />
+                    </div>
+
+                    {isTrial ? (
                       <div>
                         <label className="mb-1 block text-[11px] font-medium text-stone-600">
-                          Package Name
-                        </label>
-                        <input
-                          type="text"
-                          value={plan.name}
-                          onChange={(e) =>
-                            updatePlanField(plan.id, { name: e.target.value })
-                          }
-                          className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-900 focus:border-[#113C2D] focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-[11px] font-medium text-stone-600">
-                          Price (RM / mo)
+                          Price (RM / 7 days)
                         </label>
                         <input
                           type="number"
@@ -893,7 +911,70 @@ export default function PlatformAdminPage() {
                           className="w-full rounded-lg border border-stone-300 px-3 py-1.5 font-mono text-xs font-bold text-[#113C2D] focus:border-[#113C2D] focus:outline-none"
                         />
                       </div>
-                    </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                              Monthly (RM / mo)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={plan.priceMyr}
+                              onChange={(e) =>
+                                updatePlanField(plan.id, {
+                                  priceMyr: Number(e.target.value),
+                                })
+                              }
+                              className="w-full rounded-lg border border-stone-300 px-3 py-1.5 font-mono text-xs font-bold text-[#113C2D] focus:border-[#113C2D] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                              Yearly (RM / yr)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step={1}
+                              value={plan.yearlyPriceMyr ?? 0}
+                              onChange={(e) =>
+                                updatePlanField(plan.id, {
+                                  yearlyPriceMyr: Number(e.target.value),
+                                })
+                              }
+                              className="w-full rounded-lg border border-stone-300 px-3 py-1.5 font-mono text-xs font-bold text-[#113C2D] focus:border-[#113C2D] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        {savings.hasDiscount ? (
+                          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] leading-snug text-emerald-900">
+                            12× Monthly ={" "}
+                            <span className="font-mono font-semibold">
+                              RM {savings.fullAnnualPrice}
+                            </span>{" "}
+                            → ~RM {savings.monthlyEquivalentRounded}/mo •{" "}
+                            <strong>
+                              Save RM {savings.savingsMyr} (
+                              {savings.discountPercent}% off)
+                            </strong>
+                          </div>
+                        ) : overFullAnnual ? (
+                          <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] leading-snug text-amber-900">
+                            Yearly price is above 12× monthly — no savings badge
+                            will appear.
+                          </div>
+                        ) : (
+                          <div className="rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-[11px] leading-snug text-stone-600">
+                            No yearly discount set — yearly bills at 12× monthly
+                            (RM {savings.fullAnnualPrice}/yr).
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     <div>
                       <label className="mb-1 block text-[11px] font-medium text-stone-600">
@@ -938,7 +1019,8 @@ export default function PlatformAdminPage() {
                     {savingPlanId === plan.id ? "Saving..." : "Save Package"}
                   </button>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>

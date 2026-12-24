@@ -98,3 +98,59 @@ export function getSubscriptionHealth(shop: {
   if (diff <= 7 * 86_400_000) return "expiring_soon";
   return "active";
 }
+
+export type BillingCycle = "monthly" | "yearly";
+
+export interface YearlySavingsInfo {
+  fullAnnualPrice: number;
+  effectiveYearlyPrice: number;
+  savingsMyr: number;
+  discountPercent: number;
+  monthlyEquivalent: number;
+  monthlyEquivalentRounded: number;
+  hasDiscount: boolean;
+}
+
+export function computeYearlySavings(
+  monthlyPrice: number,
+  yearlyPrice: number
+): YearlySavingsInfo {
+  const fullAnnualPrice = Math.max(0, Math.round(monthlyPrice * 12));
+  const effectiveYearlyPrice =
+    yearlyPrice > 0 ? Math.round(yearlyPrice) : fullAnnualPrice;
+  const savingsMyr = Math.max(0, fullAnnualPrice - effectiveYearlyPrice);
+  const discountPercent =
+    fullAnnualPrice > 0 && savingsMyr > 0
+      ? Math.round((savingsMyr / fullAnnualPrice) * 100)
+      : 0;
+  const monthlyEquivalent =
+    effectiveYearlyPrice > 0
+      ? Number((effectiveYearlyPrice / 12).toFixed(2))
+      : 0;
+  const monthlyEquivalentRounded = Math.round(monthlyEquivalent);
+  const hasDiscount =
+    monthlyPrice > 0 && effectiveYearlyPrice > 0 && savingsMyr > 0;
+  return {
+    fullAnnualPrice,
+    effectiveYearlyPrice,
+    savingsMyr,
+    discountPercent,
+    monthlyEquivalent,
+    monthlyEquivalentRounded,
+    hasDiscount,
+  };
+}
+
+export function getMaxYearlyDiscountPercent(
+  plans: Array<{ id: string; priceMyr: number; yearlyPriceMyr?: number }>
+): number {
+  let max = 0;
+  for (const p of plans) {
+    if (p.id === "trial") continue;
+    const info = computeYearlySavings(p.priceMyr, p.yearlyPriceMyr ?? 0);
+    if (info.hasDiscount && info.discountPercent > max) {
+      max = info.discountPercent;
+    }
+  }
+  return max;
+}

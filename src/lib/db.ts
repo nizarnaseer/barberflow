@@ -58,7 +58,7 @@ function getClient(): Client {
   return globalForDb.__libsqlClient;
 }
 
-const SCHEMA_VERSION = "2026-12-25-v6";
+const SCHEMA_VERSION = "2026-12-25-v7";
 
 async function getDb(): Promise<Client> {
   const client = getClient();
@@ -196,6 +196,7 @@ async function initSchema(db: Client): Promise<void> {
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       price_myr REAL NOT NULL,
+      yearly_price_myr REAL NOT NULL DEFAULT 0,
       description TEXT NOT NULL,
       features_json TEXT NOT NULL,
       highlight INTEGER NOT NULL DEFAULT 0,
@@ -253,12 +254,25 @@ async function initSchema(db: Client): Promise<void> {
     ["loyalty_stamps_required", "INTEGER NOT NULL DEFAULT 5"],
     ["loyalty_reward_label", "TEXT NOT NULL DEFAULT 'RM 10 Off Your Next Cut'"],
     ["loyalty_discount_amount", "REAL NOT NULL DEFAULT 10"],
+    ["terms_accepted_at", "INTEGER"],
+    ["owner_marketing_opt_in", "INTEGER NOT NULL DEFAULT 0"],
   ];
   for (const [col, def] of shopAdditions) {
     if (!existingShopCols.has(col)) {
       await db.execute(`ALTER TABLE shops ADD COLUMN ${col} ${def}`);
     }
   }
+
+  const planColsRes = await db.execute("PRAGMA table_info(saas_plans)");
+  const existingPlanCols = new Set(planColsRes.rows.map((r) => String(r.name)));
+  if (!existingPlanCols.has("yearly_price_myr")) {
+    await db.execute(
+      "ALTER TABLE saas_plans ADD COLUMN yearly_price_myr REAL NOT NULL DEFAULT 0"
+    );
+  }
+  await db.execute(
+    "UPDATE saas_plans SET yearly_price_myr = ROUND(price_myr * 10) WHERE id != 'trial' AND yearly_price_myr = 0 AND price_myr > 0"
+  );
 
   const bookingColsRes = await db.execute("PRAGMA table_info(bookings)");
   const existingBookingCols = new Set(
@@ -981,6 +995,8 @@ export async function createShop(input: {
   plan?: "trial" | "starter" | "pro" | "enterprise";
   adminPin?: string;
   barberNames?: string[];
+  termsAccepted?: boolean;
+  marketingOptIn?: boolean;
 }): Promise<ShopSettings> {
   const db = await getDb();
   const cleanSlug = input.slug
@@ -1094,8 +1110,8 @@ export async function createShop(input: {
   const res = await db.execute({
     sql: `INSERT INTO shops (
       slug, name, tagline, logo_url, owner_name, phone, email, ssm_name, ssm_number, address,
-      currency, default_duration_min, open_hours, open_time, close_time, plan, subscription_status, trial_ends_at, next_billing_at, admin_pin, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      currency, default_duration_min, open_hours, open_time, close_time, plan, subscription_status, trial_ends_at, next_billing_at, admin_pin, terms_accepted_at, owner_marketing_opt_in, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       cleanSlug,
       input.shopName.trim(),
@@ -1117,6 +1133,8 @@ export async function createShop(input: {
       trialEndsAt,
       inheritedNextBillingAt,
       (input.adminPin ?? "1234").trim(),
+      input.termsAccepted ? now : null,
+      input.marketingOptIn ? 1 : 0,
       now,
     ],
   });
@@ -2605,14 +2623,16 @@ export async function verifyShopPin(
 
 export async function activateShopSubscription(
   slug: string,
-  newPlan?: "starter" | "pro" | "enterprise"
+  newPlan?: "starter" | "pro" | "enterprise",
+  billingCycle: "monthly" | "yearly" = "monthly"
 ): Promise<void> {
   const db = await getDb();
   const shopRow = await getShopRowBySlug(slug);
   const currentNext =
     shopRow.next_billing_at != null ? Number(shopRow.next_billing_at) : 0;
   const baseTime = Math.max(Date.now(), currentNext);
-  const nextBillingAt = baseTime + 30 * 86_400_000;
+  const durationDays = billingCycle === "yearly" ? 365 : 30;
+  const nextBillingAt = baseTime + durationDays * 86_400_000;
 
   const effectivePlan =
     newPlan && ["starter", "pro", "enterprise"].includes(newPlan)
@@ -2840,6 +2860,7 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
     id: "trial",
     name: "7-Day Free Trial",
     priceMyr: 0,
+    yearlyPriceMyr: 0,
     description:
       "Try all Pro features free for 7 days — no payment required upfront.",
     features: [
@@ -2854,6 +2875,7 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
     id: "starter",
     name: "Starter",
     priceMyr: 49,
+    yearlyPriceMyr: 490,
     description: "Essential walk-in queue for independent 1–3 chair shops.",
     features: [
       "Dedicated QR walk-in check-in page",
@@ -2867,6 +2889,7 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
     id: "pro",
     name: "Pro",
     priceMyr: 99,
+    yearlyPriceMyr: 990,
     description:
       "Full barbershop suite for busy shops — run on your own devices.",
     features: [
@@ -2881,6 +2904,7 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
     id: "enterprise",
     name: "Enterprise",
     priceMyr: 199,
+    yearlyPriceMyr: 1990,
     description: "Multi-branch management for growing barbershop groups.",
     features: [
       "Everything included in Pro",
@@ -2926,12 +2950,13 @@ export async function getSaasPlans(): Promise<SaasPlanConfig[]> {
       const p = DEFAULT_SAAS_PLANS[i];
       if (!existingIds.has(p.id)) {
         await db.execute({
-          sql: `INSERT OR IGNORE INTO saas_plans (id, name, price_myr, description, features_json, highlight, sort_order)
-                VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          sql: `INSERT OR IGNORE INTO saas_plans (id, name, price_myr, yearly_price_myr, description, features_json, highlight, sort_order)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           args: [
             p.id,
             p.name,
             p.priceMyr,
+            p.yearlyPriceMyr,
             p.description,
             JSON.stringify(p.features),
             p.highlight ? 1 : 0,
@@ -2954,6 +2979,7 @@ export async function getSaasPlans(): Promise<SaasPlanConfig[]> {
         id: String(r.id) as SaasPlanConfig["id"],
         name: String(r.name),
         priceMyr: Number(r.price_myr),
+        yearlyPriceMyr: Number(r.yearly_price_myr ?? 0),
         description: String(r.description ?? ""),
         features,
         highlight: Boolean(r.highlight),
@@ -2972,6 +2998,7 @@ export async function getSaasPlans(): Promise<SaasPlanConfig[]> {
       id: String(r.id) as SaasPlanConfig["id"],
       name: String(r.name),
       priceMyr: Number(r.price_myr),
+      yearlyPriceMyr: Number(r.yearly_price_myr ?? 0),
       description: String(r.description ?? ""),
       features,
       highlight: Boolean(r.highlight),
@@ -2990,11 +3017,12 @@ export async function upsertSaasPlan(plan: SaasPlanConfig): Promise<SaasPlanConf
           ? 2
           : 3;
   await db.execute({
-    sql: `INSERT INTO saas_plans (id, name, price_myr, description, features_json, highlight, sort_order)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
+    sql: `INSERT INTO saas_plans (id, name, price_myr, yearly_price_myr, description, features_json, highlight, sort_order)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             price_myr = excluded.price_myr,
+            yearly_price_myr = excluded.yearly_price_myr,
             description = excluded.description,
             features_json = excluded.features_json,
             highlight = excluded.highlight`,
@@ -3002,6 +3030,7 @@ export async function upsertSaasPlan(plan: SaasPlanConfig): Promise<SaasPlanConf
       plan.id,
       plan.name.trim(),
       Math.max(0, Number(plan.priceMyr) || 0),
+      plan.id === "trial" ? 0 : Math.max(0, Number(plan.yearlyPriceMyr) || 0),
       plan.description.trim(),
       JSON.stringify(plan.features.filter(Boolean)),
       plan.highlight ? 1 : 0,

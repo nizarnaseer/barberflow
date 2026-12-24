@@ -16,18 +16,24 @@ import {
 } from "lucide-react";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/lib/i18n";
+import {
+  computeYearlySavings,
+  getMaxYearlyDiscountPercent,
+  type BillingCycle,
+} from "@/lib/plans";
 import type { SaasPlanConfig, ShopSummary } from "@/lib/types";
 
 export default function HomePage() {
   const { lang, t } = useLanguage();
   const [shops, setShops] = useState<ShopSummary[]>([]);
   const [showActiveShops, setShowActiveShops] = useState(false);
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [plans, setPlans] = useState<
     {
       id: string;
       name: string;
-      price: string;
-      period: string;
+      priceMyr: number;
+      yearlyPriceMyr: number;
       desc: string;
       features: string[];
       highlight: boolean;
@@ -36,8 +42,8 @@ export default function HomePage() {
     {
       id: "trial",
       name: "7-Day Free Trial",
-      price: "RM 0",
-      period: "/ 7 days",
+      priceMyr: 0,
+      yearlyPriceMyr: 0,
       desc: "Try all Pro features free for 7 days — no payment required upfront.",
       features: [
         "All Pro features free for 7 days",
@@ -50,8 +56,8 @@ export default function HomePage() {
     {
       id: "starter",
       name: "Starter",
-      price: "RM 49",
-      period: "/mo",
+      priceMyr: 49,
+      yearlyPriceMyr: 490,
       desc: "Essential walk-in queue for independent 1–3 chair shops.",
       features: [
         "Dedicated QR walk-in check-in page",
@@ -64,8 +70,8 @@ export default function HomePage() {
     {
       id: "pro",
       name: "Pro",
-      price: "RM 99",
-      period: "/mo",
+      priceMyr: 99,
+      yearlyPriceMyr: 990,
       desc: "Full barbershop suite for busy shops — run on your own devices.",
       features: [
         "Unlimited barbers & services",
@@ -78,8 +84,8 @@ export default function HomePage() {
     {
       id: "enterprise",
       name: "Enterprise",
-      price: "RM 199",
-      period: "/mo",
+      priceMyr: 199,
+      yearlyPriceMyr: 1990,
       desc: "Multi-branch management for growing barbershop groups.",
       features: [
         "Everything included in Pro",
@@ -102,8 +108,8 @@ export default function HomePage() {
             (d.plans as SaasPlanConfig[]).map((p) => ({
               id: p.id,
               name: p.name,
-              price: `RM ${p.priceMyr}`,
-              period: p.id === "trial" ? "/ 7 days" : "/mo",
+              priceMyr: Number(p.priceMyr ?? 0),
+              yearlyPriceMyr: Number(p.yearlyPriceMyr ?? 0),
               desc: p.description,
               features: p.features,
               highlight: p.highlight,
@@ -783,28 +789,79 @@ export default function HomePage() {
 
         {/* Pricing */}
         <section id="pricing" className="space-y-8">
-          <div className="border-b border-stone-200 pb-4">
-            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
-              {t("Simple Monthly Plans", "Pelan Bulanan Ringkas")}
+          <div className="flex flex-col items-start justify-between gap-4 border-b border-stone-200 pb-5 sm:flex-row sm:items-end">
+            <div>
+              <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
+                {t("Simple Monthly & Yearly Plans", "Pelan Bulanan & Tahunan Ringkas")}
+              </div>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight text-stone-900">
+                {t("Transparent Pricing Plans", "Pelan Harga Telus")}
+              </h2>
+              <p className="mt-1 text-xs text-stone-500">
+                {t(
+                  "No iPad, TV, or special hardware supplied. Run on any phone, tablet, laptop, or Smart TV browser you already own.",
+                  "Tiada iPad, TV atau perkakasan khas dibekalkan. Guna telefon, tablet, laptop atau Smart TV sedia ada anda."
+                )}
+              </p>
             </div>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-stone-900">
-              {t("Transparent Monthly Plans", "Pelan Bulanan Telus")}
-            </h2>
-            <p className="mt-1 text-xs text-stone-500">
-              {t(
-                "No iPad, TV, or special hardware supplied. Run on any phone, tablet, laptop, or Smart TV browser you already own.",
-                "Tiada iPad, TV atau perkakasan khas dibekalkan. Guna telefon, tablet, laptop atau Smart TV sedia ada anda."
-              )}
-            </p>
+
+            {(() => {
+              const maxDiscount = getMaxYearlyDiscountPercent(plans);
+              return (
+                <div className="inline-flex shrink-0 items-center rounded-full border border-stone-200 bg-stone-100 p-1 text-xs font-semibold shadow-xs">
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle("monthly")}
+                    className={`rounded-full px-4 py-1.5 transition ${
+                      billingCycle === "monthly"
+                        ? "bg-white text-stone-900 shadow-xs"
+                        : "text-stone-500 hover:text-stone-800"
+                    }`}
+                  >
+                    {t("Monthly", "Bulanan")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillingCycle("yearly")}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 transition ${
+                      billingCycle === "yearly"
+                        ? "bg-[#113C2D] text-white shadow-xs"
+                        : "text-stone-500 hover:text-stone-800"
+                    }`}
+                  >
+                    {t("Yearly", "Tahunan")}
+                    {maxDiscount > 0 && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          billingCycle === "yearly"
+                            ? "bg-emerald-400 text-[#0C2C21]"
+                            : "bg-emerald-100 text-emerald-800"
+                        }`}
+                      >
+                        {t(`Save up to ${maxDiscount}%`, `Jimat hingga ${maxDiscount}%`)}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-            {plans.map((plan) => (
+            {plans.map((plan) => {
+              const isTrial = plan.id === "trial";
+              const savings = computeYearlySavings(
+                plan.priceMyr,
+                plan.yearlyPriceMyr
+              );
+              const showYearly = !isTrial && billingCycle === "yearly";
+
+              return (
               <div
                 key={plan.id}
                 className={`flex flex-col justify-between rounded-xl border p-6 ${
                   plan.highlight
-                    ? "border-[#113C2D] bg-white shadow-sm"
+                    ? "border-[#113C2D] bg-white shadow-sm ring-1 ring-[#113C2D]/10"
                     : "border-stone-200 bg-white"
                 }`}
               >
@@ -819,14 +876,90 @@ export default function HomePage() {
                       </span>
                     )}
                   </div>
-                  <div className="mt-3 flex items-baseline gap-1">
-                    <span className="text-3xl font-bold tracking-tight tabular-nums text-stone-900">
-                      {plan.price}
-                    </span>
-                    <span className="text-xs text-stone-500">
-                      {planPeriodLabel(plan.id)}
-                    </span>
+
+                  <div className="mt-3 min-h-[76px]">
+                    {isTrial ? (
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-3xl font-bold tracking-tight tabular-nums text-stone-900">
+                          RM {plan.priceMyr}
+                        </span>
+                        <span className="text-xs text-stone-500">
+                          {planPeriodLabel(plan.id)}
+                        </span>
+                      </div>
+                    ) : showYearly ? (
+                      <div className="space-y-1.5">
+                        {savings.hasDiscount && (
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="font-mono text-stone-400 line-through">
+                              RM {savings.fullAnnualPrice}
+                            </span>
+                            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                              {t(
+                                `SAVE ${savings.discountPercent}%`,
+                                `JIMAT ${savings.discountPercent}%`
+                              )}
+                            </span>
+                          </div>
+                        )}
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-3xl font-bold tracking-tight tabular-nums text-stone-900">
+                            RM {savings.effectiveYearlyPrice}
+                          </span>
+                          <span className="text-xs text-stone-500">
+                            {t("/yr", "/thn")}
+                          </span>
+                        </div>
+                        {savings.hasDiscount ? (
+                          <div className="inline-flex rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800">
+                            ≈ RM {savings.monthlyEquivalentRounded}
+                            {t("/mo", "/bln")} •{" "}
+                            {t(
+                              `Save RM ${savings.savingsMyr}`,
+                              `Jimat RM ${savings.savingsMyr}`
+                            )}
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-stone-500">
+                            ≈ RM {savings.monthlyEquivalentRounded}
+                            {t("/mo", "/bln")}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-3xl font-bold tracking-tight tabular-nums text-stone-900">
+                            RM {plan.priceMyr}
+                          </span>
+                          <span className="text-xs text-stone-500">
+                            {planPeriodLabel(plan.id)}
+                          </span>
+                        </div>
+                        {savings.hasDiscount && (
+                          <button
+                            type="button"
+                            onClick={() => setBillingCycle("yearly")}
+                            className="w-full rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-left text-[11px] leading-snug text-emerald-900 transition hover:bg-emerald-100/70"
+                          >
+                            {t("Yearly is", "Tahunan cuma")}{" "}
+                            <strong className="font-mono">
+                              RM {savings.effectiveYearlyPrice}
+                            </strong>{" "}
+                            (~RM {savings.monthlyEquivalentRounded}
+                            {t("/mo", "/bln")}),{" "}
+                            <strong>
+                              {t(
+                                `save RM ${savings.savingsMyr}`,
+                                `jimat RM ${savings.savingsMyr}`
+                              )}
+                            </strong>
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
+
                   <p className="mt-2 text-xs leading-relaxed text-stone-500">
                     {plan.desc}
                   </p>
@@ -845,7 +978,7 @@ export default function HomePage() {
                 </div>
 
                 <Link
-                  href={`/onboarding?plan=${plan.id}`}
+                  href={`/onboarding?plan=${plan.id}${!isTrial ? `&cycle=${billingCycle}` : ""}`}
                   className={`mt-6 inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-xs font-semibold transition ${
                     plan.highlight
                       ? "bg-[#113C2D] text-white hover:bg-[#0C2C21]"
@@ -857,7 +990,8 @@ export default function HomePage() {
                     : `${t("Select", "Pilih")} ${plan.name}`}
                 </Link>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Package Comparison Table */}
@@ -885,9 +1019,9 @@ export default function HomePage() {
                     [
                       t("Duration / Billing", "Tempoh / Bil"),
                       t("7 Days Free", "7 Hari Percuma"),
-                      t("Monthly", "Bulanan"),
-                      t("Monthly", "Bulanan"),
-                      t("Monthly", "Bulanan"),
+                      t("Monthly / Yearly", "Bulanan / Tahunan"),
+                      t("Monthly / Yearly", "Bulanan / Tahunan"),
+                      t("Monthly / Yearly", "Bulanan / Tahunan"),
                     ],
                     [
                       t("Active Barbers", "Barber Aktif"),
@@ -1246,17 +1380,31 @@ export default function HomePage() {
       </main>
 
       <footer className="border-t border-stone-200 bg-white py-6">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs text-stone-500 sm:flex-row sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-xs text-stone-500 sm:flex-row sm:px-6">
           <span>
             © {new Date().getFullYear()} www.barbers.com.my.{" "}
             {t("All rights reserved.", "Hak cipta terpelihara.")}
           </span>
-          <a
-            href="mailto:barbersinfosys@gmail.com"
-            className="font-medium text-stone-600 transition hover:text-[#113C2D]"
-          >
-            {t("Support", "Sokongan")}: barbersinfosys@gmail.com
-          </a>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Link
+              href="/terms"
+              className="font-medium text-stone-600 transition hover:text-[#113C2D]"
+            >
+              {t("Terms of Service", "Terma Perkhidmatan")}
+            </Link>
+            <Link
+              href="/privacy"
+              className="font-medium text-stone-600 transition hover:text-[#113C2D]"
+            >
+              {t("Privacy Notice", "Notis Privasi")}
+            </Link>
+            <a
+              href="mailto:barbersinfosys@gmail.com"
+              className="font-medium text-stone-600 transition hover:text-[#113C2D]"
+            >
+              {t("Support", "Sokongan")}: barbersinfosys@gmail.com
+            </a>
+          </div>
         </div>
       </footer>
     </div>
