@@ -1,8 +1,10 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  Building2,
   CheckCircle2,
   Clock,
   Minus,
@@ -56,7 +58,14 @@ import type {
   ServiceUpsell,
 } from "@/lib/types";
 
-type AdminTab = "floor" | "music" | "services" | "customers" | "reports" | "barbers";
+type AdminTab =
+  | "floor"
+  | "music"
+  | "services"
+  | "customers"
+  | "reports"
+  | "branches"
+  | "barbers";
 
 export default function TenantAdminPage({
   params,
@@ -64,6 +73,7 @@ export default function TenantAdminPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
+  const router = useRouter();
   const { state, loading, notFound, connected, refresh, applyState } =
     useLiveShopState(slug);
   const [tab, setTab] = useState<AdminTab>("floor");
@@ -138,6 +148,16 @@ export default function TenantAdminPage({
   const [editUpsellCategory, setEditUpsellCategory] = useState("All");
   const [editUpsellPitch, setEditUpsellPitch] = useState("");
   const [upsellSaving, setUpsellSaving] = useState(false);
+
+  const [branchName, setBranchName] = useState("");
+  const [branchSlug, setBranchSlug] = useState("");
+  const [branchSlugTouched, setBranchSlugTouched] = useState(false);
+  const [branchAddress, setBranchAddress] = useState("");
+  const [branchPhone, setBranchPhone] = useState("");
+  const [branchOpenTime, setBranchOpenTime] = useState("10:00");
+  const [branchCloseTime, setBranchCloseTime] = useState("22:00");
+  const [branchBarbers, setBranchBarbers] = useState("Aiman, Hakim");
+  const [branchSaving, setBranchSaving] = useState(false);
 
   const [shopNameInput, setShopNameInput] = useState<string | null>(null);
   const [defaultDurInput, setDefaultDurInput] = useState<string | null>(null);
@@ -1033,9 +1053,28 @@ export default function TenantAdminPage({
 
         <div className="flex flex-col justify-between gap-4 border-b border-stone-200 pb-5 sm:flex-row sm:items-center">
           <div>
-            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
-              Operations Console • {settings.plan.toUpperCase()} (
-              {settings.subscriptionStatus})
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
+                Operations Console • {settings.plan.toUpperCase()} (
+                {settings.subscriptionStatus})
+              </div>
+              {settings.plan === "enterprise" &&
+                (state.branches ?? []).length > 1 && (
+                  <select
+                    aria-label="Switch branch"
+                    value={slug}
+                    onChange={(e) =>
+                      router.push(`/s/${e.target.value}/admin`)
+                    }
+                    className="rounded-md border border-stone-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#113C2D] focus:border-[#113C2D] focus:outline-none"
+                  >
+                    {(state.branches ?? []).map((b) => (
+                      <option key={b.slug} value={b.slug}>
+                        {b.shopName} (/s/{b.slug})
+                      </option>
+                    ))}
+                  </select>
+                )}
             </div>
             <h1 className="mt-0.5 text-xl font-semibold text-stone-900">
               Floor, Services &amp; Settings
@@ -1105,6 +1144,20 @@ export default function TenantAdminPage({
               <Trophy className="h-3.5 w-3.5" />
               Sales &amp; Ranking
             </button>
+            {settings.plan === "enterprise" && (
+              <button
+                type="button"
+                onClick={() => setTab("branches")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+                  tab === "branches"
+                    ? "bg-[#113C2D] text-white"
+                    : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                }`}
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                Branches ({Math.max(1, (state.branches ?? []).length)}/5)
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setTab("barbers")}
@@ -2431,6 +2484,110 @@ export default function TenantAdminPage({
                 </div>
               </div>
 
+              {settings.plan === "enterprise" &&
+                (state.branches ?? []).length > 1 && (() => {
+                  const allBranches = state.branches ?? [];
+                  const totalToday = allBranches.reduce(
+                    (s, b) => s + b.todayRevenue,
+                    0
+                  );
+                  const totalTodayCuts = allBranches.reduce(
+                    (s, b) => s + b.todayPaidCount,
+                    0
+                  );
+                  const totalMonth = allBranches.reduce(
+                    (s, b) => s + b.monthRevenue,
+                    0
+                  );
+                  const totalMonthCuts = allBranches.reduce(
+                    (s, b) => s + b.monthPaidCount,
+                    0
+                  );
+                  return (
+                    <div className="rounded-xl border border-[#113C2D]/20 bg-white p-5 shadow-xs">
+                      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                        <div>
+                          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#113C2D]">
+                            <Building2 className="h-3.5 w-3.5" />
+                            Enterprise Combined Revenue ({allBranches.length}{" "}
+                            Branches)
+                          </div>
+                          <p className="mt-0.5 text-xs text-stone-500">
+                            Grand total across all branches under SSM{" "}
+                            {settings.ssmNumber || "—"}.
+                          </p>
+                        </div>
+                        <div className="flex gap-4 text-right font-mono text-xs tabular-nums">
+                          <div>
+                            <div className="text-[10px] uppercase text-stone-500">
+                              All Today
+                            </div>
+                            <div className="text-sm font-bold text-[#113C2D]">
+                              {settings.currency} {totalToday.toFixed(2)} (
+                              {totalTodayCuts})
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] uppercase text-stone-500">
+                              All Month
+                            </div>
+                            <div className="text-sm font-bold text-[#113C2D]">
+                              {settings.currency} {totalMonth.toFixed(2)} (
+                              {totalMonthCuts})
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-4 overflow-x-auto border-t border-stone-100 pt-3">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                              <th className="pb-2">Branch</th>
+                              <th className="pb-2">Today</th>
+                              <th className="pb-2">This Month</th>
+                              <th className="pb-2">Queued</th>
+                              <th className="pb-2 text-right">Open</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-stone-100">
+                            {allBranches.map((b) => (
+                              <tr key={b.slug}>
+                                <td className="py-2 font-medium text-stone-900">
+                                  {b.shopName}
+                                  {b.slug === slug && (
+                                    <span className="ml-1.5 rounded bg-[#113C2D]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#113C2D]">
+                                      Current
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2 font-mono tabular-nums text-stone-700">
+                                  {settings.currency}{" "}
+                                  {b.todayRevenue.toFixed(2)}
+                                </td>
+                                <td className="py-2 font-mono tabular-nums font-semibold text-stone-900">
+                                  {settings.currency}{" "}
+                                  {b.monthRevenue.toFixed(2)}
+                                </td>
+                                <td className="py-2 tabular-nums text-stone-600">
+                                  {b.queueCount}
+                                </td>
+                                <td className="py-2 text-right">
+                                  <Link
+                                    href={`/s/${b.slug}/admin`}
+                                    className="font-semibold text-[#113C2D] hover:underline"
+                                  >
+                                    Console →
+                                  </Link>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                })()}
+
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
                   <div className="flex items-center justify-between">
@@ -2803,6 +2960,378 @@ export default function TenantAdminPage({
                       );
                     })}
                   </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+
+        {tab === "branches" && settings.plan === "enterprise" && !ownerUnlocked && (
+          <div className="mx-auto max-w-md rounded-xl border border-stone-200 bg-white p-6 shadow-xs">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#113C2D] text-white">
+                <Lock className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-stone-900">
+                  Owner Access Required
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Only the shop owner can manage Enterprise branches.
+                </p>
+              </div>
+            </div>
+            <form onSubmit={handleUnlockOwner} className="space-y-3">
+              <input
+                type="password"
+                inputMode="numeric"
+                required
+                value={ownerPinGateInput}
+                onChange={(e) => setOwnerPinGateInput(e.target.value)}
+                placeholder={
+                  slug === "crown-blade"
+                    ? "Enter Owner PIN (demo: 0000)"
+                    : "Enter Owner PIN"
+                }
+                className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2 text-center font-mono text-base tracking-[0.25em] text-stone-900 focus:border-[#113C2D] focus:outline-none"
+              />
+              {ownerPinError && (
+                <div className="text-center text-xs text-rose-600">
+                  {ownerPinError}
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={verifyingOwnerPin}
+                className="w-full rounded-lg bg-[#113C2D] py-2 text-xs font-semibold text-white hover:bg-[#0C2C21] disabled:opacity-50"
+              >
+                {verifyingOwnerPin ? "Verifying..." : "Unlock Branches"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {tab === "branches" && settings.plan === "enterprise" && ownerUnlocked && (() => {
+          const allBranches =
+            (state.branches ?? []).length > 0
+              ? state.branches
+              : [
+                  {
+                    id: settings.id,
+                    slug: settings.slug,
+                    shopName: settings.shopName,
+                    address: settings.address,
+                    openHours: settings.openHours,
+                    barberCount: barbers.length,
+                    queueCount: queue.length,
+                    todayRevenue,
+                    todayPaidCount,
+                    monthRevenue,
+                    monthPaidCount,
+                  },
+                ];
+          const atLimit = allBranches.length >= 5;
+          return (
+            <div className="space-y-6">
+              <div className="flex flex-col justify-between gap-3 rounded-xl border border-stone-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#113C2D]">
+                    <Building2 className="h-3.5 w-3.5" />
+                    Enterprise Multi-Branch Hub
+                  </div>
+                  <h2 className="mt-1 text-base font-bold text-stone-900">
+                    Branches Used: {allBranches.length} / 5
+                  </h2>
+                  <p className="mt-0.5 text-xs text-stone-500">
+                    All branches (up to 5 under SSM{" "}
+                    <span className="font-mono font-semibold text-stone-700">
+                      {settings.ssmNumber || "—"}
+                    </span>
+                    ) share your single RM 199/mo Enterprise subscription — no
+                    extra charge per branch.
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${
+                    atLimit
+                      ? "border-amber-200 bg-amber-50 text-amber-800"
+                      : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  {atLimit
+                    ? "5 / 5 Maximum Reached"
+                    : `${5 - allBranches.length} branch slot${5 - allBranches.length === 1 ? "" : "s"} left`}
+                </span>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                {allBranches.map((b) => (
+                  <div
+                    key={b.slug}
+                    className={`flex flex-col justify-between rounded-xl border bg-white p-5 shadow-xs ${
+                      b.slug === slug
+                        ? "border-[#113C2D]/40 ring-1 ring-[#113C2D]/10"
+                        : "border-stone-200"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-sm font-bold text-stone-900">
+                              {b.shopName}
+                            </h3>
+                            {b.slug === slug && (
+                              <span className="rounded bg-[#113C2D]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#113C2D]">
+                                Current Branch
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 font-mono text-[11px] text-stone-500">
+                            /s/{b.slug} • {b.openHours}
+                          </div>
+                        </div>
+                        <div className="text-right text-[11px] tabular-nums text-stone-500">
+                          <div>{b.barberCount} barbers</div>
+                          <div>{b.queueCount} queued</div>
+                        </div>
+                      </div>
+                      {b.address && (
+                        <p className="mt-2 text-xs text-stone-600">
+                          {b.address}
+                        </p>
+                      )}
+                      <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg border border-stone-100 bg-stone-50 p-3 text-xs">
+                        <div>
+                          <div className="text-[10px] uppercase tracking-wider text-stone-500">
+                            Today
+                          </div>
+                          <div className="mt-0.5 font-mono font-bold tabular-nums text-stone-900">
+                            {settings.currency} {b.todayRevenue.toFixed(2)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase tracking-wider text-stone-500">
+                            This Month
+                          </div>
+                          <div className="mt-0.5 font-mono font-bold tabular-nums text-[#113C2D]">
+                            {settings.currency} {b.monthRevenue.toFixed(2)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-3">
+                      <Link
+                        href={`/s/${b.slug}/admin`}
+                        className="rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+                      >
+                        Open Console
+                      </Link>
+                      <Link
+                        href={`/s/${b.slug}`}
+                        className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                      >
+                        Check-In Page
+                      </Link>
+                      <Link
+                        href={`/s/${b.slug}/display`}
+                        className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                      >
+                        TV Board
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs">
+                <h3 className="text-sm font-semibold text-stone-900">
+                  Add New Branch
+                </h3>
+                {atLimit ? (
+                  <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                    Maximum 5 / 5 branches reached under SSM{" "}
+                    {settings.ssmNumber}. Contact{" "}
+                    <a
+                      href="mailto:barbersinfosys@gmail.com"
+                      className="font-semibold underline"
+                    >
+                      barbersinfosys@gmail.com
+                    </a>{" "}
+                    if you need additional locations.
+                  </p>
+                ) : (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setBranchSaving(true);
+                      setError(null);
+                      try {
+                        const res = await fetch(`/api/s/${slug}/branches`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            shopName: branchName.trim(),
+                            slug: branchSlug.trim(),
+                            address: branchAddress.trim(),
+                            phone: branchPhone.trim() || undefined,
+                            openTime: branchOpenTime,
+                            closeTime: branchCloseTime,
+                            barberNames: branchBarbers
+                              .split(",")
+                              .map((s) => s.trim())
+                              .filter(Boolean),
+                          }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) {
+                          setError(data.error ?? "Failed to create branch.");
+                          return;
+                        }
+                        if (data.state) applyState(data.state);
+                        else await refresh();
+                        showToast(
+                          `Branch created! Live at /s/${data.branch?.slug ?? branchSlug}`
+                        );
+                        setBranchName("");
+                        setBranchSlug("");
+                        setBranchSlugTouched(false);
+                        setBranchAddress("");
+                        setBranchPhone("");
+                        setBranchBarbers("Aiman, Hakim");
+                      } catch {
+                        setError("Network error while creating branch.");
+                      } finally {
+                        setBranchSaving(false);
+                      }
+                    }}
+                    className="mt-4 space-y-4"
+                  >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                          Branch Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={branchName}
+                          onChange={(e) => {
+                            setBranchName(e.target.value);
+                            if (!branchSlugTouched) {
+                              setBranchSlug(
+                                e.target.value
+                                  .toLowerCase()
+                                  .trim()
+                                  .replace(/[^a-z0-9]+/g, "-")
+                                  .replace(/^-|-$/g, "")
+                              );
+                            }
+                          }}
+                          placeholder="e.g. Crown & Blade Bangsar"
+                          className="h-11 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                          Branch Booking Link *
+                        </label>
+                        <div className="flex h-11 items-center rounded-lg border border-stone-300 bg-white px-3.5 focus-within:border-[#113C2D]">
+                          <span className="shrink-0 font-mono text-xs text-stone-400">
+                            /s/
+                          </span>
+                          <input
+                            type="text"
+                            required
+                            value={branchSlug}
+                            onChange={(e) => {
+                              setBranchSlugTouched(true);
+                              setBranchSlug(e.target.value);
+                            }}
+                            placeholder="crown-blade-bangsar"
+                            className="ml-1 h-full w-full bg-transparent font-mono text-sm text-stone-900 placeholder-stone-400 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                        Branch Address *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={branchAddress}
+                        onChange={(e) => setBranchAddress(e.target.value)}
+                        placeholder="e.g. No. 22, Jalan Telawi, Bangsar, 59100 KL"
+                        className="h-11 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                          Branch Phone (Optional)
+                        </label>
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          value={branchPhone}
+                          onChange={(e) =>
+                            setBranchPhone(e.target.value.replace(/[^0-9]/g, ""))
+                          }
+                          placeholder={settings.phone || "0123456789"}
+                          className="h-11 w-full rounded-lg border border-stone-300 bg-white px-3.5 font-mono text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                          Open Time
+                        </label>
+                        <input
+                          type="time"
+                          value={branchOpenTime}
+                          onChange={(e) => setBranchOpenTime(e.target.value)}
+                          className="h-11 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-sm tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                          Close Time
+                        </label>
+                        <input
+                          type="time"
+                          value={branchCloseTime}
+                          onChange={(e) => setBranchCloseTime(e.target.value)}
+                          className="h-11 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-sm tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                        Initial Barbers (comma-separated)
+                      </label>
+                      <input
+                        type="text"
+                        value={branchBarbers}
+                        onChange={(e) => setBranchBarbers(e.target.value)}
+                        placeholder="e.g. Aiman, Hakim"
+                        className="h-11 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={branchSaving}
+                      className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#113C2D] px-5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+                    >
+                      <Plus className="h-4 w-4" />
+                      {branchSaving ? "Creating Branch..." : "Add Branch"}
+                    </button>
+                  </form>
                 )}
               </div>
             </div>

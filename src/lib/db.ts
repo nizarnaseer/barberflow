@@ -20,6 +20,7 @@ import type {
   Booking,
   BookingStatus,
   DailySummaryMetrics,
+  EnterpriseBranchSummary,
   NotificationLog,
   SaasPlanConfig,
   Service,
@@ -1013,14 +1014,39 @@ export async function createShop(input: {
     }
   }
 
-  const subStatus = isTrial ? "active" : "pending";
+  let subStatus = isTrial ? "active" : "pending";
+  let inheritedNextBillingAt: number | null = null;
   const trialEndsAt = isTrial ? now + 7 * 86_400_000 : null;
+
+  if (normalizedSsm && chosenPlan === "enterprise") {
+    const activeEntRes = await db.execute({
+      sql: `SELECT next_billing_at
+            FROM shops
+            WHERE ssm_number != ''
+              AND REPLACE(REPLACE(UPPER(TRIM(ssm_number)), '-', ''), ' ', '') = ?
+              AND plan = 'enterprise'
+              AND subscription_status = 'active'
+            ORDER BY id ASC
+            LIMIT 1`,
+      args: [normalizedSsm],
+    });
+    if (activeEntRes.rows.length > 0) {
+      const nb =
+        activeEntRes.rows[0].next_billing_at != null
+          ? Number(activeEntRes.rows[0].next_billing_at)
+          : null;
+      if (nb == null || nb > now) {
+        subStatus = "active";
+        inheritedNextBillingAt = nb;
+      }
+    }
+  }
 
   const res = await db.execute({
     sql: `INSERT INTO shops (
       slug, name, tagline, logo_url, owner_name, phone, email, ssm_name, ssm_number, address,
-      currency, default_duration_min, open_hours, open_time, close_time, plan, subscription_status, trial_ends_at, admin_pin, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      currency, default_duration_min, open_hours, open_time, close_time, plan, subscription_status, trial_ends_at, next_billing_at, admin_pin, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       cleanSlug,
       input.shopName.trim(),
@@ -1040,6 +1066,7 @@ export async function createShop(input: {
       chosenPlan,
       subStatus,
       trialEndsAt,
+      inheritedNextBillingAt,
       (input.adminPin ?? "1234").trim(),
       now,
     ],
@@ -1054,6 +1081,177 @@ export async function createShop(input: {
       : ["Barber 1", "Barber 2"];
   const barbersToCreate = rawBarbersToCreate.slice(0, getMaxBarbers(chosenPlan));
 
+  const colors = ["#D4A853", "#38BDF8", "#A78BFA", "#34D399", "#FB7185"];
+  for (let i = 0; i < barbersToCreate.length; i++) {
+    await db.execute({
+      sql: "INSERT INTO barbers (shop_id, name, specialty, avatar_color, is_on_duty) VALUES (?, ?, 'Master Barber', ?, 1)",
+      args: [shopId, barbersToCreate[i], colors[i % colors.length]],
+    });
+  }
+
+  return (await getShopState(cleanSlug)).settings;
+}
+
+export async function getBranchesBySsm(
+  ssmNumber: string
+): Promise<EnterpriseBranchSummary[]> {
+  const normalized = normalizeSsmNumber(ssmNumber);
+  if (!normalized) return [];
+  const db = await getDb();
+  const now = Date.now();
+  const mytOffsetMs = 8 * 60 * 60 * 1000;
+  const mytNow = new Date(now + mytOffsetMs);
+  const startOfDayMs =
+    Date.UTC(mytNow.getUTCFullYear(), mytNow.getUTCMonth(), mytNow.getUTCDate()) -
+    mytOffsetMs;
+  const startOfMonthMs =
+    Date.UTC(mytNow.getUTCFullYear(), mytNow.getUTCMonth(), 1) - mytOffsetMs;
+
+  const res = await db.execute({
+    sql: `SELECT s.id, s.slug, s.name, s.address, s.open_hours,
+            (SELECT COUNT(*) FROM barbers b WHERE b.shop_id = s.id) as barber_count,
+            (SELECT COUNT(*) FROM bookings q WHERE q.shop_id = s.id AND q.status = 'waiting') as queue_count,
+            (SELECT COALESCE(SUM(t.total_price), 0) FROM bookings t WHERE t.shop_id = s.id AND t.payment_status = 'paid' AND t.completed_at >= ?) as today_rev,
+            (SELECT COUNT(*) FROM bookings t2 WHERE t2.shop_id = s.id AND t2.payment_status = 'paid' AND t2.completed_at >= ?) as today_cnt,
+            (SELECT COALESCE(SUM(m.total_price), 0) FROM bookings m WHERE m.shop_id = s.id AND m.payment_status = 'paid' AND m.completed_at >= ?) as month_rev,
+            (SELECT COUNT(*) FROM bookings m2 WHERE m2.shop_id = s.id AND m2.payment_status = 'paid' AND m2.completed_at >= ?) as month_cnt
+          FROM shops s
+          WHERE s.ssm_number != ''
+            AND REPLACE(REPLACE(UPPER(TRIM(s.ssm_number)), '-', ''), ' ', '') = ?
+          ORDER BY s.id ASC`,
+    args: [startOfDayMs, startOfDayMs, startOfMonthMs, startOfMonthMs, normalized],
+  });
+
+  return res.rows.map((r) => ({
+    id: Number(r.id),
+    slug: String(r.slug),
+    shopName: String(r.name),
+    address: String(r.address ?? ""),
+    openHours: String(r.open_hours ?? "10:00 AM – 10:00 PM"),
+    barberCount: Number(r.barber_count ?? 0),
+    queueCount: Number(r.queue_count ?? 0),
+    todayRevenue: Number(r.today_rev ?? 0),
+    todayPaidCount: Number(r.today_cnt ?? 0),
+    monthRevenue: Number(r.month_rev ?? 0),
+    monthPaidCount: Number(r.month_cnt ?? 0),
+  }));
+}
+
+export async function createEnterpriseBranch(
+  parentSlug: string,
+  input: {
+    shopName: string;
+    slug: string;
+    address: string;
+    phone?: string;
+    openTime?: string;
+    closeTime?: string;
+    barberNames?: string[];
+  }
+): Promise<ShopSettings> {
+  const db = await getDb();
+  const parentRow = await getShopRowBySlug(parentSlug);
+  assertShopActiveRow(parentSlug, parentRow as unknown as Record<string, unknown>);
+
+  if (
+    String(parentRow.plan) !== "enterprise" ||
+    String(parentRow.subscription_status) !== "active"
+  ) {
+    throw new Error("Adding branches requires an active Enterprise plan.");
+  }
+
+  const parentSsm = String(parentRow.ssm_number ?? "").trim().toUpperCase();
+  const normalizedSsm = normalizeSsmNumber(parentSsm);
+  if (!normalizedSsm) {
+    throw new Error(
+      "Please set your shop's SSM registration number before adding branches."
+    );
+  }
+
+  const existingBranches = await db.execute({
+    sql: `SELECT id FROM shops
+          WHERE ssm_number != ''
+            AND REPLACE(REPLACE(UPPER(TRIM(ssm_number)), '-', ''), ' ', '') = ?`,
+    args: [normalizedSsm],
+  });
+  const maxBranches = getMaxBranchesForPlan("enterprise");
+  if (existingBranches.rows.length >= maxBranches) {
+    throw new Error(
+      `Enterprise plan supports up to ${maxBranches} branches per SSM registration.`
+    );
+  }
+
+  const cleanSlug = input.slug
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-|-$/g, "");
+  if (!cleanSlug || cleanSlug.length < 2) {
+    throw new Error("Branch URL slug must be at least 2 characters.");
+  }
+  const slugCheck = await db.execute({
+    sql: "SELECT id FROM shops WHERE slug = ?",
+    args: [cleanSlug],
+  });
+  if (slugCheck.rows.length > 0) {
+    throw new Error(`The URL "/s/${cleanSlug}" is already taken. Try another.`);
+  }
+
+  const openTime = (input.openTime?.trim() || String(parentRow.open_time ?? "10:00"));
+  const closeTime = (input.closeTime?.trim() || String(parentRow.close_time ?? "22:00"));
+  const openHours = formatOpenHoursRange(openTime, closeTime);
+  const defaultDur = Math.max(
+    5,
+    Math.round(Number(parentRow.default_duration_min ?? 30))
+  );
+  const now = Date.now();
+
+  const res = await db.execute({
+    sql: `INSERT INTO shops (
+      slug, name, tagline, logo_url, duitnow_qr_url, owner_name, phone, email,
+      ssm_name, ssm_number, address, currency, default_duration_min,
+      open_hours, open_time, close_time, plan, subscription_status,
+      next_billing_at, admin_pin, owner_pin, grace_period_min,
+      voice_callout_enabled, upsell_enabled, daily_summary_enabled, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'enterprise', 'active', ?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [
+      cleanSlug,
+      input.shopName.trim(),
+      String(
+        parentRow.tagline ??
+          "Scan QR, pick your service & barber — zero counter wait."
+      ),
+      String(parentRow.logo_url ?? ""),
+      String(parentRow.duitnow_qr_url ?? ""),
+      String(parentRow.owner_name ?? ""),
+      input.phone?.trim() || String(parentRow.phone ?? ""),
+      String(parentRow.email ?? ""),
+      String(parentRow.ssm_name ?? ""),
+      parentSsm,
+      input.address.trim(),
+      String(parentRow.currency ?? "RM"),
+      defaultDur,
+      openHours,
+      openTime,
+      closeTime,
+      parentRow.next_billing_at != null ? Number(parentRow.next_billing_at) : null,
+      String(parentRow.admin_pin ?? "1234"),
+      String(parentRow.owner_pin ?? "0000"),
+      Number(parentRow.grace_period_min ?? 15),
+      Number(parentRow.voice_callout_enabled ?? 0),
+      Number(parentRow.upsell_enabled ?? 0),
+      Number(parentRow.daily_summary_enabled ?? 0),
+      now,
+    ],
+  });
+
+  const shopId = Number(res.lastInsertRowid);
+  await seedDefaultServicesForShop(db, shopId, defaultDur);
+
+  const barbersToCreate =
+    input.barberNames && input.barberNames.length > 0
+      ? input.barberNames.map((n) => n.trim()).filter(Boolean)
+      : ["Barber 1", "Barber 2"];
   const colors = ["#D4A853", "#38BDF8", "#A78BFA", "#34D399", "#FB7185"];
   for (let i = 0; i < barbersToCreate.length; i++) {
     await db.execute({
@@ -1355,10 +1553,16 @@ export async function getShopState(slug: string): Promise<ShopState> {
     createdAt: Number(n.created_at),
   }));
 
+  const branches =
+    settings.plan === "enterprise" && settings.ssmNumber
+      ? await getBranchesBySsm(settings.ssmNumber)
+      : [];
+
   return {
     settings,
     services,
     upsells,
+    branches,
     barbers,
     queue,
     preBookings,
@@ -2155,6 +2359,11 @@ export async function activateShopSubscription(
   const baseTime = Math.max(Date.now(), currentNext);
   const nextBillingAt = baseTime + 30 * 86_400_000;
 
+  const effectivePlan =
+    newPlan && ["starter", "pro", "enterprise"].includes(newPlan)
+      ? newPlan
+      : String(shopRow.plan);
+
   if (newPlan && ["starter", "pro", "enterprise"].includes(newPlan)) {
     await db.execute({
       sql: "UPDATE shops SET subscription_status = 'active', plan = ?, trial_ends_at = NULL, next_billing_at = ?, renewal_reminded_at = NULL WHERE id = ?",
@@ -2164,6 +2373,18 @@ export async function activateShopSubscription(
     await db.execute({
       sql: "UPDATE shops SET subscription_status = 'active', next_billing_at = ?, renewal_reminded_at = NULL WHERE id = ?",
       args: [nextBillingAt, Number(shopRow.id)],
+    });
+  }
+
+  const normalizedSsm = normalizeSsmNumber(String(shopRow.ssm_number ?? ""));
+  if (effectivePlan === "enterprise" && normalizedSsm) {
+    await db.execute({
+      sql: `UPDATE shops
+            SET subscription_status = 'active', plan = 'enterprise', trial_ends_at = NULL,
+                next_billing_at = ?, renewal_reminded_at = NULL
+            WHERE ssm_number != ''
+              AND REPLACE(REPLACE(UPPER(TRIM(ssm_number)), '-', ''), ' ', '') = ?`,
+      args: [nextBillingAt, normalizedSsm],
     });
   }
 }
@@ -2601,6 +2822,16 @@ export async function extendShopBillingByDays(
       sql: "UPDATE shops SET next_billing_at = ?, subscription_status = 'active', renewal_reminded_at = NULL WHERE id = ?",
       args: [nextBilling, Number(shopRow.id)],
     });
+    const normalizedSsm = normalizeSsmNumber(String(shopRow.ssm_number ?? ""));
+    if (String(shopRow.plan) === "enterprise" && normalizedSsm) {
+      await db.execute({
+        sql: `UPDATE shops
+              SET next_billing_at = ?, subscription_status = 'active', renewal_reminded_at = NULL
+              WHERE ssm_number != ''
+                AND REPLACE(REPLACE(UPPER(TRIM(ssm_number)), '-', ''), ' ', '') = ?`,
+        args: [nextBilling, normalizedSsm],
+      });
+    }
   }
 }
 

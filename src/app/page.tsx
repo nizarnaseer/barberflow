@@ -13,7 +13,6 @@ import {
   Search,
   SlidersHorizontal,
   Smartphone,
-  ExternalLink,
 } from "lucide-react";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/lib/i18n";
@@ -23,7 +22,6 @@ export default function HomePage() {
   const { lang, t } = useLanguage();
   const [shops, setShops] = useState<ShopSummary[]>([]);
   const [showActiveShops, setShowActiveShops] = useState(false);
-  const [activePreview, setActivePreview] = useState<string>("checkin");
   const [plans, setPlans] = useState<
     {
       id: string;
@@ -115,53 +113,6 @@ export default function HomePage() {
       })
       .catch(() => {});
   }, []);
-
-  const heroPreviews = [
-    {
-      id: "checkin",
-      label: t("Customer QR Check-In", "Daftar Masuk QR Pelanggan"),
-      url: "www.barbers.com.my/s/crown-blade",
-      href: "/s/crown-blade",
-      image: "/demo/03-checkin.png",
-      caption: t(
-        "Customers scan your door QR or tap your IG bio link — they instantly see which barber is Available, Busy, or Off.",
-        "Pelanggan imbas QR pintu atau klik pautan bio IG — terus nampak barber mana yang Tersedia, Sibuk, atau Tutup."
-      ),
-    },
-    {
-      id: "booking",
-      label: t("Pre-Book & AI Style", "Tempah Slot & Gaya AI"),
-      url: "www.barbers.com.my/s/crown-blade#book-now",
-      href: "/s/crown-blade#book-now",
-      image: "/demo/03b-booking-form.png",
-      caption: t(
-        "Walk-in or book a future slot with conflict protection, automatic WhatsApp reminders, and AI haircut suggestions.",
-        "Walk-in atau tempah slot akan datang dengan sekatan pertindihan, peringatan WhatsApp automatik & cadangan gaya AI."
-      ),
-    },
-    {
-      id: "display",
-      label: t("Lobby TV Queue Board", "Papan Giliran TV Lobi"),
-      url: "www.barbers.com.my/s/crown-blade/display",
-      href: "/s/crown-blade/display",
-      image: "/demo/04-display.png",
-      caption: t(
-        "Open on any Smart TV browser to display Now Serving, Up Next, optional voice call-out, and background YouTube music.",
-        "Buka pada pelayar Smart TV untuk papar Sedang Dilayan, Seterusnya, panggilan suara pilihan & muzik YouTube."
-      ),
-    },
-    {
-      id: "ranking",
-      label: t("Owner Sales & Commission", "Jualan & Komisen Pemilik"),
-      url: "www.barbers.com.my/s/crown-blade/admin",
-      href: "/s/crown-blade/admin",
-      image: "/demo/06-owner-ranking.png",
-      caption: t(
-        "Only the shop owner sees daily & monthly Cash vs DuitNow QR totals, #1/#2/#3 top barbers, and 1-click CSV / PDF reports.",
-        "Hanya pemilik kedai nampak jumlah Tunai vs DuitNow QR harian & bulanan, ranking barber #1/#2/#3, dan eksport CSV / PDF."
-      ),
-    },
-  ];
 
   const showcases = [
     {
@@ -281,9 +232,6 @@ export default function HomePage() {
       cta: t("View Owner Console (PIN: 0000)", "Lihat Konsol Pemilik (PIN: 0000)"),
     },
   ];
-
-  const currentPreview =
-    heroPreviews.find((p) => p.id === activePreview) ?? heroPreviews[0];
 
   const planPeriodLabel = (id: string) =>
     id === "trial" ? t("/ 7 days", "/ 7 hari") : t("/mo", "/bln");
@@ -414,68 +362,59 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Interactive Browser Frame */}
-          <div className="space-y-4">
-            <div className="flex flex-wrap justify-center gap-2">
-              {heroPreviews.map((tab) => {
-                const active = tab.id === activePreview;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActivePreview(tab.id)}
-                    className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition ${
-                      active
-                        ? "border-[#113C2D] bg-[#113C2D] text-white shadow-xs"
-                        : "border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:text-stone-900"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-lg shadow-stone-900/5">
-              <div className="flex items-center justify-between border-b border-stone-200 bg-stone-50 px-4 py-2.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+          {/* Compact Trust Strip */}
+          <div className="grid gap-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                icon: Smartphone,
+                title: t("Zero Hardware Cost", "Tiada Kos Perkakasan"),
+                desc: t(
+                  "Runs on any phone, iPad, laptop, or Smart TV you already own.",
+                  "Berfungsi di telefon, iPad, komputer riba atau Smart TV sedia ada."
+                ),
+              },
+              {
+                icon: Banknote,
+                title: t("0% Commission", "0% Komisen"),
+                desc: t(
+                  "Customers pay you directly via Cash or your own DuitNow QR.",
+                  "Pelanggan bayar terus melalui Tunai atau DuitNow QR kedai anda."
+                ),
+              },
+              {
+                icon: Lock,
+                title: t("Staff & Owner PINs", "PIN Staf & Pemilik"),
+                desc: t(
+                  "Separate PINs keep your prices, staff, and sales private.",
+                  "PIN berasingan melindungi harga, staf & laporan jualan anda."
+                ),
+              },
+              {
+                icon: Search,
+                title: t("Auto Google SEO", "SEO Google Automatik"),
+                desc: t(
+                  "Your shop page is automatically ready to appear on Google.",
+                  "Halaman kedai anda sedia diindeks & muncul di Google."
+                ),
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.title} className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#113C2D]/10 text-[#113C2D]">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-stone-900">
+                      {item.title}
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-stone-500">
+                      {item.desc}
+                    </p>
+                  </div>
                 </div>
-                <div className="truncate rounded-md border border-stone-200 bg-white px-3 py-0.5 font-mono text-[11px] text-stone-500">
-                  {currentPreview.url}
-                </div>
-                <Link
-                  href={currentPreview.href}
-                  className="hidden items-center gap-1 text-[11px] font-semibold text-[#113C2D] hover:underline sm:inline-flex"
-                >
-                  {t("Open Live", "Buka")}
-                  <ExternalLink className="h-3 w-3" />
-                </Link>
-              </div>
-              <div className="aspect-[16/9] w-full overflow-hidden bg-stone-100">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  key={currentPreview.id}
-                  src={currentPreview.image}
-                  alt={currentPreview.label}
-                  className="h-full w-full object-cover object-top"
-                />
-              </div>
-              <div className="flex flex-col items-start justify-between gap-3 border-t border-stone-200 bg-white px-5 py-4 sm:flex-row sm:items-center">
-                <p className="text-xs leading-relaxed text-stone-600">
-                  {currentPreview.caption}
-                </p>
-                <Link
-                  href={currentPreview.href}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
-                >
-                  {t("Open Live Example", "Buka Contoh Langsung")}
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
+              );
+            })}
           </div>
         </section>
 
@@ -621,61 +560,6 @@ export default function HomePage() {
               </div>
             );
           })}
-
-          {/* Compact Trust Strip */}
-          <div className="grid gap-4 rounded-2xl border border-stone-200 bg-white p-6 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                icon: Smartphone,
-                title: t("Zero Hardware Cost", "Tiada Kos Perkakasan"),
-                desc: t(
-                  "Runs on any phone, iPad, laptop, or Smart TV you already own.",
-                  "Berfungsi di telefon, iPad, komputer riba atau Smart TV sedia ada."
-                ),
-              },
-              {
-                icon: Banknote,
-                title: t("0% Commission", "0% Komisen"),
-                desc: t(
-                  "Customers pay you directly via Cash or your own DuitNow QR.",
-                  "Pelanggan bayar terus melalui Tunai atau DuitNow QR kedai anda."
-                ),
-              },
-              {
-                icon: Lock,
-                title: t("Staff & Owner PINs", "PIN Staf & Pemilik"),
-                desc: t(
-                  "Separate PINs keep your prices, staff, and sales private.",
-                  "PIN berasingan melindungi harga, staf & laporan jualan anda."
-                ),
-              },
-              {
-                icon: Search,
-                title: t("Auto Google SEO", "SEO Google Automatik"),
-                desc: t(
-                  "Your shop page is automatically ready to appear on Google.",
-                  "Halaman kedai anda sedia diindeks & muncul di Google."
-                ),
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <div key={item.title} className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#113C2D]/10 text-[#113C2D]">
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-stone-900">
-                      {item.title}
-                    </div>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-stone-500">
-                      {item.desc}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </section>
 
         {/* Live Example Gallery */}

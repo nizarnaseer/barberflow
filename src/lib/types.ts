@@ -196,10 +196,25 @@ export interface BarberRevenueStat {
   allTimeCuts: number;
 }
 
+export interface EnterpriseBranchSummary {
+  id: number;
+  slug: string;
+  shopName: string;
+  address: string;
+  openHours: string;
+  barberCount: number;
+  queueCount: number;
+  todayRevenue: number;
+  todayPaidCount: number;
+  monthRevenue: number;
+  monthPaidCount: number;
+}
+
 export interface ShopState {
   settings: ShopSettings;
   services: Service[];
   upsells: ServiceUpsell[];
+  branches: EnterpriseBranchSummary[];
   barbers: BarberWithStatus[];
   queue: Booking[];
   preBookings: Booking[];

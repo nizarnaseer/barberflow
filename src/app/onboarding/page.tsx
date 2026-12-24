@@ -211,7 +211,7 @@ export default function OnboardingPage() {
         }
         return;
       }
-      if (plan === "trial") {
+      if (data.shop.subscriptionStatus === "active") {
         setCreatedShop({
           shop: data.shop as ShopSettings,
           emailsSent: Boolean(data.emailsSent),
@@ -233,7 +233,7 @@ export default function OnboardingPage() {
 
   if (createdShop) {
     const { shop, emailsSent } = createdShop;
-    const isTrial = shop.plan === "trial";
+    const isActive = shop.subscriptionStatus === "active";
     return (
       <div className="min-h-screen bg-[#F7F6F2] px-4 py-12 text-stone-900 sm:px-6">
         <div className="mx-auto max-w-xl space-y-6">
@@ -350,12 +350,12 @@ export default function OnboardingPage() {
               type="button"
               onClick={() =>
                 router.push(
-                  isTrial ? `/s/${shop.slug}/admin` : `/s/${shop.slug}/billing`
+                  isActive ? `/s/${shop.slug}/admin` : `/s/${shop.slug}/billing`
                 )
               }
               className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#113C2D] px-5 text-sm font-semibold text-white transition hover:bg-[#0C2C21]"
             >
-              {isTrial
+              {isActive
                 ? t("Open Operations Console", "Buka Konsol Operasi")
                 : t("Proceed to Package Payment", "Teruskan ke Bayaran Pakej")}
               <ArrowRight className="h-4 w-4" />

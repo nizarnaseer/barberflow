@@ -107,9 +107,9 @@ export async function POST(request: Request) {
 
     const origin = new URL(request.url).origin;
     let emailsSent = false;
-    // Free trial activates immediately so send emails right away;
-    // Paid plans send emails only after payment is confirmed.
-    if (shop.plan === "trial") {
+    // Free trial and auto-activated Enterprise branches #2–#5 send emails right away;
+    // Pending paid plans send emails only after payment is confirmed.
+    if (shop.subscriptionStatus === "active") {
       emailsSent = await dispatchWelcomeEmailsForShop(shop.slug, origin);
     }
 

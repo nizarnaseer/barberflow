@@ -5,6 +5,7 @@ import type {
   BarberRevenueStat,
   BarberWithStatus,
   Booking,
+  EnterpriseBranchSummary,
   NotificationLog,
   PaymentMethod,
   Service,
@@ -132,9 +133,34 @@ export function recomputeShopState(raw: ShopState): ShopState {
         b.allTimeRevenue - a.allTimeRevenue
     );
 
+  const existingBranches = raw.branches ?? [];
+  const branches: EnterpriseBranchSummary[] =
+    raw.settings.plan === "enterprise"
+      ? (() => {
+          const selfEntry: EnterpriseBranchSummary = {
+            id: raw.settings.id,
+            slug: raw.settings.slug,
+            shopName: raw.settings.shopName,
+            address: raw.settings.address,
+            openHours: raw.settings.openHours,
+            barberCount: barbers.length,
+            queueCount: queue.length,
+            todayRevenue: raw.todayRevenue,
+            todayPaidCount: raw.todayPaidCount,
+            monthRevenue: raw.monthRevenue,
+            monthPaidCount: raw.monthPaidCount,
+          };
+          const others = existingBranches.filter(
+            (b) => b.slug !== raw.settings.slug
+          );
+          return [selfEntry, ...others];
+        })()
+      : [];
+
   return {
     ...raw,
     upsells: raw.upsells ?? [],
+    branches,
     barbers,
     activeJobs,
     queue,
@@ -985,6 +1011,78 @@ export async function handleDemoApiRequest(
       const upsells = (state.upsells ?? []).filter((u) => u.id !== id);
       const saved = saveDemoState({ ...state, upsells });
       return jsonResponse({ ok: true, demo: true, state: saved }, 200);
+    }
+
+    // 8d. GET/POST /branches
+    if (subPath === "branches" && method === "GET") {
+      if (state.settings.plan !== "enterprise") {
+        return jsonResponse(
+          { error: "Multi-branch management requires Enterprise plan." },
+          403
+        );
+      }
+      return jsonResponse(
+        { branches: state.branches ?? [], maxBranches: 5, demo: true },
+        200
+      );
+    }
+    if (subPath === "branches" && method === "POST") {
+      if (state.settings.plan !== "enterprise") {
+        return jsonResponse(
+          { error: "Adding branches requires an active Enterprise plan." },
+          403
+        );
+      }
+      const body = await parseJsonBody(init);
+      const shopName = String(body.shopName ?? "").trim();
+      const address = String(body.address ?? "").trim();
+      if (!shopName || !address) {
+        return jsonResponse(
+          { error: "Branch name and address are required." },
+          400
+        );
+      }
+      const currentBranches = state.branches ?? [];
+      if (currentBranches.length >= 5) {
+        return jsonResponse(
+          { error: "Enterprise plan supports up to 5 branches per SSM registration." },
+          400
+        );
+      }
+      const cleanSlug = String(body.slug ?? shopName)
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/^-|-$/g, "");
+      if (!cleanSlug || cleanSlug.length < 2) {
+        return jsonResponse(
+          { error: "Branch URL slug must be at least 2 characters." },
+          400
+        );
+      }
+      const newBranch: EnterpriseBranchSummary = {
+        id: getNextId(currentBranches.map((b) => b.id)),
+        slug: cleanSlug,
+        shopName,
+        address,
+        openHours: state.settings.openHours,
+        barberCount: Array.isArray(body.barberNames)
+          ? body.barberNames.filter(Boolean).length || 2
+          : 2,
+        queueCount: 0,
+        todayRevenue: 0,
+        todayPaidCount: 0,
+        monthRevenue: 0,
+        monthPaidCount: 0,
+      };
+      const saved = saveDemoState({
+        ...state,
+        branches: [...currentBranches, newBranch],
+      });
+      return jsonResponse(
+        { ok: true, demo: true, branch: newBranch, state: saved },
+        201
+      );
     }
 
     // 9. PATCH /settings
