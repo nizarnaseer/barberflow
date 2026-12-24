@@ -153,6 +153,12 @@ export default function SaasLandingPage() {
               Pricing
             </a>
             <Link
+              href="/demo"
+              className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 sm:inline"
+            >
+              Live Demo
+            </Link>
+            <Link
               href="/onboarding"
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
             >
@@ -188,12 +194,12 @@ export default function SaasLandingPage() {
               Register Your Barbershop
               <ArrowRight className="h-4 w-4" />
             </Link>
-            <a
-              href="#pricing"
+            <Link
+              href="/demo"
               className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-5 py-2.5 text-sm font-medium text-stone-700 transition hover:bg-stone-50"
             >
-              View Plans &amp; Pricing
-            </a>
+              See How It Works
+            </Link>
           </div>
         </section>
 

@@ -8,7 +8,6 @@ export default function robots(): MetadataRoute.Robots {
         allow: ["/", "/onboarding", "/s/"],
         disallow: [
           "/admin",
-          "/demo",
           "/api/",
           "/s/*/admin",
           "/s/*/billing",

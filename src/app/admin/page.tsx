@@ -502,7 +502,7 @@ export default function PlatformAdminPage() {
           </div>
           <div className="flex items-center gap-3">
             <Link
-              href="/demo"
+              href="/admin/studio"
               className="rounded-lg border border-[#113C2D]/30 bg-[#113C2D]/5 px-3 py-1.5 text-xs font-semibold text-[#113C2D] hover:bg-[#113C2D]/10"
             >
               Marketing Studio

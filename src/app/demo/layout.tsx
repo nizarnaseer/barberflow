@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Marketing Studio",
-  robots: {
-    index: false,
-    follow: false,
+  title: "Live Demo — How Barbers Works for Your Barbershop",
+  description:
+    "See how your barbershop gets its own booking link, QR walk-in queue, Lobby TV board, DuitNow QR checkout, and top barber reports on www.barbers.com.my.",
+  alternates: {
+    canonical: "https://www.barbers.com.my/demo",
   },
 };
 
