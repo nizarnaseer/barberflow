@@ -272,7 +272,7 @@ export default function HomePage() {
         <section className="space-y-10">
           <div className="mx-auto max-w-3xl space-y-5 text-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#113C2D]">
-              For Malaysian Barbershops
+              Crafted for Barbershop Owners
             </div>
             <h1 className="text-3xl font-bold tracking-tight text-stone-900 sm:text-5xl sm:leading-[1.12]">
               Your barbershop&apos;s own booking link, QR queue &amp; TV board —
