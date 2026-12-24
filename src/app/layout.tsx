@@ -62,9 +62,10 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
+      { url: "/icon", sizes: "96x96", type: "image/png" },
       { url: "/icon.svg", type: "image/svg+xml" },
-      { url: "/icon", sizes: "64x64", type: "image/png" },
     ],
+    shortcut: ["/icon"],
     apple: [{ url: "/apple-icon", sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {
