@@ -326,13 +326,20 @@ function applyRevenueForCheckout(
     };
   });
 
-  const cleanPhone = booking.customerPhone.trim();
+  const cleanPhone = booking.customerPhone.replace(/[^0-9]/g, "");
+  const awardStamp =
+    state.settings.loyaltyEnabled &&
+    hasProFeatures(state.settings.plan, state.settings.trialEndsAt) &&
+    !booking.loyaltyRewardApplied
+      ? 1
+      : 0;
   const customers = state.customers.map((c) => {
-    if (c.phone.trim() !== cleanPhone) return c;
+    if (c.phone.replace(/[^0-9]/g, "") !== cleanPhone) return c;
     return {
       ...c,
       totalSpent: c.totalSpent + amount,
       lastVisitAt: Date.now(),
+      loyaltyStamps: (c.loyaltyStamps ?? 0) + awardStamp,
     };
   });
 
@@ -367,6 +374,67 @@ export async function handleDemoApiRequest(
     }
 
     const state = await loadOrSeedDemoState(origFetch);
+
+    // 1b. GET /loyalty
+    if (subPath === "loyalty" && method === "GET") {
+      const isPro = hasProFeatures(state.settings.plan, state.settings.trialEndsAt);
+      const enabled = isPro && Boolean(state.settings.loyaltyEnabled);
+      const stampsRequired = Math.max(2, Number(state.settings.loyaltyStampsRequired ?? 5));
+      const rewardLabel = state.settings.loyaltyRewardLabel || "RM 10 Off Your Next Cut";
+      const discountAmount = Math.max(0, Number(state.settings.loyaltyDiscountAmount ?? 10));
+      if (!enabled) {
+        return jsonResponse(
+          {
+            enabled: false,
+            found: false,
+            stamps: 0,
+            stampsRequired,
+            redeemedCount: 0,
+            rewardReady: false,
+            rewardLabel: "",
+            discountAmount: 0,
+          },
+          200
+        );
+      }
+      const digits = (searchParams.get("phone") ?? "").replace(/[^0-9]/g, "");
+      const matched =
+        digits.length >= 7
+          ? state.customers.find(
+              (c) => c.phone.replace(/[^0-9]/g, "") === digits
+            )
+          : undefined;
+      if (!matched) {
+        return jsonResponse(
+          {
+            enabled: true,
+            found: false,
+            stamps: 0,
+            stampsRequired,
+            redeemedCount: 0,
+            rewardReady: false,
+            rewardLabel,
+            discountAmount,
+          },
+          200
+        );
+      }
+      const stamps = Number(matched.loyaltyStamps ?? 0);
+      return jsonResponse(
+        {
+          enabled: true,
+          found: true,
+          customerName: matched.name,
+          stamps,
+          stampsRequired,
+          redeemedCount: Number(matched.loyaltyRedeemedCount ?? 0),
+          rewardReady: stamps >= stampsRequired,
+          rewardLabel,
+          discountAmount,
+        },
+        200
+      );
+    }
 
     // 2. POST /auth
     if (subPath === "auth" && method === "POST") {
@@ -557,6 +625,31 @@ export async function handleDemoApiRequest(
       ].map((b) => b.id);
       const now = Date.now();
       const ticketCode = getNextTicketCode(state);
+      const redeemLoyalty = Boolean(body.redeemLoyalty);
+      const phoneDigits = customerPhone.replace(/[^0-9]/g, "");
+      const matchedCust = state.customers.find(
+        (c) => c.phone.replace(/[^0-9]/g, "") === phoneDigits
+      );
+      let loyaltyRewardApplied = false;
+      let loyaltyDiscountAmount = 0;
+      let finalTotalPrice = totalPrice;
+      const stampsRequired = Math.max(2, Number(state.settings.loyaltyStampsRequired ?? 5));
+
+      if (
+        redeemLoyalty &&
+        state.settings.loyaltyEnabled &&
+        hasProFeatures(state.settings.plan, state.settings.trialEndsAt) &&
+        matchedCust &&
+        (matchedCust.loyaltyStamps ?? 0) >= stampsRequired
+      ) {
+        loyaltyDiscountAmount = Math.min(
+          totalPrice,
+          Math.max(0, Number(state.settings.loyaltyDiscountAmount ?? 0))
+        );
+        finalTotalPrice = Math.max(0, totalPrice - loyaltyDiscountAmount);
+        loyaltyRewardApplied = true;
+      }
+
       const booking: Booking = {
         id: Math.max(getNextId(allIds), now % 1_000_000_000),
         shopId: state.settings.id,
@@ -569,11 +662,13 @@ export async function handleDemoApiRequest(
         serviceIds: selectedServices.map((s) => s.id),
         serviceNames,
         totalDurationMin,
-        totalPrice,
+        totalPrice: finalTotalPrice,
         bookingType,
         scheduledAt: bookingType === "pre_book" ? scheduledAt : null,
         depositRef,
         styleNote,
+        loyaltyRewardApplied,
+        loyaltyDiscountAmount,
         status: "waiting",
         paymentStatus: "unpaid",
         paymentMethod: "",
@@ -584,7 +679,7 @@ export async function handleDemoApiRequest(
       };
 
       const existingCustIdx = state.customers.findIndex(
-        (c) => c.phone.trim() === customerPhone
+        (c) => c.phone.replace(/[^0-9]/g, "") === phoneDigits
       );
       const customers =
         existingCustIdx >= 0
@@ -596,6 +691,12 @@ export async function handleDemoApiRequest(
                     marketingOptIn,
                     visitsCount: c.visitsCount + 1,
                     lastVisitAt: now,
+                    loyaltyStamps: loyaltyRewardApplied
+                      ? Math.max(0, (c.loyaltyStamps ?? 0) - stampsRequired)
+                      : (c.loyaltyStamps ?? 0),
+                    loyaltyRedeemedCount: loyaltyRewardApplied
+                      ? (c.loyaltyRedeemedCount ?? 0) + 1
+                      : (c.loyaltyRedeemedCount ?? 0),
                   }
                 : c
             )
@@ -610,6 +711,8 @@ export async function handleDemoApiRequest(
                 noShowCount: 0,
                 totalSpent: 0,
                 lastVisitAt: now,
+                loyaltyStamps: 0,
+                loyaltyRedeemedCount: 0,
               },
               ...state.customers,
             ];
@@ -758,7 +861,25 @@ export async function handleDemoApiRequest(
           });
         }
       } else if (action === "cancel") {
-        // Removed from open lists
+        if (target.loyaltyRewardApplied) {
+          const phoneDigits = target.customerPhone.replace(/[^0-9]/g, "");
+          const stampsRequired = Math.max(
+            2,
+            Number(state.settings.loyaltyStampsRequired ?? 5)
+          );
+          customers = customers.map((c) =>
+            c.phone.replace(/[^0-9]/g, "") === phoneDigits
+              ? {
+                  ...c,
+                  loyaltyStamps: (c.loyaltyStamps ?? 0) + stampsRequired,
+                  loyaltyRedeemedCount: Math.max(
+                    0,
+                    (c.loyaltyRedeemedCount ?? 0) - 1
+                  ),
+                }
+              : c
+          );
+        }
       } else if (action === "no_show") {
         const cleanPhone = target.customerPhone.trim();
         customers = customers.map((c) =>
@@ -1137,6 +1258,26 @@ export async function handleDemoApiRequest(
       }
       if (body.dailySummaryEnabled !== undefined) {
         next.dailySummaryEnabled = Boolean(body.dailySummaryEnabled);
+      }
+      if (body.loyaltyEnabled !== undefined) {
+        next.loyaltyEnabled = Boolean(body.loyaltyEnabled);
+      }
+      if (body.loyaltyStampsRequired !== undefined) {
+        next.loyaltyStampsRequired = Math.min(
+          20,
+          Math.max(2, Math.round(Number(body.loyaltyStampsRequired)))
+        );
+      }
+      if (body.loyaltyRewardLabel !== undefined) {
+        next.loyaltyRewardLabel =
+          String(body.loyaltyRewardLabel).trim().slice(0, 80) ||
+          "RM 10 Off Your Next Cut";
+      }
+      if (body.loyaltyDiscountAmount !== undefined) {
+        next.loyaltyDiscountAmount = Math.max(
+          0,
+          Number(body.loyaltyDiscountAmount)
+        );
       }
       if (body.adminPin !== undefined && body.adminPin.trim()) {
         next.adminPin = body.adminPin.trim();

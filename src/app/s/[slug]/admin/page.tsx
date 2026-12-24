@@ -4,6 +4,7 @@ import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  Award,
   Building2,
   CheckCircle2,
   Clock,
@@ -159,6 +160,11 @@ export default function TenantAdminPage({
   const [branchBarbers, setBranchBarbers] = useState("Aiman, Hakim");
   const [branchSaving, setBranchSaving] = useState(false);
 
+  const [loyaltyStampsInput, setLoyaltyStampsInput] = useState<string | null>(null);
+  const [loyaltyRewardLabelInput, setLoyaltyRewardLabelInput] = useState<string | null>(null);
+  const [loyaltyDiscountInput, setLoyaltyDiscountInput] = useState<string | null>(null);
+  const [loyaltySaving, setLoyaltySaving] = useState(false);
+
   const [shopNameInput, setShopNameInput] = useState<string | null>(null);
   const [defaultDurInput, setDefaultDurInput] = useState<string | null>(null);
   const [openTimeInput, setOpenTimeInput] = useState<string | null>(null);
@@ -227,6 +233,74 @@ export default function TenantAdminPage({
         ? "Auto-email closing summary enabled (sent after close time)"
         : "Auto-email closing summary disabled"
     );
+  };
+
+  const handleToggleLoyalty = async (next: boolean) => {
+    setError(null);
+    const res = await fetch(`/api/s/${slug}/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ loyaltyEnabled: next }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error ?? "Failed to update loyalty card setting.");
+      return;
+    }
+    if (data.state) applyState(data.state);
+    else await refresh();
+    showToast(
+      next
+        ? "Digital Loyalty Card turned ON (auto-detected by phone number)"
+        : "Digital Loyalty Card turned OFF (hidden from customers)"
+    );
+  };
+
+  const handleSaveLoyaltyOffer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!state) return;
+    setLoyaltySaving(true);
+    setError(null);
+    try {
+      const stampsReq = Math.min(
+        20,
+        Math.max(
+          2,
+          Math.round(
+            Number(loyaltyStampsInput ?? state.settings.loyaltyStampsRequired) || 5
+          )
+        )
+      );
+      const rewardLabel = (
+        loyaltyRewardLabelInput ?? state.settings.loyaltyRewardLabel
+      ).trim();
+      const discountAmt = Math.max(
+        0,
+        Number(loyaltyDiscountInput ?? state.settings.loyaltyDiscountAmount) || 0
+      );
+      const res = await fetch(`/api/s/${slug}/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          loyaltyStampsRequired: stampsReq,
+          loyaltyRewardLabel: rewardLabel || "RM 10 Off Your Next Cut",
+          loyaltyDiscountAmount: discountAmt,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Failed to save loyalty offer.");
+        return;
+      }
+      if (data.state) applyState(data.state);
+      else await refresh();
+      setLoyaltyStampsInput(null);
+      setLoyaltyRewardLabelInput(null);
+      setLoyaltyDiscountInput(null);
+      showToast("Loyalty offer updated");
+    } finally {
+      setLoyaltySaving(false);
+    }
   };
 
   const handleSaveUpsell = async (payload: {
@@ -1283,6 +1357,15 @@ export default function TenantAdminPage({
                                 Style: {barber.currentJob.styleNote}
                               </div>
                             )}
+                            {barber.currentJob.loyaltyRewardApplied && (
+                              <div className="mt-1.5 inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                <Award className="h-3 w-3" />
+                                Loyalty: {settings.loyaltyRewardLabel}
+                                {barber.currentJob.loyaltyDiscountAmount > 0
+                                  ? ` (-${settings.currency} ${barber.currentJob.loyaltyDiscountAmount})`
+                                  : ""}
+                              </div>
+                            )}
                             <div className="mt-1.5 flex items-center gap-1 tabular-nums text-stone-500">
                               <Clock className="h-3 w-3" />~
                               {barber.remainingMin}m remaining
@@ -1373,6 +1456,15 @@ export default function TenantAdminPage({
                           {ticket.styleNote && (
                             <div className="mt-1 inline-block rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
                               Style: {ticket.styleNote}
+                            </div>
+                          )}
+                          {ticket.loyaltyRewardApplied && (
+                            <div className="ml-1.5 mt-1 inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                              <Award className="h-3 w-3" />
+                              Loyalty: {settings.loyaltyRewardLabel}
+                              {ticket.loyaltyDiscountAmount > 0
+                                ? ` (-${settings.currency} ${ticket.loyaltyDiscountAmount})`
+                                : ""}
                             </div>
                           )}
                         </div>
@@ -2094,6 +2186,23 @@ export default function TenantAdminPage({
                           {c.noShowCount > 0 && (
                             <span className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
                               {c.noShowCount} No-Show
+                            </span>
+                          )}
+                          {settings.loyaltyEnabled && (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                                (c.loyaltyStamps ?? 0) >=
+                                settings.loyaltyStampsRequired
+                                  ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                                  : "border-stone-200 bg-stone-50 text-stone-700"
+                              }`}
+                            >
+                              <Award className="h-2.5 w-2.5" />
+                              {c.loyaltyStamps ?? 0}/
+                              {settings.loyaltyStampsRequired} stamps
+                              {(c.loyaltyStamps ?? 0) >=
+                                settings.loyaltyStampsRequired &&
+                                " • Reward Ready"}
                             </span>
                           )}
                         </div>
@@ -4097,6 +4206,180 @@ export default function TenantAdminPage({
                     </button>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {hasProFeatures(settings.plan, settings.trialEndsAt) && (
+              <div className="lg:col-span-2 space-y-5 rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+                <div className="flex flex-col justify-between gap-4 border-b border-stone-100 pb-4 sm:flex-row sm:items-center">
+                  <div>
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#113C2D]">
+                      <Award className="h-3.5 w-3.5" />
+                      Digital Loyalty Stamp Card (Owner Control)
+                    </div>
+                    <h3 className="mt-1 text-sm font-semibold text-stone-900">
+                      Automatic Stamps &amp; Rewards by Phone Number
+                    </h3>
+                    <p className="mt-0.5 text-xs text-stone-500">
+                      When turned ON, customers automatically see their stamp
+                      card after entering their phone number on check-in — no
+                      app or physical card needed. Stamps are added automatically
+                      when cuts are paid.
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                        settings.loyaltyEnabled
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : "border-stone-200 bg-stone-100 text-stone-500"
+                      }`}
+                    >
+                      {settings.loyaltyEnabled ? "ON — Active" : "OFF — Hidden"}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.loyaltyEnabled}
+                      onClick={() =>
+                        void handleToggleLoyalty(!settings.loyaltyEnabled)
+                      }
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                        settings.loyaltyEnabled ? "bg-[#113C2D]" : "bg-stone-300"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                          settings.loyaltyEnabled
+                            ? "translate-x-6"
+                            : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                <form onSubmit={handleSaveLoyaltyOffer} className="space-y-4">
+                  <div className="grid gap-3.5 sm:grid-cols-3">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                        Stamps Required
+                      </label>
+                      <input
+                        type="number"
+                        min={2}
+                        max={20}
+                        value={
+                          loyaltyStampsInput ??
+                          String(settings.loyaltyStampsRequired)
+                        }
+                        onChange={(e) => setLoyaltyStampsInput(e.target.value)}
+                        className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                        Reward Offer Text
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={
+                          loyaltyRewardLabelInput ?? settings.loyaltyRewardLabel
+                        }
+                        onChange={(e) =>
+                          setLoyaltyRewardLabelInput(e.target.value)
+                        }
+                        placeholder="e.g. RM 10 Off Your Next Cut"
+                        className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                        Auto Discount ({settings.currency})
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={
+                          loyaltyDiscountInput ??
+                          String(settings.loyaltyDiscountAmount)
+                        }
+                        onChange={(e) =>
+                          setLoyaltyDiscountInput(e.target.value)
+                        }
+                        className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                      />
+                      <p className="mt-1 text-[10px] text-stone-500">
+                        Set 0 for non-cash perks (e.g. Free Wash).
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Clean Customer Card Preview */}
+                  <div className="rounded-xl border border-stone-200 bg-[#F7F6F2] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-[#113C2D]">
+                          Customer Card Preview
+                        </div>
+                        <div className="mt-0.5 text-xs font-semibold text-stone-900">
+                          Collect{" "}
+                          {Math.min(
+                            20,
+                            Math.max(
+                              2,
+                              Number(
+                                loyaltyStampsInput ??
+                                  settings.loyaltyStampsRequired
+                              ) || 5
+                            )
+                          )}{" "}
+                          cuts →{" "}
+                          {(
+                            loyaltyRewardLabelInput ??
+                            settings.loyaltyRewardLabel
+                          ).trim() || "RM 10 Off Your Next Cut"}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {Array.from({
+                          length: Math.min(
+                            10,
+                            Math.max(
+                              2,
+                              Number(
+                                loyaltyStampsInput ??
+                                  settings.loyaltyStampsRequired
+                              ) || 5
+                            )
+                          ),
+                        }).map((_, idx) => (
+                          <span
+                            key={idx}
+                            className={`flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-bold ${
+                              idx < 3
+                                ? "border-[#113C2D] bg-[#113C2D] text-white"
+                                : "border-dashed border-stone-400 bg-white text-stone-400"
+                            }`}
+                          >
+                            {idx < 3 ? "✓" : idx + 1}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loyaltySaving}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {loyaltySaving ? "Saving..." : "Save Loyalty Offer"}
+                  </button>
+                </form>
               </div>
             )}
           </div>

@@ -21,6 +21,7 @@ import type {
   BookingStatus,
   DailySummaryMetrics,
   EnterpriseBranchSummary,
+  LoyaltyStatus,
   NotificationLog,
   SaasPlanConfig,
   Service,
@@ -57,7 +58,7 @@ function getClient(): Client {
   return globalForDb.__libsqlClient;
 }
 
-const SCHEMA_VERSION = "2026-12-25-v5";
+const SCHEMA_VERSION = "2026-12-25-v6";
 
 async function getDb(): Promise<Client> {
   const client = getClient();
@@ -248,6 +249,10 @@ async function initSchema(db: Client): Promise<void> {
     ["upsell_enabled", "INTEGER NOT NULL DEFAULT 0"],
     ["daily_summary_enabled", "INTEGER NOT NULL DEFAULT 0"],
     ["daily_summary_sent_date", "TEXT NOT NULL DEFAULT ''"],
+    ["loyalty_enabled", "INTEGER NOT NULL DEFAULT 0"],
+    ["loyalty_stamps_required", "INTEGER NOT NULL DEFAULT 5"],
+    ["loyalty_reward_label", "TEXT NOT NULL DEFAULT 'RM 10 Off Your Next Cut'"],
+    ["loyalty_discount_amount", "REAL NOT NULL DEFAULT 10"],
   ];
   for (const [col, def] of shopAdditions) {
     if (!existingShopCols.has(col)) {
@@ -270,6 +275,8 @@ async function initSchema(db: Client): Promise<void> {
     ["reminded_3h", "INTEGER NOT NULL DEFAULT 0"],
     ["reminded_1h", "INTEGER NOT NULL DEFAULT 0"],
     ["reminded_30m", "INTEGER NOT NULL DEFAULT 0"],
+    ["loyalty_reward_applied", "INTEGER NOT NULL DEFAULT 0"],
+    ["loyalty_discount_amount", "REAL NOT NULL DEFAULT 0"],
   ];
   for (const [col, def] of bookingAdditions) {
     if (!existingBookingCols.has(col)) {
@@ -282,6 +289,16 @@ async function initSchema(db: Client): Promise<void> {
   if (!existingCustCols.has("no_show_count")) {
     await db.execute(
       "ALTER TABLE customers ADD COLUMN no_show_count INTEGER NOT NULL DEFAULT 0"
+    );
+  }
+  if (!existingCustCols.has("loyalty_stamps")) {
+    await db.execute(
+      "ALTER TABLE customers ADD COLUMN loyalty_stamps INTEGER NOT NULL DEFAULT 0"
+    );
+  }
+  if (!existingCustCols.has("loyalty_redeemed_count")) {
+    await db.execute(
+      "ALTER TABLE customers ADD COLUMN loyalty_redeemed_count INTEGER NOT NULL DEFAULT 0"
     );
   }
 
@@ -344,6 +361,34 @@ async function initSchema(db: Client): Promise<void> {
           args: [demoShopId, name, pitch, price, dur, cat, order],
         });
       }
+    }
+
+    // One-time demo loyalty card seed ONLY for crown-blade
+    const custCntRes = await db.execute({
+      sql: "SELECT COUNT(*) as cnt FROM customers WHERE shop_id = ?",
+      args: [demoShopId],
+    });
+    if (Number(custCntRes.rows[0]?.cnt ?? 0) === 0) {
+      await db.execute({
+        sql: `UPDATE shops
+              SET loyalty_enabled = 1,
+                  loyalty_stamps_required = 5,
+                  loyalty_reward_label = 'RM 10 Off Your Next Cut',
+                  loyalty_discount_amount = 10
+              WHERE id = ?`,
+        args: [demoShopId],
+      });
+      const demoNow = Date.now();
+      await db.execute({
+        sql: `INSERT OR IGNORE INTO customers (shop_id, name, phone, marketing_opt_in, visits_count, total_spent, last_visit_at, loyalty_stamps, loyalty_redeemed_count)
+              VALUES (?, 'Farid', '0123456789', 1, 5, 175, ?, 5, 0)`,
+        args: [demoShopId, demoNow - 5 * 86_400_000],
+      });
+      await db.execute({
+        sql: `INSERT OR IGNORE INTO customers (shop_id, name, phone, marketing_opt_in, visits_count, total_spent, last_visit_at, loyalty_stamps, loyalty_redeemed_count)
+              VALUES (?, 'Amirul', '0172223344', 1, 3, 95, ?, 3, 0)`,
+        args: [demoShopId, demoNow - 10 * 86_400_000],
+      });
     }
   }
 }
@@ -681,6 +726,8 @@ async function getShopRowMetaBySlug(
                  admin_pin, owner_pin, grace_period_min, deposit_amount,
                  voice_callout_enabled, upsell_enabled,
                  daily_summary_enabled, daily_summary_sent_date,
+                 loyalty_enabled, loyalty_stamps_required,
+                 loyalty_reward_label, loyalty_discount_amount,
                  LENGTH(logo_url) as logo_len,
                  CASE WHEN logo_url LIKE 'http%' THEN logo_url ELSE '' END as logo_http,
                  LENGTH(duitnow_qr_url) as qr_len,
@@ -803,6 +850,8 @@ function mapBooking(
     scheduledAt: row.scheduled_at != null ? Number(row.scheduled_at) : null,
     depositRef: String(row.deposit_ref ?? ""),
     styleNote: String(row.style_note ?? ""),
+    loyaltyRewardApplied: Boolean(row.loyalty_reward_applied ?? 0),
+    loyaltyDiscountAmount: Number(row.loyalty_discount_amount ?? 0),
     status: String(row.status) as BookingStatus,
     paymentStatus: (row.payment_status
       ? String(row.payment_status)
@@ -1322,6 +1371,18 @@ export async function getShopState(slug: string): Promise<ShopState> {
     dailySummarySentDate: shopRow.daily_summary_sent_date
       ? String(shopRow.daily_summary_sent_date)
       : null,
+    loyaltyEnabled: Boolean(shopRow.loyalty_enabled ?? 0),
+    loyaltyStampsRequired: Math.max(
+      2,
+      Number(shopRow.loyalty_stamps_required ?? 5)
+    ),
+    loyaltyRewardLabel: String(
+      shopRow.loyalty_reward_label || "RM 10 Off Your Next Cut"
+    ),
+    loyaltyDiscountAmount: Math.max(
+      0,
+      Number(shopRow.loyalty_discount_amount ?? 10)
+    ),
   };
 
   const mytOffsetMs = 8 * 60 * 60 * 1000;
@@ -1539,6 +1600,8 @@ export async function getShopState(slug: string): Promise<ShopState> {
     noShowCount: Number(c.no_show_count ?? 0),
     totalSpent: Number(c.total_spent),
     lastVisitAt: Number(c.last_visit_at),
+    loyaltyStamps: Number(c.loyalty_stamps ?? 0),
+    loyaltyRedeemedCount: Number(c.loyalty_redeemed_count ?? 0),
   }));
 
   const notifications = notifRes.rows.map((n) => ({
@@ -1596,6 +1659,7 @@ export async function createBooking(
     scheduledAt?: number | null;
     depositRef?: string;
     styleNote?: string;
+    redeemLoyalty?: boolean;
   }
 ): Promise<Booking> {
   const db = await getDb();
@@ -1744,13 +1808,56 @@ export async function createBooking(
   const depositRef = (input.depositRef ?? "").trim();
   const styleNote = (input.styleNote ?? "").trim().slice(0, 240);
 
+  let loyaltyRewardApplied = 0;
+  let loyaltyDiscountAmount = 0;
+  let finalTotalPrice = totalPrice;
+  const normalizedPhone = cleanPhone.replace(/[^0-9]/g, "");
+
+  if (
+    input.redeemLoyalty &&
+    hasProFeatures(state.settings.plan, state.settings.trialEndsAt) &&
+    state.settings.loyaltyEnabled &&
+    normalizedPhone
+  ) {
+    const custCheck = await db.execute({
+      sql: `SELECT id, loyalty_stamps
+            FROM customers
+            WHERE shop_id = ?
+              AND REPLACE(REPLACE(REPLACE(phone, '-', ''), ' ', ''), '+', '') = ?
+            LIMIT 1`,
+      args: [shopId, normalizedPhone],
+    });
+    const custRow = custCheck.rows[0];
+    const currentStamps = Number(custRow?.loyalty_stamps ?? 0);
+    if (custRow && currentStamps >= state.settings.loyaltyStampsRequired) {
+      loyaltyDiscountAmount = Math.min(
+        totalPrice,
+        Math.max(0, state.settings.loyaltyDiscountAmount)
+      );
+      finalTotalPrice = Math.max(0, totalPrice - loyaltyDiscountAmount);
+      loyaltyRewardApplied = 1;
+      await db.execute({
+        sql: `UPDATE customers
+              SET loyalty_stamps = MAX(0, loyalty_stamps - ?),
+                  loyalty_redeemed_count = loyalty_redeemed_count + 1
+              WHERE id = ? AND shop_id = ?`,
+        args: [
+          state.settings.loyaltyStampsRequired,
+          Number(custRow.id),
+          shopId,
+        ],
+      });
+    }
+  }
+
   const result = await db.execute({
     sql: `INSERT INTO bookings (
       shop_id, ticket_code, customer_name, customer_phone, marketing_opt_in, barber_id,
       service_ids, service_names, total_duration_min, total_price,
       booking_type, scheduled_at, deposit_ref, style_note,
+      loyalty_reward_applied, loyalty_discount_amount,
       status, payment_status, payment_method, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting', 'unpaid', '', ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting', 'unpaid', '', ?)`,
     args: [
       shopId,
       ticketCode,
@@ -1761,11 +1868,13 @@ export async function createBooking(
       JSON.stringify(selectedServices.map((s) => s.id)),
       serviceNames,
       totalDurationMin,
-      totalPrice,
+      finalTotalPrice,
       bookingType,
       scheduledAt,
       depositRef,
       styleNote,
+      loyaltyRewardApplied,
+      loyaltyDiscountAmount,
       now,
     ],
   });
@@ -1861,13 +1970,32 @@ export async function updateBookingAction(
 
     const phone = String(booking.customer_phone ?? "").trim();
     if (phone) {
+      const awardStamp =
+        Boolean(shopRow.loyalty_enabled) &&
+        hasProFeatures(
+          String(shopRow.plan ?? "starter"),
+          shopRow.trial_ends_at != null ? Number(shopRow.trial_ends_at) : null
+        ) &&
+        Number(booking.loyalty_reward_applied ?? 0) === 0
+          ? 1
+          : 0;
+      const phoneDigits = normalizePhoneDigits(phone);
       await db.execute({
         sql: `UPDATE customers
               SET visits_count = visits_count + 1,
                   total_spent = total_spent + ?,
-                  last_visit_at = ?
-              WHERE shop_id = ? AND phone = ?`,
-        args: [Number(booking.total_price ?? 0), now, shopId, phone],
+                  last_visit_at = ?,
+                  loyalty_stamps = loyalty_stamps + ?
+              WHERE shop_id = ?
+                AND (phone = ? OR REPLACE(REPLACE(REPLACE(phone, '-', ''), ' ', ''), '+', '') = ?)`,
+        args: [
+          Number(booking.total_price ?? 0),
+          now,
+          awardStamp,
+          shopId,
+          phone,
+          phoneDigits,
+        ],
       });
     }
   } else if (input.action === "cancel") {
@@ -1875,6 +2003,22 @@ export async function updateBookingAction(
       sql: "UPDATE bookings SET status = 'cancelled', completed_at = ? WHERE id = ? AND shop_id = ?",
       args: [now, input.bookingId, shopId],
     });
+    const phone = String(booking.customer_phone ?? "").trim();
+    if (phone && Number(booking.loyalty_reward_applied ?? 0) === 1) {
+      const stampsRequired = Math.max(
+        2,
+        Number(shopRow.loyalty_stamps_required ?? 5)
+      );
+      const phoneDigits = normalizePhoneDigits(phone);
+      await db.execute({
+        sql: `UPDATE customers
+              SET loyalty_stamps = loyalty_stamps + ?,
+                  loyalty_redeemed_count = MAX(0, loyalty_redeemed_count - 1)
+              WHERE shop_id = ?
+                AND (phone = ? OR REPLACE(REPLACE(REPLACE(phone, '-', ''), ' ', ''), '+', '') = ?)`,
+        args: [stampsRequired, shopId, phone, phoneDigits],
+      });
+    }
   } else if (input.action === "no_show") {
     await db.execute({
       sql: "UPDATE bookings SET status = 'no_show', completed_at = ? WHERE id = ? AND shop_id = ?",
@@ -2153,6 +2297,95 @@ export async function getDailySummaryMetrics(
   };
 }
 
+function normalizePhoneDigits(raw: string): string {
+  return raw.replace(/[^0-9]/g, "");
+}
+
+export async function getCustomerLoyaltyStatus(
+  slug: string,
+  rawPhone: string
+): Promise<LoyaltyStatus> {
+  const shopRow = await getShopRowMetaBySlug(slug);
+  const isPro = hasProFeatures(
+    String(shopRow.plan ?? "starter"),
+    shopRow.trial_ends_at != null ? Number(shopRow.trial_ends_at) : null
+  );
+  const enabled = isPro && Boolean(shopRow.loyalty_enabled ?? 0);
+  const stampsRequired = Math.max(
+    2,
+    Number(shopRow.loyalty_stamps_required ?? 5)
+  );
+  const rewardLabel = String(
+    shopRow.loyalty_reward_label || "RM 10 Off Your Next Cut"
+  );
+  const discountAmount = Math.max(
+    0,
+    Number(shopRow.loyalty_discount_amount ?? 10)
+  );
+
+  if (!enabled) {
+    return {
+      enabled: false,
+      found: false,
+      stamps: 0,
+      stampsRequired,
+      redeemedCount: 0,
+      rewardReady: false,
+      rewardLabel: "",
+      discountAmount: 0,
+    };
+  }
+
+  const digits = normalizePhoneDigits(rawPhone);
+  if (!digits || digits.length < 7) {
+    return {
+      enabled: true,
+      found: false,
+      stamps: 0,
+      stampsRequired,
+      redeemedCount: 0,
+      rewardReady: false,
+      rewardLabel,
+      discountAmount,
+    };
+  }
+
+  const db = await getDb();
+  const res = await db.execute({
+    sql: `SELECT name, loyalty_stamps, loyalty_redeemed_count
+          FROM customers
+          WHERE shop_id = ?
+            AND REPLACE(REPLACE(REPLACE(phone, '-', ''), ' ', ''), '+', '') = ?
+          LIMIT 1`,
+    args: [Number(shopRow.id), digits],
+  });
+  const row = res.rows[0];
+  if (!row) {
+    return {
+      enabled: true,
+      found: false,
+      stamps: 0,
+      stampsRequired,
+      redeemedCount: 0,
+      rewardReady: false,
+      rewardLabel,
+      discountAmount,
+    };
+  }
+  const stamps = Number(row.loyalty_stamps ?? 0);
+  return {
+    enabled: true,
+    found: true,
+    customerName: String(row.name ?? ""),
+    stamps,
+    stampsRequired,
+    redeemedCount: Number(row.loyalty_redeemed_count ?? 0),
+    rewardReady: stamps >= stampsRequired,
+    rewardLabel,
+    discountAmount,
+  };
+}
+
 export async function markDailySummarySent(
   slug: string,
   dateIso: string
@@ -2316,6 +2549,28 @@ export async function updateShopSettings(
   }
   if (isPro && input.dailySummaryEnabled !== undefined) {
     updates.push(["daily_summary_enabled", input.dailySummaryEnabled ? 1 : 0]);
+  }
+  if (isPro && input.loyaltyEnabled !== undefined) {
+    updates.push(["loyalty_enabled", input.loyaltyEnabled ? 1 : 0]);
+  }
+  if (isPro && input.loyaltyStampsRequired !== undefined) {
+    updates.push([
+      "loyalty_stamps_required",
+      Math.min(20, Math.max(2, Math.round(Number(input.loyaltyStampsRequired)))),
+    ]);
+  }
+  if (isPro && input.loyaltyRewardLabel !== undefined) {
+    updates.push([
+      "loyalty_reward_label",
+      String(input.loyaltyRewardLabel).trim().slice(0, 80) ||
+        "RM 10 Off Your Next Cut",
+    ]);
+  }
+  if (isPro && input.loyaltyDiscountAmount !== undefined) {
+    updates.push([
+      "loyalty_discount_amount",
+      Math.max(0, Number(input.loyaltyDiscountAmount)),
+    ]);
   }
   if (input.adminPin !== undefined && input.adminPin.trim()) {
     updates.push(["admin_pin", input.adminPin.trim()]);

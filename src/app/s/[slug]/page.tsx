@@ -16,6 +16,7 @@ import {
   Camera,
   Copy,
   XCircle,
+  Award,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
@@ -23,7 +24,7 @@ import { QrModal } from "@/components/QrModal";
 import { generateTimeSlots, isWithinWorkingHours } from "@/lib/hours";
 import { getShopBlockReason, hasProFeatures } from "@/lib/plans";
 import { useLanguage } from "@/lib/i18n";
-import type { Booking } from "@/lib/types";
+import type { Booking, LoyaltyStatus } from "@/lib/types";
 
 export default function TenantCustomerPage({
   params,
@@ -66,6 +67,51 @@ export default function TenantCustomerPage({
     { title: string; beard: string; reason: string; barberNote: string }[]
   >([]);
   const [styleNote, setStyleNote] = useState("");
+
+  const [loyaltyLookup, setLoyaltyLookup] = useState<{
+    phone: string;
+    data: LoyaltyStatus;
+  } | null>(null);
+  const [loyaltyLoading, setLoyaltyLoading] = useState(false);
+  const [redeemLoyalty, setRedeemLoyalty] = useState(false);
+
+  useEffect(() => {
+    const proOk = state
+      ? hasProFeatures(state.settings.plan, state.settings.trialEndsAt)
+      : false;
+    const loyaltyOn = Boolean(state && proOk && state.settings.loyaltyEnabled);
+    const digits = customerPhone.replace(/[^0-9]/g, "");
+    if (!loyaltyOn || digits.length < 9) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setLoyaltyLoading(true);
+      try {
+        const res = await fetch(
+          `/api/s/${slug}/loyalty?phone=${encodeURIComponent(digits)}`,
+          { cache: "no-store", signal: controller.signal }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as LoyaltyStatus;
+        if (controller.signal.aborted) return;
+        setLoyaltyLookup({ phone: digits, data });
+        setRedeemLoyalty(Boolean(data.enabled && data.rewardReady));
+      } catch {
+        // Ignore abort or transient network error
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoyaltyLoading(false);
+        }
+      }
+    }, 350);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [slug, customerPhone, state]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -316,6 +362,16 @@ export default function TenantCustomerPage({
 
     setSubmitting(true);
     try {
+      const digitsForSubmit = customerPhone.replace(/[^0-9]/g, "");
+      const canRedeemSubmit = Boolean(
+        state &&
+          hasProFeatures(state.settings.plan, state.settings.trialEndsAt) &&
+          state.settings.loyaltyEnabled &&
+          loyaltyLookup?.phone === digitsForSubmit &&
+          loyaltyLookup.data.enabled &&
+          loyaltyLookup.data.rewardReady &&
+          redeemLoyalty
+      );
       const res = await fetch(`/api/s/${slug}/bookings`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -329,6 +385,7 @@ export default function TenantCustomerPage({
           bookingType,
           scheduledAt,
           styleNote,
+          redeemLoyalty: canRedeemSubmit,
         }),
       });
       const data = await res.json();
@@ -360,6 +417,8 @@ export default function TenantCustomerPage({
       setAiSuggestions([]);
       setSelfieDataUrl("");
       setAiOpen(false);
+      setRedeemLoyalty(false);
+      setLoyaltyLookup(null);
       await refresh();
     } catch {
       setError("Network error. Please try again.");
@@ -401,6 +460,29 @@ export default function TenantCustomerPage({
   const { settings, queue } = state;
   const isShopOpen = isWithinWorkingHours(settings.openTime, settings.closeTime);
   const isProPlan = hasProFeatures(settings.plan, settings.trialEndsAt);
+  const phoneDigits = customerPhone.replace(/[^0-9]/g, "");
+  const loyaltyStatus =
+    isProPlan &&
+    settings.loyaltyEnabled &&
+    phoneDigits.length >= 9 &&
+    loyaltyLookup?.phone === phoneDigits
+      ? loyaltyLookup.data
+      : null;
+  const appliedLoyaltyDiscount =
+    isProPlan &&
+    settings.loyaltyEnabled &&
+    loyaltyStatus?.enabled &&
+    loyaltyStatus.rewardReady &&
+    redeemLoyalty
+      ? Math.min(
+          totalPrice,
+          Math.max(
+            0,
+            loyaltyStatus.discountAmount || settings.loyaltyDiscountAmount || 0
+          )
+        )
+      : 0;
+  const finalTotalPrice = Math.max(0, totalPrice - appliedLoyaltyDiscount);
   const blockReason = getShopBlockReason(settings);
   const preBookSlots = generateTimeSlots(settings.openTime, settings.closeTime, 30);
   const effectivePreBookTime = preBookSlots.includes(preBookTime)
@@ -1200,6 +1282,154 @@ export default function TenantCustomerPage({
                 </div>
               </div>
 
+              {/* Digital Loyalty Stamp Card (Auto-Detect by Phone — Owner Toggle) */}
+              {isProPlan && settings.loyaltyEnabled && (
+                <div>
+                  {phoneDigits.length < 9 ? (
+                    <div className="flex items-center gap-2 rounded-lg border border-stone-200 bg-stone-50/80 px-3.5 py-2 text-[11px] text-stone-600">
+                      <Award className="h-3.5 w-3.5 shrink-0 text-[#113C2D]" />
+                      <span>
+                        {t(
+                          "Enter your phone number to auto-check your loyalty stamps.",
+                          "Masukkan nombor telefon untuk semak cop kesetiaan anda secara automatik."
+                        )}
+                      </span>
+                    </div>
+                  ) : loyaltyLoading && !loyaltyStatus ? (
+                    <div className="flex items-center gap-2 rounded-lg border border-stone-200 bg-stone-50/80 px-3.5 py-2.5 text-[11px] text-stone-500">
+                      <Award className="h-3.5 w-3.5 shrink-0 text-[#113C2D]" />
+                      <span>
+                        {t(
+                          "Checking loyalty card...",
+                          "Menyemak kad kesetiaan..."
+                        )}
+                      </span>
+                    </div>
+                  ) : loyaltyStatus?.enabled ? (
+                    <div
+                      className={`rounded-xl border p-4 transition ${
+                        loyaltyStatus.rewardReady
+                          ? "border-emerald-300 bg-emerald-50/70"
+                          : "border-stone-200 bg-white"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#113C2D] text-white">
+                            <Award className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-semibold text-stone-900">
+                              {settings.shopName} —{" "}
+                              {t("Loyalty Card", "Kad Kesetiaan")}
+                            </div>
+                            <div className="text-[11px] text-stone-500">
+                              {loyaltyStatus.found
+                                ? loyaltyStatus.rewardReady
+                                  ? t(
+                                      "Reward unlocked and ready to use!",
+                                      "Ganjaran dibuka dan sedia digunakan!"
+                                    )
+                                  : t(
+                                      `${Math.max(0, loyaltyStatus.stampsRequired - loyaltyStatus.stamps)} more stamp(s) to unlock reward`,
+                                      `${Math.max(0, loyaltyStatus.stampsRequired - loyaltyStatus.stamps)} lagi cop untuk buka ganjaran`
+                                    )
+                                : t(
+                                    "New card created — earn +1 stamp after your cut",
+                                    "Kad baharu dicipta — dapat +1 cop selepas gunting"
+                                  )}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-stone-900">
+                          {loyaltyStatus.stamps} / {loyaltyStatus.stampsRequired}{" "}
+                          {t("Stamps", "Cop")}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        {Array.from({
+                          length: Math.min(10, loyaltyStatus.stampsRequired),
+                        }).map((_, idx) => {
+                          const filled = idx < loyaltyStatus.stamps;
+                          return (
+                            <div
+                              key={idx}
+                              className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold transition ${
+                                filled
+                                  ? "bg-[#113C2D] text-white shadow-sm"
+                                  : "border border-dashed border-stone-300 bg-stone-50 text-stone-400"
+                              }`}
+                            >
+                              {filled ? (
+                                <Check className="h-3.5 w-3.5" />
+                              ) : (
+                                idx + 1
+                              )}
+                            </div>
+                          );
+                        })}
+                        {loyaltyStatus.stampsRequired > 10 && (
+                          <span className="text-[10px] font-medium text-stone-500">
+                            +{loyaltyStatus.stampsRequired - 10} more
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/80 pt-2.5 text-[11px]">
+                        <span className="font-medium text-stone-700">
+                          {t("Reward:", "Ganjaran:")}{" "}
+                          <span className="font-semibold text-[#113C2D]">
+                            {loyaltyStatus.rewardLabel ||
+                              settings.loyaltyRewardLabel}
+                          </span>
+                        </span>
+                        {!loyaltyStatus.rewardReady && (
+                          <span className="text-stone-500">
+                            {t("Auto-linked to", "Dipaut ke")} {phoneDigits}
+                          </span>
+                        )}
+                      </div>
+
+                      {loyaltyStatus.rewardReady && (
+                        <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-white px-3 py-2.5">
+                          <div className="flex items-center gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={redeemLoyalty}
+                              onChange={(e) =>
+                                setRedeemLoyalty(e.target.checked)
+                              }
+                              className="h-4 w-4 rounded border-emerald-400 accent-[#113C2D]"
+                            />
+                            <div>
+                              <div className="text-xs font-semibold text-emerald-900">
+                                {t(
+                                  "Reward Unlocked — Redeem Now",
+                                  "Ganjaran Dibuka — Tebus Sekarang"
+                                )}
+                              </div>
+                              <div className="text-[11px] text-emerald-700">
+                                {loyaltyStatus.rewardLabel ||
+                                  settings.loyaltyRewardLabel}
+                              </div>
+                            </div>
+                          </div>
+                          {(loyaltyStatus.discountAmount ||
+                            settings.loyaltyDiscountAmount) > 0 && (
+                            <span className="rounded bg-emerald-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-900">
+                              -{settings.currency}{" "}
+                              {loyaltyStatus.discountAmount ||
+                                settings.loyaltyDiscountAmount}
+                            </span>
+                          )}
+                        </label>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              )}
+
               <label className="flex cursor-pointer items-center gap-2.5 text-xs text-stone-600">
                 <input
                   type="checkbox"
@@ -1390,10 +1620,33 @@ export default function TenantCustomerPage({
                     Summary
                   </div>
                   <div className="text-sm font-semibold tabular-nums text-stone-900">
-                    {selectedServices.length > 0
-                      ? `${selectedServices.length} service(s) • ${totalDurationMin} min • ${settings.currency} ${totalPrice}`
-                      : "Select at least one service"}
+                    {selectedServices.length > 0 ? (
+                      appliedLoyaltyDiscount > 0 ? (
+                        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span>
+                            {selectedServices.length} service(s) •{" "}
+                            {totalDurationMin} min •
+                          </span>
+                          <span className="text-xs font-normal text-stone-400 line-through">
+                            {settings.currency} {totalPrice}
+                          </span>
+                          <span className="text-[#113C2D]">
+                            {settings.currency} {finalTotalPrice}
+                          </span>
+                        </span>
+                      ) : (
+                        `${selectedServices.length} service(s) • ${totalDurationMin} min • ${settings.currency} ${totalPrice}`
+                      )
+                    ) : (
+                      "Select at least one service"
+                    )}
                   </div>
+                  {appliedLoyaltyDiscount > 0 && (
+                    <div className="text-[11px] font-medium text-emerald-700">
+                      {t("Loyalty Reward applied:", "Ganjaran Kesetiaan:")} -
+                      {settings.currency} {appliedLoyaltyDiscount}
+                    </div>
+                  )}
                 </div>
 
                 <button

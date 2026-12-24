@@ -30,6 +30,10 @@ export interface ShopSettings {
   upsellEnabled: boolean;
   dailySummaryEnabled: boolean;
   dailySummarySentDate?: string | null;
+  loyaltyEnabled: boolean;
+  loyaltyStampsRequired: number;
+  loyaltyRewardLabel: string;
+  loyaltyDiscountAmount: number;
 }
 
 export interface ShopSummary {
@@ -131,6 +135,8 @@ export interface Booking {
   scheduledAt: number | null;
   depositRef: string;
   styleNote: string;
+  loyaltyRewardApplied: boolean;
+  loyaltyDiscountAmount: number;
   status: BookingStatus;
   paymentStatus: PaymentStatus;
   paymentMethod: PaymentMethod;
@@ -150,6 +156,20 @@ export interface CustomerRecord {
   noShowCount: number;
   totalSpent: number;
   lastVisitAt: number;
+  loyaltyStamps: number;
+  loyaltyRedeemedCount: number;
+}
+
+export interface LoyaltyStatus {
+  enabled: boolean;
+  found: boolean;
+  customerName?: string;
+  stamps: number;
+  stampsRequired: number;
+  redeemedCount: number;
+  rewardReady: boolean;
+  rewardLabel: string;
+  discountAmount: number;
 }
 
 export interface NotificationLog {

@@ -45,6 +45,7 @@ export async function POST(
     const scheduledAt = body.scheduledAt ? Number(body.scheduledAt) : null;
     const depositRef = body.depositRef ? String(body.depositRef) : "";
     const styleNote = body.styleNote ? String(body.styleNote) : "";
+    const redeemLoyalty = Boolean(body.redeemLoyalty);
 
     if (isDemoSlug(slug)) {
       const state = await getShopState(slug);
@@ -59,9 +60,14 @@ export async function POST(
       const totalDurationMin =
         selected.reduce((sum, s) => sum + s.durationMin, 0) +
           selectedUpsells.reduce((sum, u) => sum + u.durationMin, 0) || 30;
-      const totalPrice =
+      const basePrice =
         selected.reduce((sum, s) => sum + s.price, 0) +
         selectedUpsells.reduce((sum, u) => sum + u.price, 0);
+      const loyaltyDiscountAmount =
+        redeemLoyalty && state.settings.loyaltyEnabled
+          ? Math.min(basePrice, Math.max(0, state.settings.loyaltyDiscountAmount))
+          : 0;
+      const totalPrice = Math.max(0, basePrice - loyaltyDiscountAmount);
       const serviceNames =
         [...selected.map((s) => s.name), ...selectedUpsells.map((u) => u.name)].join(
           " + "
@@ -90,6 +96,8 @@ export async function POST(
             scheduledAt: bookingType === "pre_book" ? scheduledAt : null,
             depositRef,
             styleNote,
+            loyaltyRewardApplied: redeemLoyalty && state.settings.loyaltyEnabled,
+            loyaltyDiscountAmount,
             status: "waiting",
             paymentStatus: "unpaid",
             paymentMethod: "",
@@ -115,6 +123,7 @@ export async function POST(
       scheduledAt,
       depositRef,
       styleNote,
+      redeemLoyalty,
     });
 
     if (bookingType === "pre_book" && scheduledAt) {

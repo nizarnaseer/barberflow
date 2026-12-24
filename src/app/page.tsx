@@ -1035,6 +1035,16 @@ export default function HomePage() {
                     ],
                     [
                       t(
+                        "Digital Loyalty Stamp Card (Phone Auto-Detect)",
+                        "Kad Kesetiaan Digital (Kesan Nombor Telefon Automatik)"
+                      ),
+                      true,
+                      false,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
                         "Owner Top Barbers & CSV/PDF Commission Report",
                         "Ranking Barber & Laporan Komisen CSV/PDF"
                       ),
