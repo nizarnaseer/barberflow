@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DemoWatermark } from "@/components/DemoWatermark";
 
 export const metadata: Metadata = {
   title: "Live Demo — How Barbers Works for Your Barbershop",
@@ -14,5 +15,10 @@ export default function DemoLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return children;
+  return (
+    <>
+      {children}
+      <DemoWatermark />
+    </>
+  );
 }

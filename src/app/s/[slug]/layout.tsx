@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { getShopSeoSummary } from "@/lib/db";
+import { DemoWatermark } from "@/components/DemoWatermark";
 
 const getCachedSeo = cache(async (slug: string) => getShopSeoSummary(slug));
 
@@ -110,6 +111,7 @@ export default async function ShopLayout({
         />
       )}
       {children}
+      {slug === "crown-blade" && <DemoWatermark />}
     </>
   );
 }

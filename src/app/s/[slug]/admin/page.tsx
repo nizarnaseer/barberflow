@@ -613,7 +613,11 @@ export default function TenantAdminPage({
                 required
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
-                placeholder="Enter PIN (demo: 1234)"
+                placeholder={
+                  slug === "crown-blade"
+                    ? "Enter PIN (demo: 1234)"
+                    : "Enter Staff PIN"
+                }
                 className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-center font-mono text-lg tracking-[0.3em] text-stone-900 focus:border-[#113C2D] focus:outline-none"
               />
               {pinError && (
