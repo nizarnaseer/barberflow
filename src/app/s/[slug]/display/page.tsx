@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import {
+  Award,
   Calendar,
   Clock,
   Scissors,
@@ -59,6 +60,8 @@ export default function TenantDisplayPage({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [clockText, setClockText] = useState("");
   const [dateText, setDateText] = useState("");
+  const [calledJob, setCalledJob] = useState<Booking | null>(null);
+  const [serviceSlide, setServiceSlide] = useState(0);
 
   const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayer | null>(null);
@@ -66,6 +69,7 @@ export default function TenantDisplayPage({
   const playedIdsRef = useRef<Set<string>>(new Set());
   const currentVideoIdRef = useRef<string>("");
   const prevActiveIdsRef = useRef<Set<number> | null>(null);
+  const callTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const playCallChime = useCallback(() => {
     try {
@@ -132,23 +136,39 @@ export default function TenantDisplayPage({
       (j) => !prevActiveIdsRef.current!.has(j.id)
     );
     prevActiveIdsRef.current = currentIds;
-    if (newlyStarted.length > 0 && !muted) {
-      playCallChime();
-      if (state.settings.voiceCalloutEnabled) {
-        setTimeout(() => {
-          if (typeof window !== "undefined" && "speechSynthesis" in window) {
-            window.speechSynthesis.cancel();
-            for (const job of newlyStarted) {
-              speakCallout(job);
+    if (newlyStarted.length > 0) {
+      const latestCalled = newlyStarted[0];
+      queueMicrotask(() => {
+        setCalledJob(latestCalled);
+      });
+      if (callTimerRef.current) clearTimeout(callTimerRef.current);
+      callTimerRef.current = setTimeout(() => {
+        setCalledJob((curr) => (curr?.id === latestCalled.id ? null : curr));
+      }, 9_000);
+
+      if (!muted) {
+        playCallChime();
+        if (state.settings.voiceCalloutEnabled) {
+          setTimeout(() => {
+            if (typeof window !== "undefined" && "speechSynthesis" in window) {
+              window.speechSynthesis.cancel();
+              for (const job of newlyStarted) {
+                speakCallout(job);
+              }
             }
-          }
-        }, 650);
+          }, 650);
+        }
       }
     }
   }, [state, muted, playCallChime, speakCallout]);
 
   useEffect(() => {
+    const rotTimer = setInterval(() => {
+      setServiceSlide((s) => s + 1);
+    }, 8_000);
     return () => {
+      clearInterval(rotTimer);
+      if (callTimerRef.current) clearTimeout(callTimerRef.current);
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -401,13 +421,20 @@ export default function TenantDisplayPage({
     );
   }
 
-  const { settings, barbers, queue } = state;
+  const { settings, barbers, queue, services } = state;
   const onDuty = barbers.filter((b) => b.isOnDuty);
   const qrUrl = `${origin}/s/${slug}`;
   const isShopOpen = isWithinWorkingHours(settings.openTime, settings.closeTime);
+  const activeServicesList = (services ?? []).filter((s) => s.isActive);
+  const totalSlides = Math.max(1, Math.ceil(activeServicesList.length / 3));
+  const activeSlideIndex = serviceSlide % totalSlides;
+  const visibleServices = activeServicesList.slice(
+    activeSlideIndex * 3,
+    activeSlideIndex * 3 + 3
+  );
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] text-stone-900">
+    <div className="flex min-h-screen flex-col bg-[#F7F6F2] text-stone-900">
       {!isFullscreen && (
         <TopNav
           slug={slug}
@@ -419,64 +446,100 @@ export default function TenantDisplayPage({
         />
       )}
 
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8 2xl:max-w-[1600px]">
+      <main className="mx-auto flex w-full max-w-[1920px] flex-1 flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8 xl:px-10 xl:py-6">
         {/* TV Header Bar: Shop Identity + Live Time & Date */}
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white px-5 py-3.5 shadow-xs">
-          <div className="flex items-center gap-3.5">
+        <header className="tv-fade-up flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white px-6 py-4 shadow-xs">
+          <div className="flex items-center gap-4">
             {settings.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={settings.logoUrl}
                 alt={settings.shopName}
-                className="h-11 w-11 shrink-0 rounded-xl border border-stone-200 object-cover"
+                className="h-12 w-12 shrink-0 rounded-xl border border-stone-200 object-cover xl:h-14 xl:w-14"
               />
             ) : (
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#113C2D] text-white">
-                <Scissors className="h-5 w-5" />
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#113C2D] text-white xl:h-14 xl:w-14">
+                <Scissors className="h-6 w-6" />
               </div>
             )}
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-base font-bold tracking-tight text-stone-900 sm:text-lg">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-xl font-bold tracking-tight text-stone-900 xl:text-2xl">
                   {settings.shopName}
                 </span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
                     isShopOpen
                       ? "bg-emerald-100 text-emerald-800"
                       : "bg-stone-200 text-stone-600"
                   }`}
                 >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isShopOpen ? "animate-pulse bg-emerald-600" : "bg-stone-500"
+                    }`}
+                  />
                   {isShopOpen ? "Open" : "Closed"}
                 </span>
               </div>
-              <div className="text-xs text-stone-500">
+              <div className="mt-0.5 text-xs font-medium text-stone-500 xl:text-sm">
                 {settings.openHours}
+                {settings.tagline ? ` • ${settings.tagline}` : ""}
               </div>
             </div>
           </div>
 
-          <div className="text-right">
-            <div className="font-mono text-2xl font-bold leading-none tabular-nums text-[#113C2D] sm:text-3xl">
-              {clockText || "--:--:--"}
-            </div>
-            <div className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 sm:text-sm">
-              <Calendar className="h-3.5 w-3.5 text-stone-400" />
-              <span>{dateText || "—"}</span>
+          <div className="flex items-center gap-5">
+            <div className="text-right">
+              <div className="font-mono text-2xl font-bold leading-none tabular-nums text-[#113C2D] sm:text-3xl xl:text-4xl">
+                {clockText || "--:--:--"}
+              </div>
+              <div className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 sm:text-sm xl:text-base">
+                <Calendar className="h-4 w-4 text-stone-400" />
+                <span>{dateText || "—"}</span>
+              </div>
             </div>
           </div>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          <section className="space-y-4 lg:col-span-7">
-            <div className="flex items-center justify-between border-b border-stone-200 pb-3">
+        {/* Animated "Now Calling" Announcement Banner */}
+        {calledJob && (
+          <div className="tv-call-slide tv-sheen-layer flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#113C2D] px-6 py-4 text-white shadow-lg">
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="rounded-md bg-emerald-400/20 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-300">
+                Now Calling
+              </span>
+              <span className="font-mono text-2xl font-bold tabular-nums sm:text-3xl">
+                #{calledJob.ticketCode}
+              </span>
+              <span className="text-lg font-medium text-white/95 sm:text-xl">
+                {calledJob.customerName}
+              </span>
+            </div>
+            <div className="text-sm font-medium text-emerald-200 sm:text-base">
+              Please proceed to{" "}
+              <span className="font-semibold text-white">
+                {calledJob.barberName &&
+                calledJob.barberName !== "Any Barber" &&
+                calledJob.barberName !== "Unassigned"
+                  ? `${calledJob.barberName}'s chair`
+                  : "the barber chair"}
+              </span>
+            </div>
+          </div>
+        )}
+
+        <div className="grid flex-1 gap-6 lg:grid-cols-12">
+          {/* LEFT: Barber Chairs + Signature Services & Loyalty Showcase */}
+          <section className="flex flex-col gap-5 lg:col-span-7 xl:col-span-8">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-3">
               <div className="flex items-center gap-3">
-                <h1 className="text-lg font-semibold uppercase tracking-wider text-stone-900">
+                <h1 className="text-lg font-bold uppercase tracking-[0.12em] text-stone-900 xl:text-xl">
                   Now Serving
                 </h1>
                 {settings.voiceCalloutEnabled && (
                   <span
-                    className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                    className={`rounded-md border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
                       muted
                         ? "border-stone-200 bg-stone-100 text-stone-500"
                         : "border-emerald-200 bg-emerald-50 text-emerald-700"
@@ -491,8 +554,8 @@ export default function TenantDisplayPage({
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2.5">
-                <span className="font-mono text-xs text-stone-500">
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-xs font-medium text-stone-600 xl:text-sm">
                   {isShopOpen
                     ? `${onDuty.filter((b) => !b.isBusy).length}/${onDuty.length} Available`
                     : `0/${onDuty.length} • Closed`}
@@ -500,7 +563,7 @@ export default function TenantDisplayPage({
                 <button
                   type="button"
                   onClick={toggleFullscreen}
-                  className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 shadow-xs transition hover:bg-stone-100"
                   title={isFullscreen ? "Exit Fullscreen" : "Fullscreen TV Mode"}
                 >
                   {isFullscreen ? (
@@ -518,125 +581,260 @@ export default function TenantDisplayPage({
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              {onDuty.map((barber) => (
-                <div
-                  key={barber.id}
-                  className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold text-stone-700">
-                        {barber.avatarUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={barber.avatarUrl}
-                            alt={barber.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          barber.name.slice(0, 2).toUpperCase()
-                        )}
-                      </div>
-                      <div>
-                        <div className="text-base font-semibold text-stone-900">
-                          {barber.name}
+            <div className="grid gap-4 sm:grid-cols-2 xl:gap-5">
+              {onDuty.map((barber, idx) => {
+                const isJustCalled =
+                  calledJob != null && barber.currentJob?.id === calledJob.id;
+                const totalDur = Math.max(
+                  1,
+                  barber.currentJob?.totalDurationMin ??
+                    settings.defaultDurationMin ??
+                    30
+                );
+                const progressPct = barber.isBusy
+                  ? Math.min(
+                      96,
+                      Math.max(
+                        8,
+                        Math.round(
+                          ((totalDur - barber.remainingMin) / totalDur) * 100
+                        )
+                      )
+                    )
+                  : 0;
+
+                return (
+                  <div
+                    key={barber.id}
+                    style={{ animationDelay: `${idx * 65}ms` }}
+                    className={`tv-fade-up flex flex-col justify-between rounded-2xl border bg-white p-6 shadow-xs transition-all duration-300 xl:p-7 ${
+                      isJustCalled
+                        ? "tv-ring-glow border-emerald-500"
+                        : barber.isBusy
+                          ? "border-stone-200"
+                          : "border-stone-200"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3.5">
+                        <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-stone-100 text-sm font-bold text-stone-700 xl:h-16 xl:w-16 xl:text-base">
+                          {barber.avatarUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={barber.avatarUrl}
+                              alt={barber.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            barber.name.slice(0, 2).toUpperCase()
+                          )}
                         </div>
-                        <div className="text-[11px] text-stone-500">
-                          {barber.specialty}
+                        <div>
+                          <div className="text-lg font-bold tracking-tight text-stone-900 xl:text-xl">
+                            {barber.name}
+                          </div>
+                          <div className="text-xs text-stone-500 xl:text-sm">
+                            {barber.specialty}
+                          </div>
                         </div>
                       </div>
+
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ${
+                          !isShopOpen
+                            ? "border-stone-200 bg-stone-100 text-stone-500"
+                            : barber.isBusy
+                              ? "border-rose-200 bg-rose-50 text-rose-700"
+                              : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            !isShopOpen
+                              ? "bg-stone-400"
+                              : barber.isBusy
+                                ? "animate-pulse bg-rose-500"
+                                : "animate-pulse bg-emerald-500"
+                          }`}
+                        />
+                        {!isShopOpen
+                          ? "Off"
+                          : barber.isBusy
+                            ? "Busy"
+                            : "Available"}
+                      </span>
                     </div>
 
-                    <span
-                      className={`rounded border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                        !isShopOpen
-                          ? "border-stone-200 bg-stone-100 text-stone-500"
-                          : barber.isBusy
-                            ? "border-rose-200 bg-rose-50 text-rose-700"
-                            : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      }`}
-                    >
-                      {!isShopOpen
-                        ? "Off"
-                        : barber.isBusy
-                          ? "Busy"
-                          : "Available"}
-                    </span>
+                    {!isShopOpen ? (
+                      <div className="mt-5 flex h-24 items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50/90 text-sm font-medium text-stone-500 xl:h-28">
+                        Shop Closed ({settings.openHours})
+                      </div>
+                    ) : barber.isBusy && barber.currentJob ? (
+                      <div className="mt-5 space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-4 xl:p-5">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="font-mono text-3xl font-bold tabular-nums text-[#113C2D] xl:text-4xl">
+                            #{barber.currentJob.ticketCode}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-stone-600 xl:text-sm">
+                            <Clock className="h-4 w-4 text-stone-400" />~
+                            {barber.remainingMin}m left
+                          </span>
+                        </div>
+                        <div>
+                          <div className="text-base font-semibold text-stone-900 xl:text-lg">
+                            {barber.currentJob.customerName}
+                          </div>
+                          <div className="text-xs text-stone-500 xl:text-sm">
+                            {barber.currentJob.serviceNames}
+                          </div>
+                        </div>
+                        {/* Subtle animated haircut progress bar */}
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
+                          <div
+                            style={{ width: `${progressPct}%` }}
+                            className="tv-sheen-layer h-full rounded-full bg-[#113C2D] transition-all duration-1000 ease-out"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-5 flex h-24 items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/40 text-sm font-semibold text-emerald-800 xl:h-28 xl:text-base">
+                        <Scissors className="h-4 w-4" />
+                        Chair Open — Walk-In Welcome
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Luxury Rotating Signature Services & Loyalty Showcase */}
+            {visibleServices.length > 0 && (
+              <div className="tv-sheen-layer mt-auto overflow-hidden rounded-2xl bg-[#113C2D] text-white shadow-sm">
+                <div className="px-6 py-5 xl:px-7 xl:py-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3.5">
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
+                        Signature Services Menu
+                      </div>
+                      <div className="mt-0.5 text-sm font-semibold text-white/95 xl:text-base">
+                        Crafted precision grooming at {settings.shopName}
+                      </div>
+                    </div>
+                    {settings.loyaltyEnabled && (
+                      <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/15 px-3.5 py-1.5 text-xs font-medium text-emerald-100">
+                        <Award className="h-4 w-4 text-emerald-300" />
+                        <span>
+                          Loyalty: Collect{" "}
+                          <strong className="text-white">
+                            {settings.loyaltyStampsRequired || 5}
+                          </strong>{" "}
+                          cuts →{" "}
+                          <strong className="text-white">
+                            {settings.loyaltyRewardLabel ||
+                              "RM 10 Off Your Next Cut"}
+                          </strong>
+                        </span>
+                      </div>
+                    )}
                   </div>
 
-                  {!isShopOpen ? (
-                    <div className="mt-4 flex h-20 items-center justify-center rounded-lg border border-dashed border-stone-200 bg-stone-50 text-xs font-medium text-stone-500">
-                      Shop Closed ({settings.openHours})
-                    </div>
-                  ) : barber.isBusy && barber.currentJob ? (
-                    <div className="mt-4 rounded-lg border border-stone-200 bg-stone-50 p-4">
-                      <div className="flex items-baseline justify-between">
-                        <span className="font-mono text-2xl font-bold tabular-nums text-[#113C2D]">
-                          #{barber.currentJob.ticketCode}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-xs tabular-nums text-stone-500">
-                          <Clock className="h-3.5 w-3.5" />~
-                          {barber.remainingMin}m left
-                        </span>
+                  <div
+                    key={activeSlideIndex}
+                    className="tv-fade-up mt-4 grid gap-3 sm:grid-cols-3"
+                  >
+                    {visibleServices.map((svc) => (
+                      <div
+                        key={svc.id}
+                        className="rounded-xl border border-white/10 bg-white/5 px-4 py-3.5 backdrop-blur-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="text-sm font-semibold text-white xl:text-base">
+                            {svc.name}
+                          </div>
+                          <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-emerald-300 xl:text-base">
+                            {settings.currency} {svc.price}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-xs text-white/65">
+                          {svc.category || "Haircut"} • {svc.durationMin} min
+                        </div>
                       </div>
-                      <div className="mt-1 text-sm font-medium text-stone-900">
-                        {barber.currentJob.customerName}
-                      </div>
-                      <div className="text-xs text-stone-500">
-                        {barber.currentJob.serviceNames}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mt-4 flex h-20 items-center justify-center rounded-lg border border-dashed border-stone-200 bg-stone-50 text-xs font-medium text-emerald-700">
-                      <Scissors className="mr-2 h-3.5 w-3.5" />
-                      Chair Open
-                    </div>
-                  )}
+                    ))}
+                  </div>
                 </div>
-              ))}
-            </div>
+
+                {/* 8s hairline rotation progress indicator */}
+                <div className="h-1 w-full bg-white/10">
+                  <div
+                    key={activeSlideIndex}
+                    className="tv-progress-line h-full w-full bg-emerald-400"
+                  />
+                </div>
+              </div>
+            )}
           </section>
 
-          <aside className="space-y-6 lg:col-span-5">
-            <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+          {/* RIGHT: Up Next Queue + Walk-In QR + Shop Ambience */}
+          <aside className="flex flex-col gap-5 lg:col-span-5 xl:col-span-4">
+            <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs xl:p-6">
               <div className="mb-4 flex items-center justify-between border-b border-stone-200 pb-3">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-stone-900">
+                <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-stone-900 xl:text-base">
                   Up Next ({queue.length})
                 </h2>
-                <span className="text-[11px] text-stone-500">Live Sync</span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                  Live Sync
+                </span>
               </div>
 
               {queue.length === 0 ? (
-                <div className="rounded-lg border border-stone-200 bg-stone-50 p-8 text-center text-xs text-stone-500">
-                  No waiting queue — scan QR to check in.
+                <div className="rounded-xl border border-dashed border-stone-200 bg-stone-50 p-7 text-center text-xs text-stone-500 xl:text-sm">
+                  No waiting queue — scan QR below to check in.
                 </div>
               ) : (
-                <div className="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200 bg-stone-50">
+                <div className="space-y-2.5">
                   {queue.slice(0, 6).map((ticket, idx) => (
                     <div
                       key={ticket.id}
-                      className="flex items-center justify-between bg-white px-4 py-3"
+                      style={{ animationDelay: `${idx * 55}ms` }}
+                      className={`tv-fade-up flex items-center justify-between rounded-xl border px-4 py-3.5 transition ${
+                        idx === 0
+                          ? "border-[#113C2D]/30 bg-[#113C2D]/[0.04]"
+                          : "border-stone-200 bg-white"
+                      }`}
                     >
                       <div className="flex items-center gap-3.5">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-md border border-stone-200 bg-stone-50 font-mono text-xs font-semibold text-[#113C2D]">
+                        <div
+                          className={`flex h-10 w-12 shrink-0 items-center justify-center rounded-lg font-mono text-sm font-bold tabular-nums ${
+                            idx === 0
+                              ? "bg-[#113C2D] text-white"
+                              : "border border-stone-200 bg-stone-50 text-[#113C2D]"
+                          }`}
+                        >
                           #{ticket.ticketCode}
                         </div>
                         <div>
-                          <div className="text-sm font-medium text-stone-900">
-                            {ticket.customerName}
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-semibold text-stone-900 xl:text-base">
+                              {ticket.customerName}
+                            </span>
+                            {idx === 0 && (
+                              <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-800">
+                                Next Up
+                              </span>
+                            )}
                           </div>
-                          <div className="text-[11px] text-stone-500">
+                          <div className="text-xs text-stone-500">
                             {ticket.serviceNames} • {ticket.totalDurationMin}m
                           </div>
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-xs font-medium text-stone-700">
+                        <div className="text-xs font-semibold text-stone-700 xl:text-sm">
                           {ticket.barberName}
                         </div>
                         <div className="font-mono text-[10px] text-stone-400">
-                          #{idx + 1}
+                          Queue #{idx + 1}
                         </div>
                       </div>
                     </div>
@@ -645,30 +843,50 @@ export default function TenantDisplayPage({
               )}
             </div>
 
-            <div className="flex items-center gap-5 rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
-              <div className="shrink-0 rounded-lg border border-stone-200 bg-white p-2">
-                <QRCodeSVG value={qrUrl} size={96} level="M" />
+            <div className="flex items-center gap-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs xl:p-6">
+              <div className="relative shrink-0 rounded-xl border border-stone-200 bg-white p-2.5">
+                <span className="pointer-events-none absolute left-1 top-1 h-2.5 w-2.5 border-l-2 border-t-2 border-[#113C2D]" />
+                <span className="pointer-events-none absolute right-1 top-1 h-2.5 w-2.5 border-r-2 border-t-2 border-[#113C2D]" />
+                <span className="pointer-events-none absolute bottom-1 left-1 h-2.5 w-2.5 border-b-2 border-l-2 border-[#113C2D]" />
+                <span className="pointer-events-none absolute bottom-1 right-1 h-2.5 w-2.5 border-b-2 border-r-2 border-[#113C2D]" />
+                <QRCodeSVG value={qrUrl} size={116} level="M" />
               </div>
               <div className="space-y-1">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#113C2D]">
+                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#113C2D]">
                   Walk-In Check-In
                 </div>
-                <div className="text-sm font-semibold text-stone-900">
+                <div className="text-base font-bold text-stone-900 xl:text-lg">
                   Scan QR to Join Queue
                 </div>
-                <p className="text-xs leading-relaxed text-stone-500">
-                  Select your service, view live barber availability, and track
-                  your turn from your phone.
+                <p className="text-xs leading-relaxed text-stone-500 xl:text-sm">
+                  Pick your service, view live barber status, and track your
+                  turn directly on your phone.
                 </p>
               </div>
             </div>
 
-            {/* Compact Shop Ambience YouTube Player */}
-            <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
+            {/* Shop Ambience YouTube Player */}
+            <div className="mt-auto overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
               <div className="flex items-center justify-between border-b border-stone-200 px-4 py-2.5">
-                <div className="flex items-center gap-2 text-xs font-semibold text-stone-800">
+                <div className="flex items-center gap-2 text-xs font-semibold text-stone-800 xl:text-sm">
                   <Music className="h-3.5 w-3.5 text-[#113C2D]" />
-                  Shop Ambience
+                  <span>Shop Ambience</span>
+                  {!muted && (
+                    <span
+                      className="ml-1 inline-flex h-3 items-end gap-[2px]"
+                      aria-hidden="true"
+                    >
+                      <span className="tv-eq-bar h-full w-[2px] rounded-full bg-emerald-600" />
+                      <span
+                        className="tv-eq-bar h-full w-[2px] rounded-full bg-emerald-600"
+                        style={{ animationDelay: "0.25s" }}
+                      />
+                      <span
+                        className="tv-eq-bar h-full w-[2px] rounded-full bg-emerald-600"
+                        style={{ animationDelay: "0.45s" }}
+                      />
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
