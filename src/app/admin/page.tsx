@@ -271,8 +271,8 @@ export default function PlatformAdminPage() {
         setShowActiveShops(Boolean(data.showActiveShops));
         showToast(
           data.showActiveShops
-            ? "Active Barbershops are now visible on barbers.com.my"
-            : "Active Barbershops hidden from barbers.com.my homepage"
+            ? "Active Barbershops are now visible on www.barbers.com.my"
+            : "Active Barbershops hidden from www.barbers.com.my homepage"
         );
       }
     } finally {
@@ -353,7 +353,7 @@ export default function PlatformAdminPage() {
                 Barbers — Platform Super-Admin
               </div>
               <div className="text-[11px] text-stone-500">
-                barbers.com.my/admin
+                www.barbers.com.my/admin
               </div>
             </div>
           </div>
@@ -707,7 +707,7 @@ export default function PlatformAdminPage() {
                 </h2>
                 <p className="text-xs text-stone-500">
                   Control whether active barbershops appear on the public{" "}
-                  <span className="font-mono">barbers.com.my</span> homepage.
+                  <span className="font-mono">www.barbers.com.my</span> homepage.
                 </p>
               </div>
             </div>

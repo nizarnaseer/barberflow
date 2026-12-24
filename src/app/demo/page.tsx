@@ -52,8 +52,8 @@ const AD_SCRIPTS: Record<
     ],
     outroTitle: "Start Your 7-Day Free Trial",
     outroSub: "RM 0 Upfront • Ready in 1 Minute • Crown & Blade Demo Live",
-    outroCta: "Register at barbers.com.my",
-    barCta: "Start 7-Day Free Trial  →  barbers.com.my",
+    outroCta: "Register at www.barbers.com.my",
+    barCta: "Start 7-Day Free Trial  →  www.barbers.com.my",
   },
   bm: {
     scenes: [
@@ -67,8 +67,8 @@ const AD_SCRIPTS: Record<
     ],
     outroTitle: "Cuba Percuma 7 Hari Sekarang",
     outroSub: "RM 0 Deposit • Siap dalam 1 Minit • Contoh: Crown & Blade",
-    outroCta: "Daftar di barbers.com.my",
-    barCta: "Cuba Percuma 7 Hari  →  barbers.com.my",
+    outroCta: "Daftar di www.barbers.com.my",
+    barCta: "Cuba Percuma 7 Hari  →  www.barbers.com.my",
   },
   manglish: {
     scenes: [
@@ -82,8 +82,8 @@ const AD_SCRIPTS: Record<
     ],
     outroTitle: "Try 7 Days Free First Lah!",
     outroSub: "RM 0 Upfront • Ready in 1 Min • Demo: Crown & Blade",
-    outroCta: "Sign Up at barbers.com.my",
-    barCta: "Try 7 Days Free  →  barbers.com.my",
+    outroCta: "Sign Up at www.barbers.com.my",
+    barCta: "Try 7 Days Free  →  www.barbers.com.my",
   },
 };
 
@@ -107,7 +107,7 @@ const SLIDES: DemoSlide[] = [
     step: "01",
     title: "Built for Malaysian Barbershops — Zero Hardware Cost",
     subtitle:
-      "barbers.com.my runs 100% in any web browser on phones, iPads, laptops, and Smart TVs you already own.",
+      "www.barbers.com.my runs 100% in any web browser on phones, iPads, laptops, and Smart TVs you already own.",
     image: "/demo/01-home.png",
     hotspotX: "22%",
     hotspotY: "46%",
@@ -501,11 +501,11 @@ export default function ClientDemoPage() {
 
           ctx.fillStyle = "rgba(255,255,255,0.14)";
           ctx.beginPath();
-          ctx.roundRect(cx - 200, cy - (isPortrait ? 260 : 190), 400, 62, 31);
+          ctx.roundRect(cx - 245, cy - (isPortrait ? 260 : 190), 490, 62, 31);
           ctx.fill();
           ctx.fillStyle = "#FFFFFF";
           ctx.font = "bold 28px system-ui, sans-serif";
-          ctx.fillText("BARBERS  •  barbers.com.my", cx, cy - (isPortrait ? 220 : 150));
+          ctx.fillText("BARBERS  •  www.barbers.com.my", cx, cy - (isPortrait ? 220 : 150));
 
           ctx.font = isPortrait
             ? "bold 68px system-ui, sans-serif"
@@ -578,7 +578,7 @@ export default function ClientDemoPage() {
             ? "bold 40px system-ui, sans-serif"
             : "bold 32px system-ui, sans-serif";
           ctx.fillText(
-            "Barbers  •  barbers.com.my",
+            "Barbers  •  www.barbers.com.my",
             isPortrait ? 54 : 56,
             isPortrait ? 78 : 56
           );
@@ -768,7 +768,7 @@ export default function ClientDemoPage() {
                   Barbers — Interactive Client Presentation
                 </div>
                 <div className="text-[10px] text-stone-500">
-                  barbers.com.my • Real Screenshots &amp; Animated Walkthrough
+                  www.barbers.com.my • Real Screenshots &amp; Animated Walkthrough
                 </div>
               </div>
             </div>
@@ -830,7 +830,7 @@ export default function ClientDemoPage() {
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
               </div>
               <div className="rounded-md border border-stone-200 bg-white px-3 py-0.5 font-mono text-[11px] text-stone-500">
-                barbers.com.my{slide.liveHref.split("#")[0]}
+                www.barbers.com.my{slide.liveHref.split("#")[0]}
               </div>
               <div className="font-mono text-[11px] font-semibold text-[#113C2D]">
                 {slide.step} / 0{SLIDES.length}

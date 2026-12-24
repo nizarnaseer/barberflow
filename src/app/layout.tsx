@@ -2,29 +2,29 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://barbers.com.my"),
+  metadataBase: new URL("https://www.barbers.com.my"),
   title: {
     default: "Barbers Malaysia | Walk-In QR Queue & Barbershop Booking SaaS",
     template: "%s | Barbers Malaysia",
   },
   description:
-    "barbers.com.my — Cloud walk-in QR queue, advance pre-booking, live Busy/Available barber status, DuitNow QR checkout, and TV Queue Board for Malaysian barbershops.",
+    "www.barbers.com.my — Cloud walk-in QR queue, advance pre-booking, live Busy/Available barber status, DuitNow QR checkout, and TV Queue Board for Malaysian barbershops.",
   keywords: [
     "barbershop queue system malaysia",
     "sistem giliran kedai gunting rambut",
     "barber booking software malaysia",
     "QR walk-in barbershop",
     "kedai gunting rambut online booking",
-    "barbers.com.my",
+    "www.barbers.com.my",
     "duitnow qr barbershop",
   ],
   alternates: {
-    canonical: "https://barbers.com.my",
+    canonical: "https://www.barbers.com.my",
   },
   openGraph: {
     type: "website",
     locale: "en_MY",
-    url: "https://barbers.com.my",
+    url: "https://www.barbers.com.my",
     siteName: "Barbers Malaysia",
     title: "Barbers Malaysia | Walk-In QR Queue & Barbershop Booking SaaS",
     description:
@@ -69,8 +69,8 @@ export default function RootLayout({
       {
         "@type": "Organization",
         name: "Barbers Malaysia",
-        url: "https://barbers.com.my",
-        logo: "https://barbers.com.my/icon.svg",
+        url: "https://www.barbers.com.my",
+        logo: "https://www.barbers.com.my/icon.svg",
         areaServed: "MY",
       },
       {
@@ -78,7 +78,7 @@ export default function RootLayout({
         name: "Barbers",
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web",
-        url: "https://barbers.com.my",
+        url: "https://www.barbers.com.my",
         description:
           "Cloud walk-in QR queue, advance pre-booking, live barber status, DuitNow QR checkout, and TV Queue Board for Malaysian barbershops.",
         offers: {

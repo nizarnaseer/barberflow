@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Barbers | Walk-In QR Queue & Booking",
     short_name: "Barbers",
     description:
-      "barbers.com.my — Walk-in QR queue, pre-booking, and live barber chair management.",
+      "www.barbers.com.my — Walk-in QR queue, pre-booking, and live barber chair management.",
     start_url: "/",
     display: "standalone",
     background_color: "#F7F6F2",

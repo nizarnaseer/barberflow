@@ -19,12 +19,12 @@ export async function generateMetadata({
       title,
       description,
       alternates: {
-        canonical: `https://barbers.com.my/s/${slug}`,
+        canonical: `https://www.barbers.com.my/s/${slug}`,
       },
       openGraph: {
         type: "website",
         locale: "en_MY",
-        url: `https://barbers.com.my/s/${slug}`,
+        url: `https://www.barbers.com.my/s/${slug}`,
         title,
         description,
       },
@@ -37,7 +37,7 @@ export async function generateMetadata({
   } catch {
     return {
       title: "Barbershop Check-In",
-      description: "Walk-in QR queue and booking on barbers.com.my",
+      description: "Walk-in QR queue and booking on www.barbers.com.my",
     };
   }
 }
@@ -60,7 +60,7 @@ export default async function ShopLayout({
       "@type": "BarberShop",
       name: settings.shopName,
       description: settings.tagline,
-      url: `https://barbers.com.my/s/${slug}`,
+      url: `https://www.barbers.com.my/s/${slug}`,
       telephone: settings.phone || undefined,
       address: settings.address
         ? {

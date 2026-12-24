@@ -74,11 +74,11 @@ function wrapEmailLayout(params: {
                     <table role="presentation" cellspacing="0" cellpadding="0">
                       <tr>
                         <td style="vertical-align:middle;padding-right:12px;">
-                          <img src="https://barbers.com.my/apple-icon" width="36" height="36" alt="Barbers" style="display:block;border-radius:8px;border:1px solid #E7E5E4;" />
+                          <img src="https://www.barbers.com.my/apple-icon" width="36" height="36" alt="Barbers" style="display:block;border-radius:8px;border:1px solid #E7E5E4;" />
                         </td>
                         <td style="vertical-align:middle;">
                           <div style="font-size:15px;font-weight:700;letter-spacing:-0.01em;color:#1C1917;">Barbers</div>
-                          <div style="font-size:11px;color:#78716C;letter-spacing:0.04em;">barbers.com.my</div>
+                          <div style="font-size:11px;color:#78716C;letter-spacing:0.04em;">www.barbers.com.my</div>
                         </td>
                       </tr>
                     </table>
@@ -115,7 +115,7 @@ function wrapEmailLayout(params: {
           <!-- Footer -->
           <tr>
             <td style="padding:18px 28px;background-color:#F7F6F2;border-top:1px solid #E7E5E4;font-size:11px;color:#78716C;line-height:1.5;">
-              <div>&copy; ${year} barbers.com.my. All rights reserved.</div>
+              <div>&copy; ${year} www.barbers.com.my. All rights reserved.</div>
               <div style="margin-top:2px;">Cloud Queue, Booking &amp; Operations Platform for Barbershops</div>
             </td>
           </tr>
@@ -162,7 +162,7 @@ export async function sendOnboardingEmails(params: {
     ctaUrl: adminUrl,
     bodyHtml: `
       <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#44403C;">
-        Your barbershop workspace for <strong>${shopName}</strong> is now active on <strong>barbers.com.my</strong>.
+        Your barbershop workspace for <strong>${shopName}</strong> is now active on <strong>www.barbers.com.my</strong>.
       </p>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;margin:16px 0;">
         <tr>

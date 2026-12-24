@@ -52,7 +52,7 @@ export default function TenantDisplayPage({
 }) {
   const { slug } = use(params);
   const { state, loading, notFound, connected } = useLiveShopState(slug);
-  const [origin, setOrigin] = useState("https://barbers.com.my");
+  const [origin, setOrigin] = useState("https://www.barbers.com.my");
   const [muted, setMuted] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [clockText, setClockText] = useState("");

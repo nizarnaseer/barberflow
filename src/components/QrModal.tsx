@@ -12,7 +12,7 @@ interface QrModalProps {
 }
 
 export function QrModal({ open, onClose, shopName, slug }: QrModalProps) {
-  const [url, setUrl] = useState(`https://barbers.com.my/s/${slug}`);
+  const [url, setUrl] = useState(`https://www.barbers.com.my/s/${slug}`);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {

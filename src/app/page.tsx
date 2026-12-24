@@ -127,7 +127,7 @@ export default function SaasLandingPage() {
               Barbers
             </span>
             <span className="rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-stone-500">
-              barbers.com.my
+              www.barbers.com.my
             </span>
           </Link>
 
@@ -520,7 +520,7 @@ export default function SaasLandingPage() {
                 mainEntity: [
                   {
                     "@type": "Question",
-                    name: "What is Barbers (barbers.com.my)?",
+                    name: "What is Barbers (www.barbers.com.my)?",
                     acceptedAnswer: {
                       "@type": "Answer",
                       text: "Barbers is a cloud walk-in QR queue, advance booking, TV Queue Board, and sales & commission management SaaS built specifically for Malaysian barbershops.",
@@ -565,7 +565,7 @@ export default function SaasLandingPage() {
           <div className="grid gap-4 md:grid-cols-2">
             {[
               {
-                q: "What is Barbers (barbers.com.my)?",
+                q: "What is Barbers (www.barbers.com.my)?",
                 a: "A cloud walk-in QR queue, advance pre-booking, TV Queue Board, and barber commission platform built for Malaysian barbershops.",
               },
               {
@@ -600,7 +600,7 @@ export default function SaasLandingPage() {
       <footer className="border-t border-stone-200 bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs text-stone-500 sm:flex-row sm:px-6">
           <span>
-            © {new Date().getFullYear()} barbers.com.my. All rights reserved.
+            © {new Date().getFullYear()} www.barbers.com.my. All rights reserved.
           </span>
           <Link href="/admin" className="hover:text-stone-900">
             Platform Admin

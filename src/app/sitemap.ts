@@ -7,13 +7,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
   const baseEntries: MetadataRoute.Sitemap = [
     {
-      url: "https://barbers.com.my",
+      url: "https://www.barbers.com.my",
       lastModified: now,
       changeFrequency: "daily",
       priority: 1,
     },
     {
-      url: "https://barbers.com.my/onboarding",
+      url: "https://www.barbers.com.my/onboarding",
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.9,
@@ -23,7 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const shops = await listShops();
     const shopEntries: MetadataRoute.Sitemap = shops.map((shop) => ({
-      url: `https://barbers.com.my/s/${shop.slug}`,
+      url: `https://www.barbers.com.my/s/${shop.slug}`,
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.8,

@@ -15,6 +15,6 @@ export default function robots(): MetadataRoute.Robots {
         ],
       },
     ],
-    sitemap: "https://barbers.com.my/sitemap.xml",
+    sitemap: "https://www.barbers.com.my/sitemap.xml",
   };
 }
