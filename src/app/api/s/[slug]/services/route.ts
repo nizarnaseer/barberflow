@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { deleteService, getShopState, upsertService } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
+import { isDemoSlug } from "@/lib/demoGuard";
 
 export async function POST(
   request: Request,
@@ -8,6 +9,10 @@ export async function POST(
 ) {
   try {
     const { slug } = await context.params;
+    if (isDemoSlug(slug)) {
+      const state = await getShopState(slug);
+      return NextResponse.json({ ok: true, demo: true, state });
+    }
     const body = await request.json();
     if (!body.name || !String(body.name).trim()) {
       return NextResponse.json(
@@ -40,6 +45,10 @@ export async function DELETE(
 ) {
   try {
     const { slug } = await context.params;
+    if (isDemoSlug(slug)) {
+      const state = await getShopState(slug);
+      return NextResponse.json({ ok: true, demo: true, state });
+    }
     const { searchParams } = new URL(request.url);
     const id = Number(searchParams.get("id"));
     if (!Number.isFinite(id)) {

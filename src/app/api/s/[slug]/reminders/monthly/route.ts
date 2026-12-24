@@ -7,6 +7,7 @@ import {
 import { dispatchCustomerNotification } from "@/lib/notifications";
 import { broadcastShopUpdate } from "@/lib/events";
 import { hasProFeatures } from "@/lib/plans";
+import { isDemoSlug } from "@/lib/demoGuard";
 
 export async function POST(
   request: Request,
@@ -14,6 +15,9 @@ export async function POST(
 ) {
   try {
     const { slug } = await context.params;
+    if (isDemoSlug(slug)) {
+      return NextResponse.json({ ok: true, count: 0, demo: true });
+    }
     const body = await request.json().catch(() => ({}));
     const includeAllForDemo = Boolean(body.includeAllForDemo);
 

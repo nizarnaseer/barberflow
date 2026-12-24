@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createBooking, getShopState, recordNotificationLog } from "@/lib/db";
 import { dispatchCustomerNotification } from "@/lib/notifications";
 import { broadcastShopUpdate } from "@/lib/events";
+import { isDemoSlug } from "@/lib/demoGuard";
 
 export async function POST(
   request: Request,
@@ -41,6 +42,52 @@ export async function POST(
     const scheduledAt = body.scheduledAt ? Number(body.scheduledAt) : null;
     const depositRef = body.depositRef ? String(body.depositRef) : "";
     const styleNote = body.styleNote ? String(body.styleNote) : "";
+
+    if (isDemoSlug(slug)) {
+      const state = await getShopState(slug);
+      const selected = state.services.filter(
+        (s) => s.isActive && serviceIds.includes(s.id)
+      );
+      const totalDurationMin = selected.reduce((sum, s) => sum + s.durationMin, 0) || 30;
+      const totalPrice = selected.reduce((sum, s) => sum + s.price, 0);
+      const serviceNames = selected.map((s) => s.name).join(" + ") || "Haircut";
+      const assignedBarber =
+        barberId !== null
+          ? state.barbers.find((b) => b.id === barberId) ?? null
+          : state.barbers.find((b) => b.isOnDuty) ?? null;
+      const now = Date.now();
+      return NextResponse.json(
+        {
+          booking: {
+            id: now,
+            shopId: state.settings.id,
+            ticketCode: "A06",
+            customerName,
+            customerPhone,
+            marketingOptIn: body.marketingOptIn !== false,
+            barberId: assignedBarber?.id ?? null,
+            barberName: assignedBarber?.name ?? "Any Barber",
+            serviceIds,
+            serviceNames,
+            totalDurationMin,
+            totalPrice,
+            bookingType,
+            scheduledAt: bookingType === "pre_book" ? scheduledAt : null,
+            depositRef,
+            styleNote,
+            status: "waiting",
+            paymentStatus: "unpaid",
+            paymentMethod: "",
+            createdAt: now,
+            startedAt: null,
+            estimatedEndAt: null,
+            completedAt: null,
+          },
+          demo: true,
+        },
+        { status: 201 }
+      );
+    }
 
     const booking = await createBooking(slug, {
       customerName,

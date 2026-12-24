@@ -2,6 +2,8 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { getShopSeoSummary } from "@/lib/db";
 import { DemoWatermark } from "@/components/DemoWatermark";
+import { DemoSandboxProvider } from "@/components/DemoSandboxProvider";
+import { isDemoSlug } from "@/lib/demoGuard";
 
 const getCachedSeo = cache(async (slug: string) => getShopSeoSummary(slug));
 
@@ -100,6 +102,8 @@ export default async function ShopLayout({
     localBusinessJsonLd = null;
   }
 
+  const isDemo = isDemoSlug(slug);
+
   return (
     <>
       {localBusinessJsonLd && (
@@ -110,8 +114,14 @@ export default async function ShopLayout({
           }}
         />
       )}
-      {children}
-      {slug === "crown-blade" && <DemoWatermark />}
+      {isDemo ? (
+        <DemoSandboxProvider>
+          {children}
+          <DemoWatermark showReset />
+        </DemoSandboxProvider>
+      ) : (
+        children
+      )}
     </>
   );
 }

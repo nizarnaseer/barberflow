@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DEMO_SHOP_SLUG } from "./demoGuard";
+import { DEMO_STORAGE_KEY, DEMO_UPDATED_EVENT } from "./demoSandbox";
 import type { ShopState } from "./types";
 
 export function useLiveShopState(slug: string, initialState?: ShopState | null) {
@@ -85,11 +87,45 @@ export function useLiveShopState(slug: string, initialState?: ShopState | null) 
     };
     document.addEventListener("visibilitychange", onVisibility);
 
+    const isDemo = slug === DEMO_SHOP_SLUG;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== DEMO_STORAGE_KEY) return;
+      if (!event.newValue) {
+        void refresh();
+        return;
+      }
+      try {
+        const parsed = JSON.parse(event.newValue) as ShopState;
+        if (parsed?.settings?.slug === DEMO_SHOP_SLUG) {
+          applyState(parsed);
+        }
+      } catch {
+        void refresh();
+      }
+    };
+    const onDemoUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<ShopState>).detail;
+      if (detail?.settings?.slug === DEMO_SHOP_SLUG) {
+        applyState(detail);
+      } else {
+        void refresh();
+      }
+    };
+
+    if (isDemo) {
+      window.addEventListener("storage", onStorage);
+      window.addEventListener(DEMO_UPDATED_EVENT, onDemoUpdated);
+    }
+
     return () => {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibility);
+      if (isDemo) {
+        window.removeEventListener("storage", onStorage);
+        window.removeEventListener(DEMO_UPDATED_EVENT, onDemoUpdated);
+      }
     };
-  }, [refresh, slug, initialState]);
+  }, [refresh, slug, initialState, applyState]);
 
   return { state, loading, notFound, connected, refresh, applyState };
 }

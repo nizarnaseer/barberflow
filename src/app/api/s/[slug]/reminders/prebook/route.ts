@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getShopState } from "@/lib/db";
 import { hasProFeatures } from "@/lib/plans";
 import { runPreBookingRemindersForShop } from "@/lib/reminderWorker";
+import { isDemoSlug } from "@/lib/demoGuard";
 
 export async function POST(
   _request: Request,
@@ -9,6 +10,9 @@ export async function POST(
 ) {
   try {
     const { slug } = await context.params;
+    if (isDemoSlug(slug)) {
+      return NextResponse.json({ ok: true, count: 0, demo: true });
+    }
     const state = await getShopState(slug);
     if (!hasProFeatures(state.settings.plan)) {
       return NextResponse.json(

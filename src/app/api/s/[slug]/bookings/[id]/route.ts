@@ -7,6 +7,7 @@ import {
 } from "@/lib/db";
 import { dispatchCustomerNotification } from "@/lib/notifications";
 import { broadcastShopUpdate } from "@/lib/events";
+import { isDemoSlug } from "@/lib/demoGuard";
 
 export async function PATCH(
   request: Request,
@@ -14,6 +15,10 @@ export async function PATCH(
 ) {
   try {
     const { slug, id } = await context.params;
+    if (isDemoSlug(slug)) {
+      const state = await getShopState(slug);
+      return NextResponse.json({ ok: true, demo: true, state });
+    }
     const bookingId = Number(id);
     if (!Number.isFinite(bookingId)) {
       return NextResponse.json({ error: "Invalid booking ID" }, { status: 400 });

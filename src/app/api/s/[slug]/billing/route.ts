@@ -7,6 +7,7 @@ import {
 } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
 import { dispatchWelcomeEmailsForShop } from "@/lib/email";
+import { isDemoSlug } from "@/lib/demoGuard";
 
 function getDefaultPlanAmountCents(plan: string): number {
   if (plan === "enterprise") return 19900;
@@ -20,6 +21,9 @@ export async function GET(
 ) {
   try {
     const { slug } = await context.params;
+    if (isDemoSlug(slug)) {
+      return NextResponse.json({ ok: true, activated: true, demo: true });
+    }
     const { searchParams } = new URL(request.url);
     const billCode = searchParams.get("billcode") ?? "";
     const statusId = searchParams.get("status_id") ?? "";
@@ -76,6 +80,14 @@ export async function POST(
 ) {
   try {
     const { slug } = await context.params;
+    if (isDemoSlug(slug)) {
+      return NextResponse.json({
+        ok: true,
+        method: "toyyibpay",
+        redirectUrl: `/s/${slug}/admin`,
+        demo: true,
+      });
+    }
     const body = await request.json();
     const rawTarget = String(body.targetPlan ?? "");
     const state = await getShopState(slug);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getShopState, updateShopSettings } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
+import { isDemoSlug } from "@/lib/demoGuard";
 
 export async function PATCH(
   request: Request,
@@ -8,6 +9,10 @@ export async function PATCH(
 ) {
   try {
     const { slug } = await context.params;
+    if (isDemoSlug(slug)) {
+      const state = await getShopState(slug);
+      return NextResponse.json({ ok: true, demo: true, state });
+    }
     const body = await request.json();
     await updateShopSettings(slug, body);
     broadcastShopUpdate(slug, "settings_updated");
