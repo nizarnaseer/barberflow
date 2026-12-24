@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Check,
@@ -14,6 +14,8 @@ import {
   AlertCircle,
   Sparkles,
   Camera,
+  Copy,
+  XCircle,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
@@ -48,6 +50,9 @@ export default function TenantCustomerPage({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [myTicketId, setMyTicketId] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [copiedTicket, setCopiedTicket] = useState(false);
+  const [cancellingTicket, setCancellingTicket] = useState(false);
 
   const [aiOpen, setAiOpen] = useState(false);
   const [faceShape, setFaceShape] = useState("Oval");
@@ -59,9 +64,57 @@ export default function TenantCustomerPage({
   >([]);
   const [styleNote, setStyleNote] = useState("");
 
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const paramTicket = new URLSearchParams(window.location.search).get(
+          "ticket"
+        );
+        const savedTicket =
+          paramTicket ?? localStorage.getItem(`barbers_ticket_${slug}`);
+        if (savedTicket) {
+          const parsed = Number(savedTicket);
+          if (Number.isFinite(parsed) && parsed > 0) {
+            setMyTicketId(parsed);
+          }
+        }
+        const savedGuest = localStorage.getItem("barbers_guest");
+        if (savedGuest) {
+          const guest = JSON.parse(savedGuest) as {
+            name?: string;
+            phone?: string;
+          };
+          if (guest.name) setCustomerName((prev) => prev || guest.name || "");
+          if (guest.phone)
+            setCustomerPhone((prev) => prev || guest.phone || "");
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    });
+  }, [slug]);
+
   const activeServices = useMemo(
     () => (state?.services ?? []).filter((s) => s.isActive),
     [state]
+  );
+
+  const categories = useMemo(
+    () => [
+      "All",
+      ...Array.from(new Set(activeServices.map((s) => s.category || "Haircut"))),
+    ],
+    [activeServices]
+  );
+
+  const filteredServices = useMemo(
+    () =>
+      selectedCategory === "All"
+        ? activeServices
+        : activeServices.filter(
+            (s) => (s.category || "Haircut") === selectedCategory
+          ),
+    [activeServices, selectedCategory]
   );
 
   const onDutyBarbers = useMemo(
@@ -98,6 +151,72 @@ export default function TenantCustomerPage({
     const idx = state.queue.findIndex((b) => b.id === liveTicket.id);
     return idx >= 0 ? idx + 1 : null;
   }, [liveTicket, state]);
+
+  const ticketEstWaitMin = useMemo(() => {
+    if (!liveTicket || !state || liveTicket.status !== "waiting") return null;
+    if (liveTicket.bookingType === "pre_book") return null;
+    if (liveTicket.barberId) {
+      const assignedBarber = state.barbers.find(
+        (b) => b.id === liveTicket.barberId
+      );
+      const aheadSameBarber = state.queue.filter(
+        (b) =>
+          b.barberId === liveTicket.barberId &&
+          b.createdAt < liveTicket.createdAt
+      );
+      const aheadDur = aheadSameBarber.reduce(
+        (sum, b) => sum + b.totalDurationMin,
+        0
+      );
+      return (assignedBarber?.remainingMin ?? 0) + aheadDur;
+    }
+    const idx = state.queue.findIndex((b) => b.id === liveTicket.id);
+    if (idx <= 0) return 0;
+    return state.queue
+      .slice(0, idx)
+      .reduce((sum, b) => sum + b.totalDurationMin, 0);
+  }, [liveTicket, state]);
+
+  const handleDismissTicket = () => {
+    setMyTicketId(null);
+    try {
+      localStorage.removeItem(`barbers_ticket_${slug}`);
+      window.history.replaceState(null, "", `/s/${slug}`);
+    } catch {
+      // Ignore storage/history errors
+    }
+  };
+
+  const handleCopyTicketLink = async () => {
+    if (!liveTicket) return;
+    try {
+      const url = `${window.location.origin}/s/${slug}?ticket=${liveTicket.id}`;
+      await navigator.clipboard.writeText(url);
+      setCopiedTicket(true);
+      setTimeout(() => setCopiedTicket(false), 2000);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
+
+  const handleCancelMyTicket = async () => {
+    if (!liveTicket) return;
+    if (!window.confirm("Cancel your queue turn?")) return;
+    setCancellingTicket(true);
+    try {
+      const res = await fetch(`/api/s/${slug}/bookings/${liveTicket.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "cancel" }),
+      });
+      if (res.ok) {
+        handleDismissTicket();
+        await refresh();
+      }
+    } finally {
+      setCancellingTicket(false);
+    }
+  };
 
   const toggleService = (id: number) => {
     setSelectedServiceIds((prev) =>
@@ -159,8 +278,23 @@ export default function TenantCustomerPage({
         return;
       }
       setMyTicketId(data.booking.id);
-      setCustomerName("");
-      setCustomerPhone("");
+      try {
+        localStorage.setItem(`barbers_ticket_${slug}`, String(data.booking.id));
+        localStorage.setItem(
+          "barbers_guest",
+          JSON.stringify({
+            name: customerName.trim(),
+            phone: customerPhone.trim(),
+          })
+        );
+        window.history.replaceState(
+          null,
+          "",
+          `/s/${slug}?ticket=${data.booking.id}`
+        );
+      } catch {
+        // Ignore storage/history errors
+      }
       setSelectedServiceIds([]);
       setStyleNote("");
       setAiSuggestions([]);
@@ -328,15 +462,22 @@ export default function TenantCustomerPage({
                 </p>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {liveTicket.status === "waiting" && (
-                  <div className="rounded-lg border border-stone-200 bg-stone-50 px-4 py-2.5 text-center">
+                  <div className="rounded-lg border border-stone-200 bg-stone-50 px-4 py-2 text-center">
                     <div className="text-[10px] uppercase tracking-wider text-stone-500">
                       Position
                     </div>
                     <div className="font-mono text-xl font-bold tabular-nums text-stone-900">
                       #{queuePosition ?? "-"}
                     </div>
+                    {ticketEstWaitMin !== null && (
+                      <div className="text-[10px] tabular-nums text-emerald-700">
+                        {ticketEstWaitMin <= 0
+                          ? "Up next"
+                          : `~${ticketEstWaitMin}m wait`}
+                      </div>
+                    )}
                   </div>
                 )}
                 {liveTicket.status === "in_progress" && (
@@ -358,7 +499,26 @@ export default function TenantCustomerPage({
                 )}
                 <button
                   type="button"
-                  onClick={() => setMyTicketId(null)}
+                  onClick={handleCopyTicketLink}
+                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  {copiedTicket ? "Copied" : "Copy Link"}
+                </button>
+                {liveTicket.status === "waiting" && (
+                  <button
+                    type="button"
+                    disabled={cancellingTicket}
+                    onClick={handleCancelMyTicket}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    {cancellingTicket ? "Cancelling..." : "Cancel Turn"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleDismissTicket}
                   className="rounded-lg border border-stone-200 px-3 py-2 text-xs text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
                 >
                   Dismiss
@@ -614,12 +774,32 @@ export default function TenantCustomerPage({
 
             {/* Step 1: Services */}
             <div className="space-y-3">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-700">
-                <Scissors className="h-3.5 w-3.5 text-[#113C2D]" />
-                1. Services
+              <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-700">
+                  <Scissors className="h-3.5 w-3.5 text-[#113C2D]" />
+                  1. Services
+                </div>
+                {categories.length > 2 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {categories.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setSelectedCategory(cat)}
+                        className={`rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                          selectedCategory === cat
+                            ? "border-[#113C2D] bg-[#113C2D] text-white"
+                            : "border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:text-stone-900"
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {activeServices.map((service) => {
+                {filteredServices.map((service) => {
                   const selected = selectedServiceIds.includes(service.id);
                   return (
                     <button
@@ -798,11 +978,14 @@ export default function TenantCustomerPage({
                   </label>
                   <input
                     type="tel"
+                    inputMode="numeric"
                     required
                     value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="e.g. 012-3456789"
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
+                    onChange={(e) =>
+                      setCustomerPhone(e.target.value.replace(/[^0-9]/g, ""))
+                    }
+                    placeholder="e.g. 0123456789"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 font-mono text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
                   />
                 </div>
               </div>

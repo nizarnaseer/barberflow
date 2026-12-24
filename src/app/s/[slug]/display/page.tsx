@@ -62,6 +62,59 @@ export default function TenantDisplayPage({
   const relatedQueueRef = useRef<string[]>([]);
   const playedIdsRef = useRef<Set<string>>(new Set());
   const currentVideoIdRef = useRef<string>("");
+  const prevActiveIdsRef = useRef<Set<number> | null>(null);
+
+  const playCallChime = useCallback(() => {
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const playTone = (freq: number, startOffset: number, dur: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + startOffset);
+        gain.gain.setValueAtTime(0.001, now + startOffset);
+        gain.gain.exponentialRampToValueAtTime(0.15, now + startOffset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + startOffset);
+        osc.stop(now + startOffset + dur);
+      };
+      playTone(880, 0, 0.25);
+      playTone(1318.5, 0.16, 0.45);
+      setTimeout(() => {
+        void ctx.close().catch(() => {});
+      }, 900);
+    } catch {
+      // AudioContext blocked or unavailable
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!state) return;
+    const currentIds = new Set(state.activeJobs.map((j) => j.id));
+    if (prevActiveIdsRef.current === null) {
+      prevActiveIdsRef.current = currentIds;
+      return;
+    }
+    let hasNew = false;
+    for (const id of currentIds) {
+      if (!prevActiveIdsRef.current.has(id)) {
+        hasNew = true;
+        break;
+      }
+    }
+    prevActiveIdsRef.current = currentIds;
+    if (hasNew && !muted) {
+      playCallChime();
+    }
+  }, [state, muted, playCallChime]);
 
   const fetchRelatedFor = useCallback(async (videoId: string) => {
     try {

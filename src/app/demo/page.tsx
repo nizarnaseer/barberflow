@@ -18,7 +18,74 @@ import {
   Sparkles,
   Video,
   Download,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
+
+type AdLang = "en" | "bm" | "manglish";
+
+interface AdScriptEntry {
+  tag: string;
+  title: string;
+  sub: string;
+}
+
+const AD_SCRIPTS: Record<
+  AdLang,
+  {
+    scenes: AdScriptEntry[];
+    outroTitle: string;
+    outroSub: string;
+    outroCta: string;
+    barCta: string;
+  }
+> = {
+  en: {
+    scenes: [
+      { tag: "BARBERSHOP SAAS", title: "Stop Walk-In Queue Chaos", sub: "Run on any phone, iPad, or Smart TV — zero hardware cost." },
+      { tag: "QR CHECK-IN", title: "Scan QR at the Door", sub: "Live Busy, Available & Off barber status instantly." },
+      { tag: "BOOKING + AI STYLIST", title: "Pick Service, Barber & Style", sub: "Walk-in or pre-book with 3h/1h/30m WhatsApp reminders." },
+      { tag: "LOBBY TV BOARD", title: "Live Queue + Music on TV", sub: "Now Serving, Up Next, chime alert & YouTube ambience." },
+      { tag: "CASH & DUITNOW QR", title: "Zero Commission Checkout", sub: "Customers pay you directly. Track Cash vs QR live." },
+      { tag: "OWNER ANALYTICS", title: "Top Barbers & Commission", sub: "#1/#2/#3 revenue ranking + 1-click CSV & PDF export." },
+      { tag: "1-MINUTE SETUP", title: "Launch Your Own Barbershop Page", sub: "Logo, SSM, email onboarding & automatic Google SEO." },
+    ],
+    outroTitle: "Start Your 7-Day Free Trial",
+    outroSub: "RM 0 Upfront • Ready in 1 Minute • Crown & Blade Demo Live",
+    outroCta: "Register at barbers.com.my",
+    barCta: "Start 7-Day Free Trial  →  barbers.com.my",
+  },
+  bm: {
+    scenes: [
+      { tag: "SISTEM BARBERSHOP", title: "Tamatkan Masalah Giliran Sesak", sub: "Guna telefon, iPad atau Smart TV sedia ada — tanpa kos perkakasan." },
+      { tag: "SCAN QR MASUK", title: "Pelanggan Scan QR di Pintu", sub: "Lihat status barber Busy, Available & Off secara langsung." },
+      { tag: "TEMPAHAN + AI STAIL", title: "Pilih Servis, Barber & Stail", sub: "Walk-in atau pre-book dengan peringatan WhatsApp 3j/1j/30m." },
+      { tag: "SKRIN TV LOBI", title: "Papan Giliran TV + Muzik", sub: "Paparan Now Serving, loceng panggilan & muzik latar YouTube." },
+      { tag: "TUNAI & DUITNOW QR", title: "0% Komisen Sistem", sub: "Bayaran terus ke kedai anda. Pantau Tunai & QR secara live." },
+      { tag: "LAPORAN PEMILIK", title: "Ranking Barber & Komisen", sub: "Carta #1/#2/#3 jualan bulanan + eksport CSV & PDF." },
+      { tag: "DAFTAR 1 MINIT", title: "Halaman Kedai Sendiri + SEO", sub: "Logo, SSM, e-mel automatik & carian Google terus sedia." },
+    ],
+    outroTitle: "Cuba Percuma 7 Hari Sekarang",
+    outroSub: "RM 0 Deposit • Siap dalam 1 Minit • Contoh: Crown & Blade",
+    outroCta: "Daftar di barbers.com.my",
+    barCta: "Cuba Percuma 7 Hari  →  barbers.com.my",
+  },
+  manglish: {
+    scenes: [
+      { tag: "BARBERSHOP SAAS", title: "No More Queue Pening Kepala", sub: "Use your own phone, iPad or Smart TV — no need buy hardware." },
+      { tag: "QR CHECK-IN", title: "Customer Just Scan QR at Door", sub: "Straightaway see which barber Busy, Available or Off." },
+      { tag: "BOOKING + AI STYLE", title: "Pick Service, Barber & Style", sub: "Walk-in or pre-book — got auto 3h/1h/30m reminder also!" },
+      { tag: "TV QUEUE BOARD", title: "Lobby TV Queue + Ambience Music", sub: "Live Now Serving, bell chime & auto-play YouTube songs." },
+      { tag: "CASH & DUITNOW QR", title: "Keep 100% of Your Sales", sub: "Direct Cash or DuitNow QR. Track daily revenue senang." },
+      { tag: "OWNER REPORT", title: "See Top Barber & Commission", sub: "#1/#2/#3 sales ranking + 1-click CSV & PDF closing report." },
+      { tag: "1-MIN SETUP", title: "Your Shop Online + Google SEO", sub: "Upload logo & SSM, auto email links & PINs after signup." },
+    ],
+    outroTitle: "Try 7 Days Free First Lah!",
+    outroSub: "RM 0 Upfront • Ready in 1 Min • Demo: Crown & Blade",
+    outroCta: "Sign Up at barbers.com.my",
+    barCta: "Try 7 Days Free  →  barbers.com.my",
+  },
+};
 
 interface DemoSlide {
   id: string;
@@ -68,7 +135,7 @@ const SLIDES: DemoSlide[] = [
       "Outside working hours, barbers automatically show Off",
       "Works smoothly on iPhone, Android, iPad, and desktop",
     ],
-    liveHref: "/s/amigos5",
+    liveHref: "/s/crown-blade",
     liveLabel: "Try Live Check-In",
   },
   {
@@ -86,7 +153,7 @@ const SLIDES: DemoSlide[] = [
       "Advance Pre-Booking with automatic 3h, 1h & 30m WhatsApp reminders",
       "AI Style note attaches directly to the barber's Floor card",
     ],
-    liveHref: "/s/amigos5#book-now",
+    liveHref: "/s/crown-blade#book-now",
     liveLabel: "Try 3-Step Booking",
   },
   {
@@ -104,7 +171,7 @@ const SLIDES: DemoSlide[] = [
       "Fullscreen TV mode with zero clutter",
       "Staff can search & queue songs from the Console — auto-plays next related track",
     ],
-    liveHref: "/s/amigos5/display",
+    liveHref: "/s/crown-blade/display",
     liveLabel: "Open Live TV Board",
   },
   {
@@ -122,7 +189,7 @@ const SLIDES: DemoSlide[] = [
       "Instant Cash vs DuitNow QR revenue tracking — 0% commission taken by Barbers",
       "1-Month Inactive & AI-drafted WhatsApp promo campaigns",
     ],
-    liveHref: "/s/amigos5/admin",
+    liveHref: "/s/crown-blade/admin",
     liveLabel: "Open Console (PIN: 1234)",
   },
   {
@@ -140,7 +207,7 @@ const SLIDES: DemoSlide[] = [
       "Ranks #1 Top Barber, #2 Second Barber, #3 Third Barber automatically",
       "Adjustable Commission % with instant Barber Payout & Shop Net",
     ],
-    liveHref: "/s/amigos5/admin",
+    liveHref: "/s/crown-blade/admin",
     liveLabel: "View Owner Reports (PIN: 0000)",
   },
   {
@@ -170,6 +237,9 @@ export default function ClientDemoPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [adAspect, setAdAspect] = useState<"9x16" | "16x9">("9x16");
+  const [adLang, setAdLang] = useState<AdLang>("en");
+  const [includeMusic, setIncludeMusic] = useState(true);
+  const [adWhatsapp, setAdWhatsapp] = useState("");
   const [recordingAd, setRecordingAd] = useState(false);
   const [adProgress, setAdProgress] = useState(0);
   const [adVideoUrl, setAdVideoUrl] = useState<string | null>(null);
@@ -240,10 +310,43 @@ export default function ClientDemoPage() {
       setAdVideoUrl(null);
     }
 
+    let audioCtx: AudioContext | null = null;
     try {
       const width = adAspect === "9x16" ? 1080 : 1920;
       const height = adAspect === "9x16" ? 1920 : 1080;
       const isPortrait = height > width;
+      const script = AD_SCRIPTS[adLang];
+      const cleanWa = adWhatsapp.replace(/[^0-9]/g, "");
+
+      const drawWrappedText = (
+        context: CanvasRenderingContext2D,
+        text: string,
+        x: number,
+        y: number,
+        maxWidth: number,
+        lineHeight: number,
+        maxLines: number
+      ) => {
+        const words = text.split(" ");
+        let line = "";
+        let drawn = 0;
+        for (let n = 0; n < words.length; n++) {
+          const testLine = line ? `${line} ${words[n]}` : words[n];
+          if (context.measureText(testLine).width > maxWidth && line) {
+            context.fillText(line, x, y + drawn * lineHeight);
+            drawn++;
+            line = words[n];
+            if (drawn >= maxLines - 1) {
+              break;
+            }
+          } else {
+            line = testLine;
+          }
+        }
+        if (drawn < maxLines && line) {
+          context.fillText(line, x, y + drawn * lineHeight);
+        }
+      };
 
       const loaded = await Promise.all(
         SLIDES.map(
@@ -263,18 +366,108 @@ export default function ClientDemoPage() {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const mime = MediaRecorder.isTypeSupported("video/mp4;codecs=avc1")
-        ? "video/mp4;codecs=avc1"
-        : MediaRecorder.isTypeSupported("video/mp4")
-          ? "video/mp4"
-          : "video/webm";
+      const sceneMs = 2600;
+      const outroMs = 3000;
+      const totalMs = loaded.length * sceneMs + outroMs;
+      const totalSec = totalMs / 1000;
+
+      const canvasStream = canvas.captureStream(30);
+      let combinedStream: MediaStream = canvasStream;
+
+      // Optional subtle Web Audio background groove
+      if (includeMusic) {
+        try {
+          const AudioCtx =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext?: typeof AudioContext })
+              .webkitAudioContext;
+          if (AudioCtx) {
+            audioCtx = new AudioCtx();
+            const dest = audioCtx.createMediaStreamDestination();
+            const master = audioCtx.createGain();
+            master.gain.value = 0.08;
+            master.connect(dest);
+
+            // Warm lo-fi barbershop chord progression (Cmaj7 - Am7 - Fmaj7 - G6)
+            const chords = [
+              [261.63, 329.63, 392.0, 493.88],
+              [220.0, 261.63, 329.63, 392.0],
+              [174.61, 220.0, 261.63, 329.63],
+              [196.0, 246.94, 293.66, 329.63],
+            ];
+            const startTime = audioCtx.currentTime;
+            for (let t = 0; t < totalSec; t += 2) {
+              const chord = chords[Math.floor(t / 2) % chords.length];
+              for (const freq of chord) {
+                const osc = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(freq, startTime + t);
+                g.gain.setValueAtTime(0.001, startTime + t);
+                g.gain.linearRampToValueAtTime(0.18, startTime + t + 0.25);
+                g.gain.exponentialRampToValueAtTime(0.001, startTime + t + 1.95);
+                osc.connect(g);
+                g.connect(master);
+                osc.start(startTime + t);
+                osc.stop(startTime + t + 2.0);
+              }
+            }
+            // Gentle rhythmic pulse every 0.5s
+            for (let t = 0; t < totalSec; t += 0.5) {
+              const osc = audioCtx.createOscillator();
+              const g = audioCtx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(t % 1 === 0 ? 110 : 165, startTime + t);
+              g.gain.setValueAtTime(0.001, startTime + t);
+              g.gain.linearRampToValueAtTime(0.28, startTime + t + 0.015);
+              g.gain.exponentialRampToValueAtTime(0.001, startTime + t + 0.16);
+              osc.connect(g);
+              g.connect(master);
+              osc.start(startTime + t);
+              osc.stop(startTime + t + 0.18);
+            }
+
+            combinedStream = new MediaStream([
+              ...canvasStream.getVideoTracks(),
+              ...dest.stream.getAudioTracks(),
+            ]);
+          }
+        } catch {
+          combinedStream = canvasStream;
+        }
+      }
+
+      const candidates =
+        combinedStream.getAudioTracks().length > 0
+          ? [
+              "video/mp4;codecs=avc1,mp4a.40.2",
+              "video/mp4",
+              "video/webm;codecs=vp9,opus",
+              "video/webm",
+            ]
+          : ["video/mp4;codecs=avc1", "video/mp4", "video/webm"];
+
+      let mime = candidates.find((c) => MediaRecorder.isTypeSupported(c)) ?? "video/webm";
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(combinedStream, {
+          mimeType: mime,
+          videoBitsPerSecond: 4_000_000,
+        });
+      } catch {
+        // Fallback to video-only if audio+video codec rejected
+        combinedStream = canvasStream;
+        mime =
+          ["video/mp4;codecs=avc1", "video/mp4", "video/webm"].find((c) =>
+            MediaRecorder.isTypeSupported(c)
+          ) ?? "video/webm";
+        recorder = new MediaRecorder(combinedStream, {
+          mimeType: mime,
+          videoBitsPerSecond: 4_000_000,
+        });
+      }
       setAdExt(mime.includes("mp4") ? "mp4" : "webm");
 
-      const stream = canvas.captureStream(30);
-      const recorder = new MediaRecorder(stream, {
-        mimeType: mime,
-        videoBitsPerSecond: 4_000_000,
-      });
       const chunks: Blob[] = [];
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.push(e.data);
@@ -283,8 +476,6 @@ export default function ClientDemoPage() {
         recorder.onstop = () => res();
       });
 
-      const sceneMs = 2600;
-      const totalMs = loaded.length * sceneMs;
       recorder.start(100);
       const start = performance.now();
 
@@ -293,132 +484,234 @@ export default function ClientDemoPage() {
         if (elapsed >= totalMs) break;
         setAdProgress(Math.min(99, Math.round((elapsed / totalMs) * 100)));
 
-        const idx = Math.min(loaded.length - 1, Math.floor(elapsed / sceneMs));
-        const localT = (elapsed % sceneMs) / sceneMs;
-        const sc = loaded[idx];
+        const isOutro = elapsed >= loaded.length * sceneMs;
 
-        ctx.fillStyle = "#F7F6F2";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (isOutro) {
+          const outroT = Math.min(1, (elapsed - loaded.length * sceneMs) / outroMs);
+          const alpha = Math.min(1, outroT / 0.18);
 
-        ctx.fillStyle = "#113C2D";
-        ctx.fillRect(0, 0, canvas.width, isPortrait ? 130 : 88);
+          ctx.fillStyle = "#113C2D";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = isPortrait
-          ? "bold 40px system-ui, sans-serif"
-          : "bold 32px system-ui, sans-serif";
-        ctx.fillText(
-          "Barbers  •  barbers.com.my",
-          isPortrait ? 54 : 56,
-          isPortrait ? 78 : 56
-        );
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.textAlign = "center";
+          const cx = canvas.width / 2;
+          const cy = canvas.height / 2;
 
-        ctx.fillStyle = "rgba(255,255,255,0.18)";
-        ctx.beginPath();
-        ctx.roundRect(
-          canvas.width - (isPortrait ? 230 : 210),
-          isPortrait ? 40 : 24,
-          160,
-          44,
-          22
-        );
-        ctx.fill();
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = "bold 22px monospace";
-        ctx.fillText(
-          `STEP ${sc.step} / 0${loaded.length}`,
-          canvas.width - (isPortrait ? 210 : 190),
-          isPortrait ? 70 : 54
-        );
+          ctx.fillStyle = "rgba(255,255,255,0.14)";
+          ctx.beginPath();
+          ctx.roundRect(cx - 200, cy - (isPortrait ? 260 : 190), 400, 62, 31);
+          ctx.fill();
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = "bold 28px system-ui, sans-serif";
+          ctx.fillText("BARBERS  •  barbers.com.my", cx, cy - (isPortrait ? 220 : 150));
 
-        const textTop = isPortrait ? 215 : 155;
-        ctx.fillStyle = "#113C2D";
-        ctx.font = "bold 24px system-ui, sans-serif";
-        ctx.fillText(sc.hotspotLabel.toUpperCase(), 56, textTop);
+          ctx.font = isPortrait
+            ? "bold 68px system-ui, sans-serif"
+            : "bold 64px system-ui, sans-serif";
+          drawWrappedText(
+            ctx,
+            script.outroTitle,
+            cx,
+            cy - (isPortrait ? 85 : 50),
+            canvas.width - 140,
+            isPortrait ? 78 : 74,
+            2
+          );
 
-        ctx.fillStyle = "#1C1917";
-        ctx.font = isPortrait
-          ? "bold 48px system-ui, sans-serif"
-          : "bold 40px system-ui, sans-serif";
-        ctx.fillText(sc.title.slice(0, 42), 56, textTop + (isPortrait ? 64 : 50));
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.font = isPortrait
+            ? "32px system-ui, sans-serif"
+            : "30px system-ui, sans-serif";
+          drawWrappedText(
+            ctx,
+            script.outroSub,
+            cx,
+            cy + (isPortrait ? 70 : 50),
+            canvas.width - 140,
+            42,
+            2
+          );
 
-        ctx.fillStyle = "#57534E";
-        ctx.font = isPortrait
-          ? "28px system-ui, sans-serif"
-          : "24px system-ui, sans-serif";
-        ctx.fillText(sc.bullets[0] ?? sc.subtitle, 56, textTop + (isPortrait ? 112 : 90));
+          const btnW = isPortrait ? 640 : 580;
+          const btnH = 88;
+          ctx.fillStyle = "#FFFFFF";
+          ctx.beginPath();
+          ctx.roundRect(cx - btnW / 2, cy + (isPortrait ? 150 : 120), btnW, btnH, 20);
+          ctx.fill();
+          ctx.fillStyle = "#113C2D";
+          ctx.font = "bold 34px system-ui, sans-serif";
+          ctx.fillText(script.outroCta, cx, cy + (isPortrait ? 206 : 176));
 
-        const frameX = 56;
-        const frameY = isPortrait ? 390 : 275;
-        const frameW = canvas.width - 112;
-        const frameH = isPortrait ? 1170 : 670;
+          if (cleanWa) {
+            ctx.fillStyle = "#E7E5E4";
+            ctx.font = "bold 30px monospace";
+            ctx.fillText(
+              `WhatsApp: ${cleanWa}`,
+              cx,
+              cy + (isPortrait ? 305 : 262)
+            );
+          }
 
-        ctx.save();
-        ctx.shadowColor = "rgba(0,0,0,0.12)";
-        ctx.shadowBlur = 32;
-        ctx.shadowOffsetY = 12;
-        ctx.fillStyle = "#FFFFFF";
-        ctx.beginPath();
-        ctx.roundRect(frameX, frameY, frameW, frameH, 24);
-        ctx.fill();
-        ctx.restore();
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(frameX, frameY, frameW, frameH, 24);
-        ctx.clip();
-
-        const zoom = 1 + 0.05 * Math.sin(localT * Math.PI);
-        const imgAspect = sc.el.width / sc.el.height;
-        const boxAspect = frameW / frameH;
-        let drawW = 0;
-        let drawH = 0;
-        if (imgAspect > boxAspect) {
-          drawW = frameW * zoom;
-          drawH = drawW / imgAspect;
+          ctx.restore();
+          ctx.textAlign = "left";
         } else {
-          drawH = frameH * zoom;
-          drawW = drawH * imgAspect;
+          const idx = Math.min(loaded.length - 1, Math.floor(elapsed / sceneMs));
+          const localT = (elapsed % sceneMs) / sceneMs;
+          const fadeIn = Math.min(1, localT / 0.12);
+          const sc = loaded[idx];
+          const copy = script.scenes[idx] ?? {
+            tag: sc.hotspotLabel,
+            title: sc.title,
+            sub: sc.bullets[0] ?? sc.subtitle,
+          };
+
+          ctx.fillStyle = "#F7F6F2";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          ctx.fillStyle = "#113C2D";
+          ctx.fillRect(0, 0, canvas.width, isPortrait ? 130 : 88);
+
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = isPortrait
+            ? "bold 40px system-ui, sans-serif"
+            : "bold 32px system-ui, sans-serif";
+          ctx.fillText(
+            "Barbers  •  barbers.com.my",
+            isPortrait ? 54 : 56,
+            isPortrait ? 78 : 56
+          );
+
+          ctx.fillStyle = "rgba(255,255,255,0.18)";
+          ctx.beginPath();
+          ctx.roundRect(
+            canvas.width - (isPortrait ? 230 : 210),
+            isPortrait ? 40 : 24,
+            160,
+            44,
+            22
+          );
+          ctx.fill();
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = "bold 22px monospace";
+          ctx.fillText(
+            `STEP ${sc.step} / 0${loaded.length}`,
+            canvas.width - (isPortrait ? 210 : 190),
+            isPortrait ? 70 : 54
+          );
+
+          ctx.save();
+          ctx.globalAlpha = fadeIn;
+          const slideOffset = (1 - fadeIn) * 18;
+
+          const textTop = isPortrait ? 200 : 146;
+          ctx.fillStyle = "#113C2D";
+          ctx.font = "bold 24px system-ui, sans-serif";
+          ctx.fillText(copy.tag.toUpperCase(), 56, textTop + slideOffset);
+
+          ctx.fillStyle = "#1C1917";
+          ctx.font = isPortrait
+            ? "bold 50px system-ui, sans-serif"
+            : "bold 42px system-ui, sans-serif";
+          drawWrappedText(
+            ctx,
+            copy.title,
+            56,
+            textTop + (isPortrait ? 58 : 46) + slideOffset,
+            canvas.width - 112,
+            isPortrait ? 56 : 46,
+            2
+          );
+
+          ctx.fillStyle = "#57534E";
+          ctx.font = isPortrait
+            ? "28px system-ui, sans-serif"
+            : "24px system-ui, sans-serif";
+          drawWrappedText(
+            ctx,
+            copy.sub,
+            56,
+            textTop + (isPortrait ? 136 : 102) + slideOffset,
+            canvas.width - 112,
+            isPortrait ? 34 : 30,
+            2
+          );
+
+          const frameX = 56;
+          const frameY = isPortrait ? 420 : 285;
+          const frameW = canvas.width - 112;
+          const frameH = isPortrait ? 1140 : 660;
+
+          ctx.save();
+          ctx.shadowColor = "rgba(0,0,0,0.12)";
+          ctx.shadowBlur = 32;
+          ctx.shadowOffsetY = 12;
+          ctx.fillStyle = "#FFFFFF";
+          ctx.beginPath();
+          ctx.roundRect(frameX, frameY, frameW, frameH, 24);
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(frameX, frameY, frameW, frameH, 24);
+          ctx.clip();
+
+          const zoom = 1 + 0.05 * Math.sin(localT * Math.PI);
+          const imgAspect = sc.el.width / sc.el.height;
+          const boxAspect = frameW / frameH;
+          let drawW = 0;
+          let drawH = 0;
+          if (imgAspect > boxAspect) {
+            drawW = frameW * zoom;
+            drawH = drawW / imgAspect;
+          } else {
+            drawH = frameH * zoom;
+            drawW = drawH * imgAspect;
+          }
+          const dx = frameX + (frameW - drawW) / 2;
+          const dy = frameY + (frameH - drawH) / 2;
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(frameX, frameY, frameW, frameH);
+          ctx.drawImage(sc.el, dx, dy, drawW, drawH);
+
+          const hxNum = parseFloat(sc.hotspotX) / 100;
+          const hyNum = parseFloat(sc.hotspotY) / 100;
+          const px = dx + drawW * hxNum;
+          const py = dy + drawH * hyNum;
+          const pulse = 18 + 14 * Math.abs(Math.sin(localT * Math.PI * 3));
+          ctx.beginPath();
+          ctx.arc(px, py, pulse, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(17, 60, 45, 0.25)";
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(px, py, 12, 0, Math.PI * 2);
+          ctx.fillStyle = "#113C2D";
+          ctx.fill();
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.stroke();
+
+          ctx.restore();
+          ctx.restore();
+
+          const ctaY = canvas.height - (isPortrait ? 245 : 96);
+          ctx.fillStyle = "#113C2D";
+          ctx.beginPath();
+          ctx.roundRect(56, ctaY, canvas.width - 112, isPortrait ? 124 : 68, 18);
+          ctx.fill();
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = isPortrait
+            ? "bold 34px system-ui, sans-serif"
+            : "bold 25px system-ui, sans-serif";
+          const barText = cleanWa
+            ? `${script.barCta}   •   WA: ${cleanWa}`
+            : script.barCta;
+          ctx.textAlign = "center";
+          ctx.fillText(barText, canvas.width / 2, ctaY + (isPortrait ? 74 : 44));
+          ctx.textAlign = "left";
         }
-        const dx = frameX + (frameW - drawW) / 2;
-        const dy = frameY + (frameH - drawH) / 2;
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(frameX, frameY, frameW, frameH);
-        ctx.drawImage(sc.el, dx, dy, drawW, drawH);
-
-        const hxNum = parseFloat(sc.hotspotX) / 100;
-        const hyNum = parseFloat(sc.hotspotY) / 100;
-        const px = dx + drawW * hxNum;
-        const py = dy + drawH * hyNum;
-        const pulse = 18 + 14 * Math.abs(Math.sin(localT * Math.PI * 3));
-        ctx.beginPath();
-        ctx.arc(px, py, pulse, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(17, 60, 45, 0.25)";
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(px, py, 12, 0, Math.PI * 2);
-        ctx.fillStyle = "#113C2D";
-        ctx.fill();
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = "#FFFFFF";
-        ctx.stroke();
-
-        ctx.restore();
-
-        const ctaY = canvas.height - (isPortrait ? 250 : 96);
-        ctx.fillStyle = "#113C2D";
-        ctx.beginPath();
-        ctx.roundRect(56, ctaY, canvas.width - 112, isPortrait ? 130 : 68, 18);
-        ctx.fill();
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = isPortrait
-          ? "bold 36px system-ui, sans-serif"
-          : "bold 26px system-ui, sans-serif";
-        ctx.fillText(
-          "Start 7-Day Free Trial  →  barbers.com.my",
-          isPortrait ? 145 : 88,
-          ctaY + (isPortrait ? 78 : 44)
-        );
 
         ctx.fillStyle = "#E7E5E4";
         ctx.fillRect(0, canvas.height - 10, canvas.width, 10);
@@ -435,6 +728,9 @@ export default function ClientDemoPage() {
       setAdVideoUrl(url);
       setAdProgress(100);
     } finally {
+      if (audioCtx) {
+        await audioCtx.close().catch(() => {});
+      }
       setRecordingAd(false);
     }
   };
@@ -712,8 +1008,9 @@ export default function ClientDemoPage() {
                   Export Promo Ad Video (For TikTok, Reels &amp; Facebook Ads)
                 </h2>
                 <p className="mt-0.5 text-xs text-stone-500">
-                  Generate an 18-second animated MP4 video using your real
-                  screenshots — ready to post as an ad to gain barbershop clients.
+                  Generate a 21-second animated MP4 video using Crown &amp; Blade
+                  real screenshots, localized ad copy, optional background music,
+                  and a closing CTA slide.
                 </p>
               </div>
             </div>
@@ -728,6 +1025,49 @@ export default function ClientDemoPage() {
                 <option value="9x16">9:16 Vertical (TikTok / Reels / Shorts)</option>
                 <option value="16x9">16:9 Widescreen (FB Feed / YouTube)</option>
               </select>
+              <select
+                value={adLang}
+                onChange={(e) => setAdLang(e.target.value as AdLang)}
+                disabled={recordingAd}
+                className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-800 focus:border-[#113C2D] focus:outline-none"
+              >
+                <option value="en">English Copy</option>
+                <option value="bm">Bahasa Melayu</option>
+                <option value="manglish">Manglish</option>
+              </select>
+              <button
+                type="button"
+                disabled={recordingAd}
+                onClick={() => setIncludeMusic((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition disabled:opacity-50 ${
+                  includeMusic
+                    ? "border-[#113C2D] bg-[#113C2D]/5 text-[#113C2D]"
+                    : "border-stone-300 bg-white text-stone-500"
+                }`}
+              >
+                {includeMusic ? (
+                  <>
+                    <Volume2 className="h-3.5 w-3.5" />
+                    Music: ON
+                  </>
+                ) : (
+                  <>
+                    <VolumeX className="h-3.5 w-3.5" />
+                    Music: OFF
+                  </>
+                )}
+              </button>
+              <input
+                type="tel"
+                inputMode="numeric"
+                disabled={recordingAd}
+                value={adWhatsapp}
+                onChange={(e) =>
+                  setAdWhatsapp(e.target.value.replace(/[^0-9]/g, ""))
+                }
+                placeholder="WhatsApp CTA (optional)"
+                className="w-44 rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none disabled:opacity-50"
+              />
               <button
                 type="button"
                 disabled={recordingAd}
@@ -781,21 +1121,21 @@ export default function ClientDemoPage() {
         {/* Quick Live Sandbox Links */}
         <div className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-4">
           <Link
-            href="/s/amigos5"
+            href="/s/crown-blade"
             className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs font-semibold text-stone-900 transition hover:border-[#113C2D]"
           >
             <QrCode className="h-4 w-4 text-[#113C2D]" />
-            Customer QR Check-In
+            Crown &amp; Blade Check-In
           </Link>
           <Link
-            href="/s/amigos5/display"
+            href="/s/crown-blade/display"
             className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs font-semibold text-stone-900 transition hover:border-[#113C2D]"
           >
             <Monitor className="h-4 w-4 text-[#113C2D]" />
             Lobby TV Queue Board
           </Link>
           <Link
-            href="/s/amigos5/admin"
+            href="/s/crown-blade/admin"
             className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs font-semibold text-stone-900 transition hover:border-[#113C2D]"
           >
             <SlidersHorizontal className="h-4 w-4 text-[#113C2D]" />
