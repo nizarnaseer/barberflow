@@ -1,9 +1,13 @@
 import {
   claimWelcomeEmailsSlot,
   getEmailConfig,
+  getSaasPlans,
   getShopState,
+  markRenewalReminded,
   recordNotificationLog,
 } from "./db";
+import { dispatchCustomerNotification } from "./notifications";
+import { getDaysUntilExpiry, getRenewalDueAt } from "./plans";
 
 export interface EmailDispatchResult {
   sent: boolean;
@@ -290,4 +294,143 @@ export async function dispatchWelcomeEmailsForShop(
   ]);
 
   return emailResult.welcome.sent && emailResult.details.sent;
+}
+
+export async function sendSubscriptionRenewalEmail(params: {
+  toEmail: string;
+  ownerName: string;
+  shopName: string;
+  slug: string;
+  planLabel: string;
+  amountMyr: number;
+  dueAt: number | null;
+  billingUrl: string;
+}): Promise<EmailDispatchResult> {
+  const daysLeft = getDaysUntilExpiry(params.dueAt);
+  const formattedDate = params.dueAt
+    ? new Date(params.dueAt).toLocaleDateString("en-MY", {
+        dateStyle: "medium",
+      })
+    : "soon";
+  const isExpired = daysLeft !== null && daysLeft <= 0;
+  const statusText = isExpired
+    ? `Expired on ${formattedDate}`
+    : daysLeft !== null
+      ? `Due on ${formattedDate} (${daysLeft} day${daysLeft === 1 ? "" : "s"} left)`
+      : `Renewal due ${formattedDate}`;
+
+  const html = wrapEmailLayout({
+    eyebrow: isExpired ? "Action Required" : "Renewal Reminder",
+    title: isExpired
+      ? `${params.shopName} — Subscription Expired`
+      : `${params.shopName} — Subscription Renewal Reminder`,
+    ctaLabel: "Renew Now via ToyyibPay FPX",
+    ctaUrl: params.billingUrl,
+    bodyHtml: `
+      <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#44403C;">
+        Hi ${params.ownerName}, this is a quick reminder to keep your <strong>${params.shopName}</strong> workspace on <strong>www.barbers.com.my</strong> active without interruption.
+      </p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;margin:16px 0;">
+        <tr>
+          <td style="padding:14px 16px;font-size:13px;color:#44403C;">
+            <div style="margin-bottom:6px;"><span style="color:#78716C;">Plan:</span> <strong style="color:#1C1917;">${params.planLabel}</strong></div>
+            <div style="margin-bottom:6px;"><span style="color:#78716C;">Amount:</span> <strong style="color:#113C2D;">RM ${params.amountMyr.toFixed(2)} / month</strong></div>
+            <div><span style="color:#78716C;">Status:</span> <strong style="color:${isExpired ? "#BE123C" : "#B45309"};">${statusText}</strong></div>
+          </td>
+        </tr>
+      </table>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#57534E;">
+        Tap the button below to renew securely with Malaysian FPX online banking or Card via ToyyibPay.
+      </p>
+    `,
+  });
+
+  return sendSingleEmail({
+    to: params.toEmail,
+    subject: isExpired
+      ? `Action Required: ${params.shopName} Barbers subscription expired`
+      : `Renewal Reminder: ${params.shopName} (${params.planLabel}) — ${statusText}`,
+    html,
+  });
+}
+
+export async function dispatchRenewalReminderForShop(
+  slug: string,
+  origin: string
+): Promise<{
+  slug: string;
+  shopName: string;
+  emailSent: boolean;
+  smsSent: boolean;
+}> {
+  const [state, plans] = await Promise.all([
+    getShopState(slug),
+    getSaasPlans(),
+  ]);
+  const { settings } = state;
+  const targetPlan = settings.plan === "trial" ? "pro" : settings.plan;
+  const planObj = plans.find((p) => p.id === targetPlan);
+  const amountMyr =
+    planObj?.priceMyr ??
+    (targetPlan === "enterprise" ? 199 : targetPlan === "starter" ? 49 : 99);
+  const planLabel =
+    settings.plan === "trial"
+      ? "7-Day Trial → PRO"
+      : targetPlan.toUpperCase();
+  const dueAt = getRenewalDueAt(settings);
+  const daysLeft = getDaysUntilExpiry(dueAt);
+  const billingUrl =
+    settings.plan === "trial"
+      ? `${origin}/s/${slug}/billing?upgrade=pro`
+      : `${origin}/s/${slug}/billing`;
+
+  let emailSent = false;
+  if (settings.email) {
+    const emailRes = await sendSubscriptionRenewalEmail({
+      toEmail: settings.email,
+      ownerName: settings.ownerName || settings.shopName,
+      shopName: settings.shopName,
+      slug: settings.slug,
+      planLabel,
+      amountMyr,
+      dueAt,
+      billingUrl,
+    });
+    emailSent = emailRes.sent;
+  }
+
+  let smsSent = false;
+  const duePhrase =
+    dueAt && daysLeft !== null
+      ? daysLeft <= 0
+        ? "has expired"
+        : `renews in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`
+      : "is due for renewal";
+  const smsMsg = `Hi ${settings.ownerName || settings.shopName}, your Barbers ${planLabel} plan for ${settings.shopName} ${duePhrase} (RM ${amountMyr.toFixed(2)}/mo). Renew via ToyyibPay FPX: ${billingUrl}`;
+
+  if (settings.phone) {
+    const smsRes = await dispatchCustomerNotification({
+      phone: settings.phone,
+      message: smsMsg,
+    });
+    smsSent = smsRes.status === "sent";
+  }
+
+  await recordNotificationLog(slug, {
+    customerName: settings.ownerName || settings.shopName,
+    customerPhone: settings.email || settings.phone || slug,
+    channel: "simulated",
+    eventType: "subscription_renewal",
+    message: `ToyyibPay renewal reminder (${planLabel}, RM ${amountMyr.toFixed(2)}) — email: ${emailSent ? "sent" : "logged"}, sms: ${smsSent ? "sent" : "logged"}`,
+    status: emailSent || smsSent ? "sent" : "logged",
+  });
+
+  await markRenewalReminded(slug, Date.now());
+
+  return {
+    slug,
+    shopName: settings.shopName,
+    emailSent,
+    smsSent,
+  };
 }

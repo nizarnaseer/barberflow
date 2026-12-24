@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   deleteShopBySlug,
+  extendShopBillingByDays,
   getEmailConfig,
   getSaasPlans,
   getShowActiveShops,
@@ -12,6 +13,8 @@ import {
   updateShopByPlatformAdmin,
   upsertSaasPlan,
 } from "@/lib/db";
+import { dispatchRenewalReminderForShop } from "@/lib/email";
+import { getSubscriptionHealth } from "@/lib/plans";
 import type { SaasPlanConfig } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -87,9 +90,55 @@ export async function POST(request: Request) {
       await updateShopByPlatformAdmin(slug, {
         plan: body.plan,
         subscriptionStatus: body.subscriptionStatus,
+        nextBillingAt:
+          body.nextBillingAt !== undefined ? body.nextBillingAt : undefined,
       });
       const shops = await listShops();
       return NextResponse.json({ ok: true, shops });
+    }
+
+    if (action === "extend_billing") {
+      const slug = String(body.slug ?? "").trim();
+      if (!slug) {
+        return NextResponse.json({ error: "Missing shop slug." }, { status: 400 });
+      }
+      await extendShopBillingByDays(slug, Number(body.days ?? 30));
+      const shops = await listShops();
+      return NextResponse.json({ ok: true, shops });
+    }
+
+    if (action === "send_renewal_reminder") {
+      const slug = String(body.slug ?? "").trim();
+      if (!slug) {
+        return NextResponse.json({ error: "Missing shop slug." }, { status: 400 });
+      }
+      const origin = new URL(request.url).origin;
+      const result = await dispatchRenewalReminderForShop(slug, origin);
+      const shops = await listShops();
+      return NextResponse.json({ ok: true, result, shops });
+    }
+
+    if (action === "send_all_due_reminders") {
+      const origin = new URL(request.url).origin;
+      const force = Boolean(body.force);
+      const currentShops = await listShops();
+      const now = Date.now();
+      let sentCount = 0;
+      for (const s of currentShops) {
+        const health = getSubscriptionHealth(s);
+        if (health !== "expired" && health !== "expiring_soon") continue;
+        if (
+          !force &&
+          s.renewalRemindedAt &&
+          now - s.renewalRemindedAt < 24 * 60 * 60 * 1000
+        ) {
+          continue;
+        }
+        await dispatchRenewalReminderForShop(s.slug, origin);
+        sentCount++;
+      }
+      const shops = await listShops();
+      return NextResponse.json({ ok: true, sentCount, shops });
     }
 
     if (action === "delete_shop") {

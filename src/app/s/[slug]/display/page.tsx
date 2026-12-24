@@ -18,6 +18,7 @@ import { hasProFeatures } from "@/lib/plans";
 import { TopNav } from "@/components/TopNav";
 import { extractYouTubeVideoId } from "@/lib/youtube";
 import { isWithinWorkingHours } from "@/lib/hours";
+import type { Booking } from "@/lib/types";
 
 interface YTPlayer {
   loadVideoById: (videoId: string) => void;
@@ -96,6 +97,28 @@ export default function TenantDisplayPage({
     }
   }, []);
 
+  const speakCallout = useCallback((job: Booking) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    try {
+      const spokenTicket = job.ticketCode.replace(/([A-Za-z])(\d)/g, "$1 $2");
+      const hasBarber =
+        job.barberName &&
+        job.barberName !== "Any Barber" &&
+        job.barberName !== "Unassigned";
+      const phrase = hasBarber
+        ? `Queue number ${spokenTicket}, ${job.customerName}, please proceed to ${job.barberName}'s chair.`
+        : `Queue number ${spokenTicket}, ${job.customerName}, please proceed to the barber chair.`;
+      const utterance = new SpeechSynthesisUtterance(phrase);
+      utterance.lang = "en-US";
+      utterance.rate = 0.95;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // SpeechSynthesis blocked or unavailable
+    }
+  }, []);
+
   useEffect(() => {
     if (!state) return;
     const currentIds = new Set(state.activeJobs.map((j) => j.id));
@@ -103,18 +126,32 @@ export default function TenantDisplayPage({
       prevActiveIdsRef.current = currentIds;
       return;
     }
-    let hasNew = false;
-    for (const id of currentIds) {
-      if (!prevActiveIdsRef.current.has(id)) {
-        hasNew = true;
-        break;
+    const newlyStarted = state.activeJobs.filter(
+      (j) => !prevActiveIdsRef.current!.has(j.id)
+    );
+    prevActiveIdsRef.current = currentIds;
+    if (newlyStarted.length > 0 && !muted) {
+      playCallChime();
+      if (state.settings.voiceCalloutEnabled) {
+        setTimeout(() => {
+          if (typeof window !== "undefined" && "speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+            for (const job of newlyStarted) {
+              speakCallout(job);
+            }
+          }
+        }, 650);
       }
     }
-    prevActiveIdsRef.current = currentIds;
-    if (hasNew && !muted) {
-      playCallChime();
-    }
-  }, [state, muted, playCallChime]);
+  }, [state, muted, playCallChime, speakCallout]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   const fetchRelatedFor = useCallback(async (videoId: string) => {
     try {
@@ -147,7 +184,7 @@ export default function TenantDisplayPage({
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setOrigin(window.location.origin);
+      queueMicrotask(() => setOrigin(window.location.origin));
     }
     const updateClock = () => {
       setClockText(
@@ -338,6 +375,22 @@ export default function TenantDisplayPage({
                 {clockText && (
                   <span className="rounded-md border border-stone-200 bg-white px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-stone-600">
                     {clockText}
+                  </span>
+                )}
+                {settings.voiceCalloutEnabled && (
+                  <span
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                      muted
+                        ? "border-stone-200 bg-stone-100 text-stone-500"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    }`}
+                    title={
+                      muted
+                        ? "Tap Unmute on Shop Ambience to enable chime & voice call-out"
+                        : "Voice call-out active"
+                    }
+                  >
+                    {muted ? "Voice Ready (Muted)" : "Voice Call-Out On"}
                   </span>
                 )}
               </div>

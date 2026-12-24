@@ -342,6 +342,45 @@ export default function TenantCustomerPage({
   const isShopOpen = isWithinWorkingHours(settings.openTime, settings.closeTime);
   const isProPlan = hasProFeatures(settings.plan);
   const preBookSlots = generateTimeSlots(settings.openTime, settings.closeTime, 30);
+  const effectivePreBookTime = preBookSlots.includes(preBookTime)
+    ? preBookTime
+    : preBookSlots[0] ?? "10:00";
+  const slotDurationMin = Math.max(
+    15,
+    totalDurationMin || settings.defaultDurationMin || 30
+  );
+  const isBarberBusyAtSlot = (
+    barberId: number,
+    slotMs: number,
+    durMin: number
+  ): boolean => {
+    if (!Number.isFinite(slotMs)) return false;
+    const newEnd = slotMs + durMin * 60_000;
+    return (state.preBookings ?? []).some((b) => {
+      if (b.barberId !== barberId || !b.scheduledAt) return false;
+      const bStart = b.scheduledAt;
+      const bEnd = bStart + Math.max(15, b.totalDurationMin || 30) * 60_000;
+      return bStart < newEnd && slotMs < bEnd;
+    });
+  };
+  const isSlotTaken = (timeStr: string): boolean => {
+    const slotMs = new Date(`${preBookDate}T${timeStr}:00`).getTime();
+    if (!Number.isFinite(slotMs)) return false;
+    if (selectedBarberId !== null) {
+      return isBarberBusyAtSlot(selectedBarberId, slotMs, slotDurationMin);
+    }
+    return (
+      onDutyBarbers.length > 0 &&
+      onDutyBarbers.every((b) =>
+        isBarberBusyAtSlot(b.id, slotMs, slotDurationMin)
+      )
+    );
+  };
+  const selectedSlotMs = new Date(
+    `${preBookDate}T${effectivePreBookTime}:00`
+  ).getTime();
+  const selectedSlotTaken =
+    bookingType === "pre_book" && isSlotTaken(effectivePreBookTime);
   const walkInBlocked = bookingType === "walk_in" && !isShopOpen;
 
   return (
@@ -743,22 +782,28 @@ export default function TenantCustomerPage({
                       Time Slot *
                     </label>
                     <select
-                      value={
-                        preBookSlots.includes(preBookTime)
-                          ? preBookTime
-                          : preBookSlots[0] ?? "10:00"
-                      }
+                      value={effectivePreBookTime}
                       onChange={(e) => setPreBookTime(e.target.value)}
                       className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
                     >
-                      {preBookSlots.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
+                      {preBookSlots.map((t) => {
+                        const taken = isSlotTaken(t);
+                        return (
+                          <option key={t} value={t} disabled={taken}>
+                            {taken ? `${t} — Booked` : t}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
                 </div>
+
+                {selectedSlotTaken && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    Selected slot is already booked for this barber. Please
+                    choose another available time or barber.
+                  </div>
+                )}
 
                 <div className="text-[11px] text-stone-500">
                   Automatic WhatsApp/SMS reminders are sent{" "}
@@ -887,6 +932,13 @@ export default function TenantCustomerPage({
 
                 {onDutyBarbers.map((barber) => {
                   const selected = selectedBarberId === barber.id;
+                  const bookedAtSelectedSlot =
+                    bookingType === "pre_book" &&
+                    isBarberBusyAtSlot(
+                      barber.id,
+                      selectedSlotMs,
+                      slotDurationMin
+                    );
                   return (
                     <button
                       key={barber.id}
@@ -922,21 +974,27 @@ export default function TenantCustomerPage({
                           </div>
                         </div>
 
-                        <span
-                          className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                            !isShopOpen
-                              ? "border-stone-200 bg-stone-100 text-stone-500"
+                        {bookedAtSelectedSlot ? (
+                          <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800">
+                            Booked at {effectivePreBookTime}
+                          </span>
+                        ) : (
+                          <span
+                            className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                              !isShopOpen
+                                ? "border-stone-200 bg-stone-100 text-stone-500"
+                                : barber.isBusy
+                                  ? "border-rose-200 bg-rose-50 text-rose-700"
+                                  : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            }`}
+                          >
+                            {!isShopOpen
+                              ? "Off"
                               : barber.isBusy
-                                ? "border-rose-200 bg-rose-50 text-rose-700"
-                                : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                          }`}
-                        >
-                          {!isShopOpen
-                            ? "Off"
-                            : barber.isBusy
-                              ? "Busy"
-                              : "Available"}
-                        </span>
+                                ? "Busy"
+                                : "Available"}
+                          </span>
+                        )}
                       </div>
 
                       <div className="mt-3 text-[11px] tabular-nums text-stone-500">

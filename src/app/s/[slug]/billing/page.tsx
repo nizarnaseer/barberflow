@@ -202,6 +202,19 @@ export default function SaasBillingPage({
               <div className="text-[11px] text-stone-500">
                 Billed monthly • Cancel anytime
               </div>
+              {settings.nextBillingAt != null && (
+                <div
+                  className={`mt-1 text-[11px] font-medium ${
+                    settings.nextBillingAt <= state.serverTime
+                      ? "text-rose-700"
+                      : "text-stone-600"
+                  }`}
+                >
+                  {settings.nextBillingAt <= state.serverTime
+                    ? `Expired on ${new Date(settings.nextBillingAt).toLocaleDateString("en-MY", { dateStyle: "medium" })}`
+                    : `Next billing date: ${new Date(settings.nextBillingAt).toLocaleDateString("en-MY", { dateStyle: "medium" })}`}
+                </div>
+              )}
             </div>
             <div className="font-mono text-2xl font-bold tabular-nums text-stone-900">
               {price}
@@ -285,7 +298,10 @@ export default function SaasBillingPage({
               : settings.subscriptionStatus === "active" &&
                   settings.plan !== selectedPlan
                 ? `Pay ${price} & Upgrade to ${selectedPlan.toUpperCase()}`
-                : `Pay ${price} & Activate Workspace`}
+                : settings.subscriptionStatus === "active" &&
+                    settings.plan === selectedPlan
+                  ? `Renew ${selectedPlan.toUpperCase()} (${price})`
+                  : `Pay ${price} & Activate Workspace`}
             <ArrowRight className="h-4 w-4" />
           </button>
 

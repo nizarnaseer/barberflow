@@ -20,10 +20,13 @@ export interface ShopSettings {
   plan: "trial" | "starter" | "pro" | "enterprise";
   subscriptionStatus: "pending" | "active";
   trialEndsAt?: number | null;
+  nextBillingAt?: number | null;
+  renewalRemindedAt?: number | null;
   adminPin: string;
   ownerPin: string;
   gracePeriodMin: number;
   depositAmount: number;
+  voiceCalloutEnabled: boolean;
 }
 
 export interface ShopSummary {
@@ -33,8 +36,14 @@ export interface ShopSummary {
   logoUrl: string;
   address: string;
   ssmNumber: string;
+  email: string;
+  phone: string;
+  ownerName: string;
   plan: string;
   subscriptionStatus: string;
+  trialEndsAt?: number | null;
+  nextBillingAt?: number | null;
+  renewalRemindedAt?: number | null;
   barberCount: number;
   serviceCount: number;
   queueCount: number;
@@ -122,7 +131,8 @@ export interface NotificationLog {
     | "prebook_3h"
     | "prebook_1h"
     | "prebook_30m"
-    | "monthly_reminder";
+    | "monthly_reminder"
+    | "subscription_renewal";
   message: string;
   status: "sent" | "logged";
   createdAt: number;

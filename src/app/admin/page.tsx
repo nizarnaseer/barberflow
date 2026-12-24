@@ -14,7 +14,14 @@ import {
   Tag,
   ExternalLink,
   AlertCircle,
+  Bell,
+  CalendarClock,
 } from "lucide-react";
+import {
+  getDaysUntilExpiry,
+  getRenewalDueAt,
+  getSubscriptionHealth,
+} from "@/lib/plans";
 import type { SaasPlanConfig, ShopSummary } from "@/lib/types";
 
 export default function PlatformAdminPage() {
@@ -42,6 +49,9 @@ export default function PlatformAdminPage() {
   const [emailConfigured, setEmailConfigured] = useState(false);
   const [emailKeyHint, setEmailKeyHint] = useState("");
   const [savingEmail, setSavingEmail] = useState(false);
+  const [remindingSlug, setRemindingSlug] = useState<string | null>(null);
+  const [sendingBulkReminders, setSendingBulkReminders] = useState(false);
+  const [extendingSlug, setExtendingSlug] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -280,6 +290,87 @@ export default function PlatformAdminPage() {
     }
   };
 
+  const handleSendRenewalReminder = async (slug: string) => {
+    if (!unlockedPin) return;
+    setRemindingSlug(slug);
+    setError(null);
+    try {
+      const res = await fetch("/api/platform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_renewal_reminder",
+          pin: unlockedPin,
+          slug,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Failed to send renewal reminder.");
+        return;
+      }
+      setShops(data.shops ?? []);
+      showToast(
+        `ToyyibPay renewal reminder sent for /s/${slug} (email: ${data.result?.emailSent ? "sent" : "logged"}, sms: ${data.result?.smsSent ? "sent" : "logged"})`
+      );
+    } finally {
+      setRemindingSlug(null);
+    }
+  };
+
+  const handleSendAllDueReminders = async () => {
+    if (!unlockedPin) return;
+    setSendingBulkReminders(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/platform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_all_due_reminders",
+          pin: unlockedPin,
+          force: false,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Failed to send renewal reminders.");
+        return;
+      }
+      setShops(data.shops ?? []);
+      showToast(`Sent ${data.sentCount ?? 0} ToyyibPay renewal reminder(s).`);
+    } finally {
+      setSendingBulkReminders(false);
+    }
+  };
+
+  const handleExtendBilling = async (slug: string, days = 30) => {
+    if (!unlockedPin) return;
+    setExtendingSlug(slug);
+    setError(null);
+    try {
+      const res = await fetch("/api/platform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "extend_billing",
+          pin: unlockedPin,
+          slug,
+          days,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Failed to extend billing date.");
+        return;
+      }
+      setShops(data.shops ?? []);
+      showToast(`Extended /s/${slug} billing by +${days} days`);
+    } finally {
+      setExtendingSlug(null);
+    }
+  };
+
   if (!unlockedPin) {
     return (
       <div className="min-h-screen bg-[#F7F6F2] px-4 py-12 text-stone-900">
@@ -339,6 +430,13 @@ export default function PlatformAdminPage() {
   const activeCount = shops.filter((s) => s.subscriptionStatus === "active").length;
   const pendingCount = shops.filter((s) => s.subscriptionStatus !== "active").length;
   const totalQueued = shops.reduce((sum, s) => sum + s.queueCount, 0);
+  const expiredShops = shops.filter(
+    (s) => getSubscriptionHealth(s) === "expired"
+  );
+  const expiringShops = shops.filter(
+    (s) => getSubscriptionHealth(s) === "expiring_soon"
+  );
+  const dueShops = [...expiredShops, ...expiringShops];
 
   return (
     <div className="min-h-screen bg-[#F7F6F2] pb-20 text-stone-900">
@@ -427,6 +525,104 @@ export default function PlatformAdminPage() {
               {totalQueued}
             </div>
           </div>
+        </section>
+
+        {/* Subscription Expiry & ToyyibPay Renewal Alerts */}
+        <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2.5">
+              <CalendarClock className="h-4 w-4 text-[#113C2D]" />
+              <div>
+                <h2 className="text-sm font-semibold text-stone-900">
+                  Subscription Expiry &amp; Renewal Alerts
+                </h2>
+                <p className="text-xs text-stone-500">
+                  {expiredShops.length} expired • {expiringShops.length}{" "}
+                  expiring within 7 days — automated alerts run via cron &amp;
+                  ToyyibPay links.
+                </p>
+              </div>
+            </div>
+            {dueShops.length > 0 && (
+              <button
+                type="button"
+                disabled={sendingBulkReminders}
+                onClick={handleSendAllDueReminders}
+                className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-[#113C2D] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+              >
+                <Bell className="h-3.5 w-3.5" />
+                {sendingBulkReminders
+                  ? "Sending..."
+                  : `Send Renewal Reminders (${dueShops.length})`}
+              </button>
+            )}
+          </div>
+
+          {dueShops.length === 0 ? (
+            <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              All active subscriptions are up to date (none expiring within 7
+              days).
+            </div>
+          ) : (
+            <div className="mt-4 divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200">
+              {dueShops.map((shop) => {
+                const health = getSubscriptionHealth(shop);
+                const dueAt = getRenewalDueAt(shop);
+                const daysLeft = getDaysUntilExpiry(dueAt);
+                const dueDateText = dueAt
+                  ? new Date(dueAt).toLocaleDateString("en-MY", {
+                      dateStyle: "medium",
+                    })
+                  : "—";
+                return (
+                  <div
+                    key={shop.id}
+                    className="flex flex-col justify-between gap-3 bg-stone-50/70 px-4 py-3 sm:flex-row sm:items-center"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-stone-900">
+                          {shop.shopName}
+                        </span>
+                        <span className="rounded bg-stone-200 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-stone-700">
+                          {shop.plan}
+                        </span>
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                            health === "expired"
+                              ? "border-rose-200 bg-rose-50 text-rose-700"
+                              : "border-amber-200 bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          {health === "expired"
+                            ? `Expired ${Math.abs(daysLeft ?? 0)}d ago (${dueDateText})`
+                            : `Expires in ${daysLeft ?? 0}d (${dueDateText})`}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-stone-500">
+                        {shop.email || "No email"} • {shop.phone || "No phone"}
+                        {shop.renewalRemindedAt
+                          ? ` • Last reminded ${new Date(shop.renewalRemindedAt).toLocaleDateString("en-MY", { dateStyle: "medium" })}`
+                          : ""}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={remindingSlug === shop.slug}
+                      onClick={() => handleSendRenewalReminder(shop.slug)}
+                      className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 transition hover:bg-stone-100 disabled:opacity-50"
+                    >
+                      <Bell className="h-3.5 w-3.5 text-[#113C2D]" />
+                      {remindingSlug === shop.slug
+                        ? "Sending..."
+                        : "Send ToyyibPay Reminder"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* ToyyibPay FPX Gateway */}
@@ -781,10 +977,78 @@ export default function PlatformAdminPage() {
                       {shop.queueCount} queued
                       {shop.address ? ` • ${shop.address}` : ""}
                     </div>
+                    {(() => {
+                      const health = getSubscriptionHealth(shop);
+                      const dueAt = getRenewalDueAt(shop);
+                      const daysLeft = getDaysUntilExpiry(dueAt);
+                      const dateLabel = dueAt
+                        ? new Date(dueAt).toLocaleDateString("en-MY", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : "";
+                      return (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                          {health === "expired" && (
+                            <span className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-700">
+                              Expired {Math.abs(daysLeft ?? 0)}d ago ({dateLabel})
+                            </span>
+                          )}
+                          {health === "expiring_soon" && (
+                            <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-800">
+                              Expires in {daysLeft ?? 0}d ({dateLabel})
+                            </span>
+                          )}
+                          {health === "active" && (
+                            <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700">
+                              Renews {dateLabel}
+                            </span>
+                          )}
+                          {health === "no_date" && (
+                            <span className="rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 font-medium text-stone-500">
+                              No Billing Date
+                            </span>
+                          )}
+                          {shop.renewalRemindedAt && (
+                            <span className="text-stone-400">
+                              Reminded{" "}
+                              {new Date(
+                                shop.renewalRemindedAt
+                              ).toLocaleDateString("en-MY", {
+                                day: "2-digit",
+                                month: "short",
+                              })}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={remindingSlug === shop.slug}
+                    onClick={() => handleSendRenewalReminder(shop.slug)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                    title="Send ToyyibPay renewal reminder"
+                  >
+                    <Bell className="h-3 w-3 text-[#113C2D]" />
+                    {remindingSlug === shop.slug ? "..." : "Remind"}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={extendingSlug === shop.slug}
+                    onClick={() => handleExtendBilling(shop.slug, 30)}
+                    className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 font-mono text-xs font-medium text-[#113C2D] hover:bg-stone-50 disabled:opacity-50"
+                    title="Extend next billing / trial by 30 days"
+                  >
+                    {extendingSlug === shop.slug ? "..." : "+30d"}
+                  </button>
+
                   <select
                     value={shop.plan}
                     onChange={(e) =>

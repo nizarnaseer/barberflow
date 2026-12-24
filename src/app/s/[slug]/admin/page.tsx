@@ -35,7 +35,10 @@ import {
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import {
+  getDaysUntilExpiry,
   getMaxBarbers,
+  getRenewalDueAt,
+  getSubscriptionHealth,
   getTrialDaysLeft,
   hasProFeatures,
   isTrialExpired,
@@ -114,6 +117,7 @@ export default function TenantAdminPage({
   const [gracePeriodInput, setGracePeriodInput] = useState<string | null>(null);
   const [adminPinInput, setAdminPinInput] = useState<string | null>(null);
   const [ownerPinInput, setOwnerPinInput] = useState<string | null>(null);
+  const [voiceCalloutInput, setVoiceCalloutInput] = useState<boolean | null>(null);
   const [youtubeUrlInput, setYoutubeUrlInput] = useState<string | null>(null);
   const [ytQuery, setYtQuery] = useState("");
   const [ytSearching, setYtSearching] = useState(false);
@@ -449,6 +453,8 @@ export default function TenantAdminPage({
         gracePeriodMin: Number(
           gracePeriodInput ?? state.settings.gracePeriodMin
         ),
+        voiceCalloutEnabled:
+          voiceCalloutInput ?? state.settings.voiceCalloutEnabled,
         ...(adminPinInput ? { adminPin: adminPinInput } : {}),
         ...(ownerPinInput ? { ownerPin: ownerPinInput } : {}),
       }),
@@ -644,6 +650,44 @@ export default function TenantAdminPage({
             </Link>
           </div>
         )}
+
+        {settings.plan !== "trial" &&
+          (() => {
+            const health = getSubscriptionHealth(settings);
+            if (health !== "expired" && health !== "expiring_soon") return null;
+            const dueAt = getRenewalDueAt(settings);
+            const daysLeft = getDaysUntilExpiry(dueAt);
+            const dueStr = dueAt
+              ? new Date(dueAt).toLocaleDateString("en-MY", {
+                  dateStyle: "medium",
+                })
+              : "";
+            return (
+              <div
+                className={`flex flex-col justify-between gap-3 rounded-xl border px-4 py-3 text-xs sm:flex-row sm:items-center ${
+                  health === "expired"
+                    ? "border-rose-200 bg-rose-50 text-rose-800"
+                    : "border-amber-200 bg-amber-50 text-amber-900"
+                }`}
+              >
+                <div>
+                  <strong>
+                    {health === "expired"
+                      ? `Subscription expired (${dueStr}).`
+                      : `Subscription renews in ${daysLeft ?? 0} day${daysLeft === 1 ? "" : "s"} (${dueStr}).`}
+                  </strong>{" "}
+                  — Renew via ToyyibPay FPX to avoid interruption to your{" "}
+                  {settings.plan.toUpperCase()} workspace.
+                </div>
+                <Link
+                  href={`/s/${slug}/billing`}
+                  className="shrink-0 rounded-lg bg-[#113C2D] px-3.5 py-1.5 font-semibold text-white hover:bg-[#0C2C21]"
+                >
+                  Renew via ToyyibPay
+                </Link>
+              </div>
+            );
+          })()}
 
         <div className="flex flex-col justify-between gap-4 border-b border-stone-200 pb-5 sm:flex-row sm:items-center">
           <div>
@@ -2645,6 +2689,45 @@ export default function TenantAdminPage({
                   />
                 </div>
               </div>
+
+              {hasProFeatures(settings.plan) && (
+                <div className="flex items-center justify-between gap-4 rounded-lg border border-stone-200 bg-stone-50 p-3.5">
+                  <div>
+                    <div className="text-xs font-semibold text-stone-900">
+                      TV Queue Board Voice Call-Out
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-stone-500">
+                      Announces queue number, customer name, and barber chair
+                      aloud on the TV Queue Board alongside the call chime.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={
+                      voiceCalloutInput ?? settings.voiceCalloutEnabled
+                    }
+                    onClick={() =>
+                      setVoiceCalloutInput(
+                        !(voiceCalloutInput ?? settings.voiceCalloutEnabled)
+                      )
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                      (voiceCalloutInput ?? settings.voiceCalloutEnabled)
+                        ? "bg-[#113C2D]"
+                        : "bg-stone-300"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        (voiceCalloutInput ?? settings.voiceCalloutEnabled)
+                          ? "translate-x-6"
+                          : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+              )}
 
               <button
                 type="submit"

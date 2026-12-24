@@ -198,6 +198,9 @@ async function initSchema(db: Client): Promise<void> {
     ["owner_pin", "TEXT NOT NULL DEFAULT '0000'"],
     ["youtube_url", "TEXT NOT NULL DEFAULT 'https://www.youtube.com/watch?v=Dx5qFachd3A'"],
     ["trial_ends_at", "INTEGER"],
+    ["voice_callout_enabled", "INTEGER NOT NULL DEFAULT 0"],
+    ["next_billing_at", "INTEGER"],
+    ["renewal_reminded_at", "INTEGER"],
   ];
   for (const [col, def] of shopAdditions) {
     if (!existingShopCols.has(col)) {
@@ -611,7 +614,8 @@ function mapBooking(
 export async function listShops(): Promise<ShopSummary[]> {
   const db = await getDb();
   const res = await db.execute(
-    `SELECT s.id, s.slug, s.name, s.logo_url, s.address, s.ssm_number, s.plan, s.subscription_status,
+    `SELECT s.id, s.slug, s.name, s.logo_url, s.address, s.ssm_number, s.email, s.phone, s.owner_name,
+      s.plan, s.subscription_status, s.trial_ends_at, s.next_billing_at, s.renewal_reminded_at,
       (SELECT COUNT(*) FROM barbers b WHERE b.shop_id = s.id) as barber_count,
       (SELECT COUNT(*) FROM services sv WHERE sv.shop_id = s.id AND sv.is_active = 1) as service_count,
       (SELECT COUNT(*) FROM bookings bk WHERE bk.shop_id = s.id AND bk.status = 'waiting') as queue_count
@@ -625,8 +629,15 @@ export async function listShops(): Promise<ShopSummary[]> {
     logoUrl: String(r.logo_url ?? ""),
     address: String(r.address ?? ""),
     ssmNumber: String(r.ssm_number ?? ""),
+    email: String(r.email ?? ""),
+    phone: String(r.phone ?? ""),
+    ownerName: String(r.owner_name ?? ""),
     plan: String(r.plan),
     subscriptionStatus: String(r.subscription_status ?? "active"),
+    trialEndsAt: r.trial_ends_at != null ? Number(r.trial_ends_at) : null,
+    nextBillingAt: r.next_billing_at != null ? Number(r.next_billing_at) : null,
+    renewalRemindedAt:
+      r.renewal_reminded_at != null ? Number(r.renewal_reminded_at) : null,
     barberCount: Number(r.barber_count),
     serviceCount: Number(r.service_count),
     queueCount: Number(r.queue_count),
@@ -769,10 +780,17 @@ export async function getShopState(slug: string): Promise<ShopState> {
       : "active") as "pending" | "active",
     trialEndsAt:
       shopRow.trial_ends_at != null ? Number(shopRow.trial_ends_at) : null,
+    nextBillingAt:
+      shopRow.next_billing_at != null ? Number(shopRow.next_billing_at) : null,
+    renewalRemindedAt:
+      shopRow.renewal_reminded_at != null
+        ? Number(shopRow.renewal_reminded_at)
+        : null,
     adminPin: String(shopRow.admin_pin),
     ownerPin: String(shopRow.owner_pin ?? "0000"),
     gracePeriodMin: Number(shopRow.grace_period_min ?? 15),
     depositAmount: Number(shopRow.deposit_amount ?? 0),
+    voiceCalloutEnabled: Boolean(shopRow.voice_callout_enabled ?? 0),
   };
 
   const mytOffsetMs = 8 * 60 * 60 * 1000;
@@ -1051,7 +1069,59 @@ export async function createBooking(
   const serviceNames = selectedServices.map((s) => s.name).join(" + ");
 
   let assignedBarberId = input.barberId;
-  if (assignedBarberId === null) {
+  if (isPreBook && input.scheduledAt) {
+    const conflictRes = await db.execute({
+      sql: `SELECT id, barber_id, scheduled_at, total_duration_min
+            FROM bookings
+            WHERE shop_id = ?
+              AND booking_type = 'pre_book'
+              AND status IN ('waiting', 'in_progress')
+              AND scheduled_at IS NOT NULL`,
+      args: [shopId],
+    });
+    const newStart = input.scheduledAt;
+    const newEnd = newStart + Math.max(15, totalDurationMin) * 60_000;
+    const busyBarberIds = new Set<number>();
+    for (const row of conflictRes.rows) {
+      const bId = row.barber_id != null ? Number(row.barber_id) : null;
+      if (bId == null) continue;
+      const bStart = Number(row.scheduled_at);
+      const bDur = Math.max(15, Number(row.total_duration_min ?? 30));
+      const bEnd = bStart + bDur * 60_000;
+      if (bStart < newEnd && newStart < bEnd) {
+        busyBarberIds.add(bId);
+      }
+    }
+
+    if (assignedBarberId !== null) {
+      if (busyBarberIds.has(assignedBarberId)) {
+        const barberName =
+          state.barbers.find((b) => b.id === assignedBarberId)?.name ??
+          "This barber";
+        const when = new Date(newStart).toLocaleString("en-MY", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        });
+        throw new Error(
+          `${barberName} is already booked for that slot (${when}). Please choose another time or barber.`
+        );
+      }
+    } else {
+      const onDuty = state.barbers.filter((b) => b.isOnDuty);
+      const freeBarbers = onDuty.filter((b) => !busyBarberIds.has(b.id));
+      if (onDuty.length > 0 && freeBarbers.length === 0) {
+        throw new Error(
+          "All barbers are already booked at this time slot. Please pick another time."
+        );
+      }
+      if (freeBarbers.length > 0) {
+        freeBarbers.sort(
+          (a, b) => a.estimatedWaitMin - b.estimatedWaitMin || a.id - b.id
+        );
+        assignedBarberId = freeBarbers[0].id;
+      }
+    }
+  } else if (assignedBarberId === null) {
     const onDuty = state.barbers.filter((b) => b.isOnDuty);
     if (onDuty.length > 0) {
       onDuty.sort((a, b) => a.estimatedWaitMin - b.estimatedWaitMin);
@@ -1418,6 +1488,9 @@ export async function updateShopSettings(
   if (input.depositAmount !== undefined) {
     updates.push(["deposit_amount", Math.max(0, Number(input.depositAmount))]);
   }
+  if (input.voiceCalloutEnabled !== undefined) {
+    updates.push(["voice_callout_enabled", input.voiceCalloutEnabled ? 1 : 0]);
+  }
   if (input.adminPin !== undefined && input.adminPin.trim()) {
     updates.push(["admin_pin", input.adminPin.trim()]);
   }
@@ -1454,15 +1527,20 @@ export async function activateShopSubscription(
 ): Promise<void> {
   const db = await getDb();
   const shopRow = await getShopRowBySlug(slug);
+  const currentNext =
+    shopRow.next_billing_at != null ? Number(shopRow.next_billing_at) : 0;
+  const baseTime = Math.max(Date.now(), currentNext);
+  const nextBillingAt = baseTime + 30 * 86_400_000;
+
   if (newPlan && ["starter", "pro", "enterprise"].includes(newPlan)) {
     await db.execute({
-      sql: "UPDATE shops SET subscription_status = 'active', plan = ?, trial_ends_at = NULL WHERE id = ?",
-      args: [newPlan, Number(shopRow.id)],
+      sql: "UPDATE shops SET subscription_status = 'active', plan = ?, trial_ends_at = NULL, next_billing_at = ?, renewal_reminded_at = NULL WHERE id = ?",
+      args: [newPlan, nextBillingAt, Number(shopRow.id)],
     });
   } else {
     await db.execute({
-      sql: "UPDATE shops SET subscription_status = 'active' WHERE id = ?",
-      args: [Number(shopRow.id)],
+      sql: "UPDATE shops SET subscription_status = 'active', next_billing_at = ?, renewal_reminded_at = NULL WHERE id = ?",
+      args: [nextBillingAt, Number(shopRow.id)],
     });
   }
 }
@@ -1804,9 +1882,16 @@ export async function upsertSaasPlan(plan: SaasPlanConfig): Promise<SaasPlanConf
 
 export async function updateShopByPlatformAdmin(
   slug: string,
-  input: { plan?: "trial" | "starter" | "pro" | "enterprise"; subscriptionStatus?: "pending" | "active" }
+  input: {
+    plan?: "trial" | "starter" | "pro" | "enterprise";
+    subscriptionStatus?: "pending" | "active";
+    nextBillingAt?: number | null;
+  }
 ): Promise<void> {
   const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  const nextPlan = input.plan ?? String(shopRow.plan);
+
   if (input.plan) {
     await db.execute({
       sql: "UPDATE shops SET plan = ? WHERE slug = ?",
@@ -1818,7 +1903,61 @@ export async function updateShopByPlatformAdmin(
       sql: "UPDATE shops SET subscription_status = ? WHERE slug = ?",
       args: [input.subscriptionStatus, slug],
     });
+    if (
+      input.subscriptionStatus === "active" &&
+      nextPlan !== "trial" &&
+      shopRow.next_billing_at == null &&
+      input.nextBillingAt === undefined
+    ) {
+      await db.execute({
+        sql: "UPDATE shops SET next_billing_at = ?, renewal_reminded_at = NULL WHERE slug = ?",
+        args: [Date.now() + 30 * 86_400_000, slug],
+      });
+    }
   }
+  if (input.nextBillingAt !== undefined) {
+    await db.execute({
+      sql: "UPDATE shops SET next_billing_at = ?, renewal_reminded_at = NULL WHERE slug = ?",
+      args: [input.nextBillingAt, slug],
+    });
+  }
+}
+
+export async function extendShopBillingByDays(
+  slug: string,
+  days = 30
+): Promise<void> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  const addMs = Math.max(1, Math.round(days)) * 86_400_000;
+  if (String(shopRow.plan) === "trial") {
+    const current =
+      shopRow.trial_ends_at != null ? Number(shopRow.trial_ends_at) : 0;
+    const nextTrial = Math.max(Date.now(), current) + addMs;
+    await db.execute({
+      sql: "UPDATE shops SET trial_ends_at = ?, subscription_status = 'active', renewal_reminded_at = NULL WHERE id = ?",
+      args: [nextTrial, Number(shopRow.id)],
+    });
+  } else {
+    const current =
+      shopRow.next_billing_at != null ? Number(shopRow.next_billing_at) : 0;
+    const nextBilling = Math.max(Date.now(), current) + addMs;
+    await db.execute({
+      sql: "UPDATE shops SET next_billing_at = ?, subscription_status = 'active', renewal_reminded_at = NULL WHERE id = ?",
+      args: [nextBilling, Number(shopRow.id)],
+    });
+  }
+}
+
+export async function markRenewalReminded(
+  slug: string,
+  timestamp = Date.now()
+): Promise<void> {
+  const db = await getDb();
+  await db.execute({
+    sql: "UPDATE shops SET renewal_reminded_at = ? WHERE slug = ?",
+    args: [timestamp, slug],
+  });
 }
 
 export async function deleteShopBySlug(slug: string): Promise<void> {

@@ -7,7 +7,8 @@ import {
 } from "@/lib/db";
 import { runPreBookingRemindersForShop } from "@/lib/reminderWorker";
 import { dispatchCustomerNotification } from "@/lib/notifications";
-import { hasProFeatures } from "@/lib/plans";
+import { dispatchRenewalReminderForShop } from "@/lib/email";
+import { getRenewalDueAt, hasProFeatures } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -20,12 +21,27 @@ export async function GET(request: Request) {
     }
   }
 
+  const origin = new URL(request.url).origin;
   const slugs = await getAllShopSlugs();
+  const now = Date.now();
   let preBookSent = 0;
   let monthlySent = 0;
+  let renewalRemindersSent = 0;
 
   for (const slug of slugs) {
     const state = await getShopState(slug);
+    const dueAt = getRenewalDueAt(state.settings);
+    if (
+      state.settings.subscriptionStatus === "active" &&
+      dueAt !== null &&
+      dueAt - now <= 3 * 86_400_000 &&
+      (!state.settings.renewalRemindedAt ||
+        now - state.settings.renewalRemindedAt >= 3 * 86_400_000)
+    ) {
+      await dispatchRenewalReminderForShop(slug, origin);
+      renewalRemindersSent++;
+    }
+
     if (!hasProFeatures(state.settings.plan)) {
       continue;
     }
@@ -55,5 +71,6 @@ export async function GET(request: Request) {
     shopsChecked: slugs.length,
     preBookSent,
     monthlySent,
+    renewalRemindersSent,
   });
 }
