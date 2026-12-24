@@ -279,16 +279,20 @@ export default function TenantAdminPage({
         Math.max(
           2,
           Math.round(
-            Number(loyaltyStampsInput ?? state.settings.loyaltyStampsRequired) || 5
+            Number(
+              loyaltyStampsInput ?? state.settings.loyaltyStampsRequired ?? 5
+            ) || 5
           )
         )
       );
       const rewardLabel = (
-        loyaltyRewardLabelInput ?? state.settings.loyaltyRewardLabel
+        loyaltyRewardLabelInput ?? state.settings.loyaltyRewardLabel ?? ""
       ).trim();
       const discountAmt = Math.max(
         0,
-        Number(loyaltyDiscountInput ?? state.settings.loyaltyDiscountAmount) || 0
+        Number(
+          loyaltyDiscountInput ?? state.settings.loyaltyDiscountAmount ?? 10
+        ) || 0
       );
       const res = await fetch(`/api/s/${slug}/settings`, {
         method: "PATCH",
@@ -4257,27 +4261,27 @@ export default function TenantAdminPage({
                   <div className="flex shrink-0 items-center gap-3">
                     <span
                       className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                        settings.loyaltyEnabled
+                        Boolean(settings.loyaltyEnabled)
                           ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                           : "border-stone-200 bg-stone-100 text-stone-500"
                       }`}
                     >
-                      {settings.loyaltyEnabled ? "ON — Active" : "OFF — Hidden"}
+                      {Boolean(settings.loyaltyEnabled) ? "ON — Active" : "OFF — Hidden"}
                     </span>
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={settings.loyaltyEnabled}
+                      aria-checked={Boolean(settings.loyaltyEnabled)}
                       onClick={() =>
-                        void handleToggleLoyalty(!settings.loyaltyEnabled)
+                        void handleToggleLoyalty(!Boolean(settings.loyaltyEnabled))
                       }
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-                        settings.loyaltyEnabled ? "bg-[#113C2D]" : "bg-stone-300"
+                        Boolean(settings.loyaltyEnabled) ? "bg-[#113C2D]" : "bg-stone-300"
                       }`}
                     >
                       <span
                         className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                          settings.loyaltyEnabled
+                          Boolean(settings.loyaltyEnabled)
                             ? "translate-x-6"
                             : "translate-x-1"
                         }`}
@@ -4298,7 +4302,7 @@ export default function TenantAdminPage({
                         max={20}
                         value={
                           loyaltyStampsInput ??
-                          String(settings.loyaltyStampsRequired)
+                          String(settings.loyaltyStampsRequired ?? 5)
                         }
                         onChange={(e) => setLoyaltyStampsInput(e.target.value)}
                         className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-sm tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
@@ -4312,7 +4316,9 @@ export default function TenantAdminPage({
                         type="text"
                         maxLength={80}
                         value={
-                          loyaltyRewardLabelInput ?? settings.loyaltyRewardLabel
+                          loyaltyRewardLabelInput ??
+                          settings.loyaltyRewardLabel ??
+                          ""
                         }
                         onChange={(e) =>
                           setLoyaltyRewardLabelInput(e.target.value)
@@ -4331,7 +4337,7 @@ export default function TenantAdminPage({
                         step={1}
                         value={
                           loyaltyDiscountInput ??
-                          String(settings.loyaltyDiscountAmount)
+                          String(settings.loyaltyDiscountAmount ?? 10)
                         }
                         onChange={(e) =>
                           setLoyaltyDiscountInput(e.target.value)
@@ -4359,14 +4365,16 @@ export default function TenantAdminPage({
                               2,
                               Number(
                                 loyaltyStampsInput ??
-                                  settings.loyaltyStampsRequired
+                                  settings.loyaltyStampsRequired ??
+                                  5
                               ) || 5
                             )
                           )}{" "}
                           cuts →{" "}
                           {(
                             loyaltyRewardLabelInput ??
-                            settings.loyaltyRewardLabel
+                            settings.loyaltyRewardLabel ??
+                            ""
                           ).trim() || "RM 10 Off Your Next Cut"}
                         </div>
                       </div>
@@ -4378,7 +4386,8 @@ export default function TenantAdminPage({
                               2,
                               Number(
                                 loyaltyStampsInput ??
-                                  settings.loyaltyStampsRequired
+                                  settings.loyaltyStampsRequired ??
+                                  5
                               ) || 5
                             )
                           ),

@@ -64,8 +64,11 @@ export function useLiveShopState(slug: string, initialState?: ShopState | null) 
         try {
           const cached = sessionStorage.getItem(`barbers_state_${slug}`);
           if (cached) {
-            setState((prev) => prev ?? (JSON.parse(cached) as ShopState));
-            setLoading(false);
+            const parsed = JSON.parse(cached) as ShopState;
+            if (typeof parsed?.settings?.loyaltyRewardLabel === "string") {
+              setState((prev) => prev ?? parsed);
+              setLoading(false);
+            }
           }
         } catch {
           // Ignore malformed cache

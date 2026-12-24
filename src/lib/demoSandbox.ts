@@ -14,7 +14,8 @@ import type {
   ShopState,
 } from "./types";
 
-export const DEMO_STORAGE_KEY = "barbers_demo_sandbox_v1";
+export const DEMO_STORAGE_KEY = "barbers_demo_sandbox_v2";
+const LEGACY_DEMO_STORAGE_KEY = "barbers_demo_sandbox_v1";
 export const DEMO_SESSION_CACHE_KEY = `barbers_state_${DEMO_SHOP_SLUG}`;
 export const DEMO_TICKET_CACHE_KEY = `barbers_ticket_${DEMO_SHOP_SLUG}`;
 export const DEMO_UPDATED_EVENT = "barbers_demo_updated";
@@ -159,6 +160,24 @@ export function recomputeShopState(raw: ShopState): ShopState {
 
   return {
     ...raw,
+    settings: {
+      ...raw.settings,
+      voiceCalloutEnabled: Boolean(raw.settings.voiceCalloutEnabled),
+      upsellEnabled: Boolean(raw.settings.upsellEnabled),
+      dailySummaryEnabled: Boolean(raw.settings.dailySummaryEnabled),
+      loyaltyEnabled: Boolean(raw.settings.loyaltyEnabled),
+      loyaltyStampsRequired: Number(raw.settings.loyaltyStampsRequired ?? 5) || 5,
+      loyaltyRewardLabel:
+        typeof raw.settings.loyaltyRewardLabel === "string"
+          ? raw.settings.loyaltyRewardLabel
+          : "RM 10 Off Your Next Cut",
+      loyaltyDiscountAmount: Number(raw.settings.loyaltyDiscountAmount ?? 10) || 0,
+    },
+    customers: (raw.customers ?? []).map((c) => ({
+      ...c,
+      loyaltyStamps: Number(c.loyaltyStamps ?? 0) || 0,
+      loyaltyRedeemedCount: Number(c.loyaltyRedeemedCount ?? 0) || 0,
+    })),
     upsells: raw.upsells ?? [],
     branches,
     barbers,
@@ -173,6 +192,7 @@ export function recomputeShopState(raw: ShopState): ShopState {
 
 function readLocalDemoState(): ShopState | null {
   try {
+    window.localStorage.removeItem(LEGACY_DEMO_STORAGE_KEY);
     const raw = window.localStorage.getItem(DEMO_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ShopState;
