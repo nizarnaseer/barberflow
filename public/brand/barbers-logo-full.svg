@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080">
+  <rect width="1080" height="1080" fill="#113C2D"/>
+  <circle cx="540" cy="540" r="460" fill="none" stroke="#F7F6F2" stroke-opacity="0.18" stroke-width="4"/>
+  <g transform="translate(396, 250) scale(4.5)" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="22" cy="22" r="5.5"/>
+    <circle cx="22" cy="42" r="5.5"/>
+    <line x1="26.5" y1="25.5" x2="46" y2="41"/>
+    <line x1="26.5" y1="38.5" x2="46" y2="23"/>
+  </g>
+  <text x="540" y="655" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="140" font-weight="700" letter-spacing="-3" fill="#FFFFFF">Barbers</text>
+  <text x="540" y="730" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="38" font-weight="500" letter-spacing="1.5" fill="#F7F6F2" fill-opacity="0.82">www.barbers.com.my</text>
+</svg>
