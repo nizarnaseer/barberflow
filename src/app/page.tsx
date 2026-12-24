@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  Award,
   Banknote,
   Check,
   Lock,
@@ -13,6 +14,7 @@ import {
   Search,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
 } from "lucide-react";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/lib/i18n";
@@ -145,36 +147,36 @@ export default function HomePage() {
           "Pelanggan pantau kedudukan tiket sendiri secara langsung di telefon"
         ),
       ],
-      image: "/demo/03-checkin.png",
+      image: "/demo/03-checkin.png?v=2",
       url: "www.barbers.com.my/s/crown-blade",
       href: "/s/crown-blade",
       cta: t("Try Live Check-In Page", "Cuba Halaman Daftar Masuk"),
     },
     {
-      eyebrow: t("02 • Advance Booking & Reminders", "02 • Tempahan Awal & Peringatan"),
+      eyebrow: t("02 • Pre-Book, Loyalty & AI Stylist", "02 • Tempahan, Kesetiaan & Gaya AI"),
       title: t(
-        "Fill future slots without double-booking or no-shows.",
-        "Penuhkan slot akan datang tanpa tempahan bertindih atau pelanggan tak hadir."
+        "Fill future slots, reward regulars, and upsell automatically.",
+        "Penuhkan slot, ganjar pelanggan tetap & tambah jualan automatik."
       ),
       desc: t(
-        "Customers can pick a service, preferred barber, and future date & time within your shop's opening hours. Double-booking the same barber at the same slot is blocked automatically.",
-        "Pelanggan pilih servis, barber pilihan & masa dalam waktu operasi kedai anda. Pertindihan tempahan barber yang sama disekat secara automatik."
+        "Customers pick a service, barber, and future slot with double-booking blocked automatically. Regulars auto-detect their Digital Loyalty Stamp Card by phone number — plus optional AI Style suggestions and smart add-ons.",
+        "Pelanggan pilih servis, barber & slot masa tanpa pertindihan tempahan. Pelanggan tetap dapat mengesan Kad Kesetiaan Digital automatik melalui nombor telefon — lengkap dengan cadangan gaya AI & upsell pintar."
       ),
       points: [
         t(
-          "Automatic 3-hour, 1-hour & 30-minute reminders before every slot",
-          "Peringatan automatik 3 jam, 1 jam & 30 minit sebelum slot"
+          "Digital Loyalty Stamp Card (auto-detects stamps & unlocks rewards by phone)",
+          "Kad Kesetiaan Digital (kesan cop & buka ganjaran automatik ikut telefon)"
         ),
         t(
-          "Built-in AI Haircut & Beard Style notes sent straight to the barber",
+          "AI Haircut & Beard Style notes sent straight to the barber's floor card",
           "Nota gaya rambut & jambang AI dihantar terus ke kad barber"
         ),
         t(
-          "30-day 'hair getting long enough' win-back alerts & AI WhatsApp promos",
-          "Peringatan 30 hari & draf promo WhatsApp AI untuk tarik pelanggan semula"
+          "Automatic 3h / 1h / 30m slot reminders & AI Smart Service Upsells",
+          "Peringatan automatik 3j / 1j / 30m & Upsell Servis Pintar AI"
         ),
       ],
-      image: "/demo/03b-booking-form.png",
+      image: "/demo/03b-booking-form.png?v=2",
       url: "www.barbers.com.my/s/crown-blade#book-now",
       href: "/s/crown-blade#book-now",
       cta: t("Try 3-Step Booking Form", "Cuba Borang Tempahan 3-Langkah"),
@@ -182,17 +184,17 @@ export default function HomePage() {
     {
       eyebrow: t("03 • Lobby Smart TV Screen", "03 • Skrin Smart TV Lobi"),
       title: t(
-        "Turn any Smart TV into a clean, modern queue board.",
-        "Tukar mana-mana Smart TV jadi papan giliran yang kemas & moden."
+        "Turn any Smart TV into a modern, animated queue board.",
+        "Tukar mana-mana Smart TV jadi papan giliran moden & beranimasi."
       ),
       desc: t(
-        "No expensive TV box or installation team needed. Open your queue board link in fullscreen on any Smart TV browser — complete with Now Serving, Up Next, optional voice call-out, and YouTube ambience music.",
-        "Tak perlu kotak TV mahal atau pemasangan khas. Buka pautan papan giliran dalam skrin penuh di pelayar Smart TV — lengkap dengan panggilan suara & muzik YouTube."
+        "Edge-to-edge widescreen design built for 1080p & 4K Smart TVs. Displays live Time & Date, animated Now Calling banners, chair progress bars, rotating Signature Services & Loyalty showcase, voice call-out, and YouTube ambience music.",
+        "Reka bentuk skrin penuh untuk Smart TV 1080p & 4K. Lengkap dengan masa & tarikh langsung, sepanduk Panggilan Giliran beranimasi, bar kemajuan kerusi, paparan servis & kesetiaan, panggilan suara & muzik YouTube."
       ),
       points: [
         t(
-          "Updates automatically in real time as barbers start and finish cuts",
-          "Dikemas kini secara automatik apabila barber mula & tamat gunting"
+          "Full-width live Time & Date bar, Now Calling banner & cut progress bars",
+          "Masa & tarikh langsung, sepanduk panggilan & bar kemajuan guntingan"
         ),
         t(
           "Optional voice call-out announces queue number, name & barber chair",
@@ -203,7 +205,7 @@ export default function HomePage() {
           "Staf boleh mainkan muzik YouTube terus dari Konsol"
         ),
       ],
-      image: "/demo/04-display.png",
+      image: "/demo/04-display.png?v=2",
       url: "www.barbers.com.my/s/crown-blade/display",
       href: "/s/crown-blade/display",
       cta: t("Open Live TV Queue Board", "Buka Papan Giliran TV"),
@@ -215,8 +217,8 @@ export default function HomePage() {
         "Simpan 100% jualan anda & pantau prestasi barber setiap hari."
       ),
       desc: t(
-        "Barbers tap once to complete a cut and record Cash or your shop's own DuitNow QR — zero commission taken by us. At closing time, owners unlock full sales and barber commission breakdowns with one PIN.",
-        "Barber tekan sekali untuk lengkapkan bayaran Tunai atau DuitNow QR kedai anda — 0% komisen diambil. Pemilik buka laporan jualan & komisen dengan satu PIN."
+        "Barbers tap once to complete a cut and record Cash or your shop's own DuitNow QR — zero commission taken by us. At closing time, owners unlock full sales, AI daily closing summaries, and barber commission breakdowns with one PIN.",
+        "Barber tekan sekali untuk lengkapkan bayaran Tunai atau DuitNow QR kedai anda — 0% komisen diambil. Pemilik buka laporan jualan, ringkasan harian AI & komisen dengan satu PIN."
       ),
       points: [
         t(
@@ -232,7 +234,7 @@ export default function HomePage() {
           "Peratus komisen boleh laras dengan eksport CSV & PDF 1-klik"
         ),
       ],
-      image: "/demo/06-owner-ranking.png",
+      image: "/demo/06-owner-ranking.png?v=2",
       url: "www.barbers.com.my/s/crown-blade/admin",
       href: "/s/crown-blade/admin",
       cta: t("View Owner Console (PIN: 0000)", "Lihat Konsol Pemilik (PIN: 0000)"),
@@ -273,6 +275,12 @@ export default function HomePage() {
               {t("How It Works", "Cara Berfungsi")}
             </a>
             <a
+              href="#ai"
+              className="hidden text-xs font-medium text-[#113C2D] transition hover:text-[#0C2C21] lg:inline"
+            >
+              {t("AI Tools", "Alat AI")}
+            </a>
+            <a
               href="#features"
               className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 md:inline"
             >
@@ -309,16 +317,17 @@ export default function HomePage() {
         {/* Centered Editorial Hero + Interactive Live Preview */}
         <section className="space-y-10">
           <div className="mx-auto max-w-3xl space-y-5 text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#113C2D]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#113C2D]/20 bg-white px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#113C2D]">
+              <Sparkles className="h-3.5 w-3.5" />
               {t(
-                "Crafted for Barbershop Owners",
-                "Direka untuk Pemilik Kedai Gunting"
+                "AI-Powered Barbershop System",
+                "Sistem Kedai Gunting Berkuasa AI"
               )}
             </div>
             <h1 className="text-3xl font-bold tracking-tight text-stone-900 sm:text-5xl sm:leading-[1.12]">
               {t(
-                "Your barbershop's own booking link, QR queue & TV board — in one place.",
-                "Pautan tempahan, giliran QR & skrin TV kedai gunting anda — dalam satu sistem."
+                "Your barbershop's AI-powered booking link, QR queue & TV board — in one place.",
+                "Pautan tempahan berkuasa AI, giliran QR & papan TV kedai gunting anda — dalam satu sistem."
               )}
             </h1>
             <p className="mx-auto max-w-2xl text-base leading-relaxed text-stone-600">
@@ -495,6 +504,119 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* Built-In Barbershop AI Showcase */}
+        <section
+          id="ai"
+          className="overflow-hidden rounded-2xl bg-[#113C2D] p-7 text-white shadow-sm sm:p-10"
+        >
+          <div className="flex flex-col items-start justify-between gap-4 border-b border-white/15 pb-6 sm:flex-row sm:items-end">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-200">
+                <Sparkles className="h-3 w-3" />
+                {t("Built-In Barbershop AI", "AI Binaan Dalaman Kedai Gunting")}
+              </div>
+              <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
+                {t(
+                  "Smart AI tools that help every barber sell more & save time.",
+                  "Alat AI pintar yang bantu setiap barber tambah jualan & jimat masa."
+                )}
+              </h2>
+              <p className="mt-2 text-sm text-white/75">
+                {t(
+                  "No extra plugins or separate AI subscriptions needed — included on 7-Day Trial, Pro, and Enterprise plans.",
+                  "Tiada plugin tambahan atau langganan AI berasingan — terus termasuk dalam Percubaan 7 Hari, Pro & Enterprise."
+                )}
+              </p>
+            </div>
+            <Link
+              href="/s/crown-blade#book-now"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-4 py-2.5 text-xs font-semibold text-[#113C2D] transition hover:bg-stone-100"
+            >
+              {t("Try AI Demo Live", "Cuba Demo AI")}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                num: "AI 01",
+                title: t(
+                  "Style & Beard Recommender",
+                  "Cadangan Gaya & Jambang"
+                ),
+                desc: t(
+                  "Customers pick face shape & hair type (or upload a selfie). AI suggests 3 tailored styles and sends the reference note straight to the barber's Floor card.",
+                  "Pelanggan pilih bentuk muka & jenis rambut (atau muat naik swafoto). AI cadangkan 3 gaya sesuai & hantar nota terus ke kad barber."
+                ),
+              },
+              {
+                num: "AI 02",
+                title: t("Smart Service Upsell", "Upsell Servis Pintar"),
+                desc: t(
+                  "Automatically recommends quick add-ons (e.g. Hot Towel Beard Trim +RM 15) on check-in. Owners control ON/OFF toggle and prices anytime.",
+                  "Cadang servis tambahan pantas secara automatik semasa daftar masuk. Pemilik boleh kawal suis ON/OFF & harga bila-bila masa."
+                ),
+              },
+              {
+                num: "AI 03",
+                title: t(
+                  "WhatsApp Promo Drafts",
+                  "Draf Promo WhatsApp"
+                ),
+                desc: t(
+                  "Generates personalized English, Bahasa Melayu, or Manglish messages for 30-day inactive regulars, Payday Cuts, and Raya promos in one click.",
+                  "Jana mesej peribadi Bahasa Inggeris, Melayu atau Manglish untuk pelanggan 30 hari, Gaji Masuk & promo Raya dengan satu klik."
+                ),
+              },
+              {
+                num: "AI 04",
+                title: t(
+                  "Daily Closing Summary",
+                  "Ringkasan Penutupan Harian"
+                ),
+                desc: t(
+                  "One-paragraph end-of-day recap covering total revenue, Cash vs DuitNow QR split, top barber, repeat vs new guests, and no-shows — via WhatsApp or email.",
+                  "Ringkasan hujung hari meliputi jumlah jualan, Tunai vs DuitNow QR, barber terbaik, pelanggan berulang & tidak hadir — melalui WhatsApp atau emel."
+                ),
+              },
+            ].map((card) => (
+              <div
+                key={card.num}
+                className="rounded-xl border border-white/15 bg-white/5 p-5 backdrop-blur-xs"
+              >
+                <div className="font-mono text-[11px] font-bold tracking-wider text-emerald-300">
+                  {card.num}
+                </div>
+                <h3 className="mt-2 text-sm font-bold text-white">
+                  {card.title}
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-white/75">
+                  {card.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/5 px-5 py-3.5 text-xs text-white/85">
+            <div className="flex items-center gap-2.5">
+              <Award className="h-4 w-4 shrink-0 text-emerald-300" />
+              <span>
+                {t(
+                  "Plus built-in Digital Loyalty Stamp Cards — auto-detects customer stamps by phone number and unlocks rewards automatically.",
+                  "Lengkap dengan Kad Kesetiaan Digital — kesan cop pelanggan automatik melalui nombor telefon & buka ganjaran secara automatik."
+                )}
+              </span>
+            </div>
+            <Link
+              href="/onboarding?plan=trial"
+              className="shrink-0 font-semibold text-emerald-300 hover:text-white"
+            >
+              {t("Try Free 7 Days →", "Cuba Percuma 7 Hari →")}
+            </Link>
+          </div>
+        </section>
+
         {/* Alternating Visual Feature Showcases */}
         <section id="features" className="space-y-20">
           {showcases.map((item, idx) => {
@@ -608,7 +730,7 @@ export default function HomePage() {
                   "What your customers see on their phone",
                   "Paparan pelanggan di telefon pintar"
                 ),
-                image: "/demo/03-checkin.png",
+                image: "/demo/03-checkin.png?v=2",
                 href: "/s/crown-blade",
                 badge: t("Customer View", "Paparan Pelanggan"),
                 note: t(
@@ -625,7 +747,7 @@ export default function HomePage() {
                   "What plays on your waiting-area TV",
                   "Paparan TV di ruang menunggu"
                 ),
-                image: "/demo/04-display.png",
+                image: "/demo/04-display.png?v=2",
                 href: "/s/crown-blade/display",
                 badge: t("TV Display", "Paparan TV"),
                 note: t(
@@ -642,7 +764,7 @@ export default function HomePage() {
                   "What your team uses every day",
                   "Digunakan oleh pasukan anda setiap hari"
                 ),
-                image: "/demo/05-console.png",
+                image: "/demo/05-console.png?v=2",
                 href: "/s/crown-blade/admin",
                 badge: t("Admin View", "Paparan Admin"),
                 note: t(

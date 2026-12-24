@@ -41,7 +41,7 @@ const SLIDES: DemoSlide[] = [
     title: "Built for Malaysian Barbershops — Zero Hardware Cost",
     subtitle:
       "www.barbers.com.my runs 100% in any web browser on phones, iPads, laptops, and Smart TVs you already own.",
-    image: "/demo/01-home.png",
+    image: "/demo/01-home.png?v=2",
     hotspotX: "22%",
     hotspotY: "46%",
     hotspotLabel: "Start 7-Day Free Trial",
@@ -59,7 +59,7 @@ const SLIDES: DemoSlide[] = [
     title: "Customer Scans QR — Sees Live Busy & Available Barbers",
     subtitle:
       "No app download needed. Customers see real-time chair availability, queue count, and estimated wait time.",
-    image: "/demo/03-checkin.png",
+    image: "/demo/03-checkin.png?v=2",
     hotspotX: "28%",
     hotspotY: "72%",
     hotspotLabel: "Live Chair Status",
@@ -77,7 +77,7 @@ const SLIDES: DemoSlide[] = [
     title: "3-Step Booking + AI Haircut & Beard Style Recommender",
     subtitle:
       "Customers pick their service, choose a barber (or fastest available), and optionally get AI style suggestions sent to the barber.",
-    image: "/demo/03b-booking-form.png",
+    image: "/demo/03b-booking-form.png?v=2",
     hotspotX: "72%",
     hotspotY: "20%",
     hotspotLabel: "Walk-In or Pre-Book Slot",
@@ -95,7 +95,7 @@ const SLIDES: DemoSlide[] = [
     title: "Lobby TV Queue Board + Voice Call-Out & Ambience Music",
     subtitle:
       "Open on any Smart TV browser in fullscreen. Displays Now Serving, Up Next, optional voice call-out, Walk-In QR, and YouTube ambience.",
-    image: "/demo/04-display.png",
+    image: "/demo/04-display.png?v=2",
     hotspotX: "74%",
     hotspotY: "74%",
     hotspotLabel: "YouTube TV Ambience",
@@ -113,7 +113,7 @@ const SLIDES: DemoSlide[] = [
     title: "Operations Console + Cash & DuitNow QR Checkout",
     subtitle:
       "Barbers start cuts in one tap, view customer Style Notes, and complete payment via Cash or the shop's own DuitNow QR.",
-    image: "/demo/05-console.png",
+    image: "/demo/05-console.png?v=2",
     hotspotX: "36%",
     hotspotY: "24%",
     hotspotLabel: "Daily Cash vs QR Totals",
@@ -131,7 +131,7 @@ const SLIDES: DemoSlide[] = [
     title: "Owner-Only Top Barbers, Commission & CSV / PDF Export",
     subtitle:
       "Only the shop owner can unlock monthly sales, #1/#2/#3 barber revenue rankings, commission calculations, and one-click reports.",
-    image: "/demo/06-owner-ranking.png",
+    image: "/demo/06-owner-ranking.png?v=2",
     hotspotX: "78%",
     hotspotY: "22%",
     hotspotLabel: "Export CSV & Print PDF",
@@ -149,7 +149,7 @@ const SLIDES: DemoSlide[] = [
     title: "1-Minute Shop Setup + Automatic Email & Google SEO",
     subtitle:
       "Upload your logo, SSM details, phone, and email — and receive your shop booking link, TV board link & PINs automatically.",
-    image: "/demo/02-onboarding.png",
+    image: "/demo/02-onboarding.png?v=2",
     hotspotX: "50%",
     hotspotY: "38%",
     hotspotLabel: "Logo, SSM & Email Setup",
