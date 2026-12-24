@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import {
+  Calendar,
   Clock,
   Scissors,
   Volume2,
@@ -57,6 +58,7 @@ export default function TenantDisplayPage({
   const [muted, setMuted] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [clockText, setClockText] = useState("");
+  const [dateText, setDateText] = useState("");
 
   const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayer | null>(null);
@@ -187,15 +189,26 @@ export default function TenantDisplayPage({
       queueMicrotask(() => setOrigin(window.location.origin));
     }
     const updateClock = () => {
+      const now = new Date();
       setClockText(
-        new Date().toLocaleTimeString("en-MY", {
+        now.toLocaleTimeString("en-MY", {
           hour: "2-digit",
           minute: "2-digit",
+          second: "2-digit",
+          hour12: true,
+        })
+      );
+      setDateText(
+        now.toLocaleDateString("en-MY", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          year: "numeric",
         })
       );
     };
     updateClock();
-    const t = setInterval(updateClock, 15_000);
+    const t = setInterval(updateClock, 1_000);
     const onFsChange = () => {
       setIsFullscreen(Boolean(document.fullscreenElement));
     };
@@ -406,7 +419,54 @@ export default function TenantDisplayPage({
         />
       )}
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8 2xl:max-w-[1600px]">
+      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8 2xl:max-w-[1600px]">
+        {/* TV Header Bar: Shop Identity + Live Time & Date */}
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white px-5 py-3.5 shadow-xs">
+          <div className="flex items-center gap-3.5">
+            {settings.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={settings.logoUrl}
+                alt={settings.shopName}
+                className="h-11 w-11 shrink-0 rounded-xl border border-stone-200 object-cover"
+              />
+            ) : (
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#113C2D] text-white">
+                <Scissors className="h-5 w-5" />
+              </div>
+            )}
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-base font-bold tracking-tight text-stone-900 sm:text-lg">
+                  {settings.shopName}
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                    isShopOpen
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-stone-200 text-stone-600"
+                  }`}
+                >
+                  {isShopOpen ? "Open" : "Closed"}
+                </span>
+              </div>
+              <div className="text-xs text-stone-500">
+                {settings.openHours}
+              </div>
+            </div>
+          </div>
+
+          <div className="text-right">
+            <div className="font-mono text-2xl font-bold leading-none tabular-nums text-[#113C2D] sm:text-3xl">
+              {clockText || "--:--:--"}
+            </div>
+            <div className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-stone-600 sm:text-sm">
+              <Calendar className="h-3.5 w-3.5 text-stone-400" />
+              <span>{dateText || "—"}</span>
+            </div>
+          </div>
+        </header>
+
         <div className="grid gap-6 lg:grid-cols-12">
           <section className="space-y-4 lg:col-span-7">
             <div className="flex items-center justify-between border-b border-stone-200 pb-3">
@@ -414,11 +474,6 @@ export default function TenantDisplayPage({
                 <h1 className="text-lg font-semibold uppercase tracking-wider text-stone-900">
                   Now Serving
                 </h1>
-                {clockText && (
-                  <span className="rounded-md border border-stone-200 bg-white px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-stone-600">
-                    {clockText}
-                  </span>
-                )}
                 {settings.voiceCalloutEnabled && (
                   <span
                     className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
