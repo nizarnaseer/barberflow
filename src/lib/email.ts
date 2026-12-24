@@ -8,6 +8,7 @@ import {
 } from "./db";
 import { dispatchCustomerNotification } from "./notifications";
 import { getDaysUntilExpiry, getRenewalDueAt } from "./plans";
+import type { DailySummaryMetrics } from "./types";
 
 export interface EmailDispatchResult {
   sent: boolean;
@@ -435,4 +436,64 @@ export async function dispatchRenewalReminderForShop(
     emailSent,
     smsSent,
   };
+}
+
+export async function sendDailySummaryEmail(params: {
+  slug: string;
+  to: string;
+  shopName: string;
+  dateLabel: string;
+  summary: string;
+  metrics: DailySummaryMetrics;
+  origin: string;
+}): Promise<EmailDispatchResult> {
+  const { slug, to, shopName, dateLabel, summary, metrics, origin } = params;
+  const topLine =
+    metrics.topBarberName && metrics.topBarberRevenue > 0
+      ? `${metrics.topBarberName} (${metrics.currency} ${metrics.topBarberRevenue.toFixed(2)})`
+      : "—";
+
+  const bodyHtml = `
+    <p style="margin:0 0 18px;font-size:14px;line-height:1.65;color:#292524;">
+      ${summary}
+    </p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:separate;border-spacing:8px 8px;margin:0 -8px;">
+      <tr>
+        <td width="50%" style="background:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;padding:12px;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#78716C;font-weight:600;">Total Sales</div>
+          <div style="margin-top:4px;font-size:18px;font-weight:700;color:#113C2D;">${metrics.currency} ${metrics.totalRevenue.toFixed(2)}</div>
+          <div style="margin-top:2px;font-size:11px;color:#57534E;">${metrics.paidCuts} paid cuts</div>
+        </td>
+        <td width="50%" style="background:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;padding:12px;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#78716C;font-weight:600;">Cash / DuitNow QR</div>
+          <div style="margin-top:4px;font-size:14px;font-weight:700;color:#1C1917;">${metrics.currency} ${metrics.cashRevenue.toFixed(2)} / ${metrics.currency} ${metrics.qrRevenue.toFixed(2)}</div>
+          <div style="margin-top:2px;font-size:11px;color:#57534E;">Direct to shop</div>
+        </td>
+      </tr>
+      <tr>
+        <td width="50%" style="background:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;padding:12px;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#78716C;font-weight:600;">Top Barber</div>
+          <div style="margin-top:4px;font-size:13px;font-weight:700;color:#1C1917;">${topLine}</div>
+        </td>
+        <td width="50%" style="background:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;padding:12px;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#78716C;font-weight:600;">Customers / No-Shows</div>
+          <div style="margin-top:4px;font-size:13px;font-weight:700;color:#1C1917;">${metrics.repeatCustomers} repeat · ${metrics.newCustomers} new · ${metrics.noShows} no-show</div>
+        </td>
+      </tr>
+    </table>
+  `;
+
+  const html = wrapEmailLayout({
+    title: `${shopName} — Daily Closing Summary`,
+    eyebrow: dateLabel,
+    bodyHtml,
+    ctaLabel: "Open Owner Sales Console",
+    ctaUrl: `${origin}/s/${slug}/admin`,
+  });
+
+  return sendSingleEmail({
+    to,
+    subject: `${shopName} Daily Closing Summary — ${dateLabel}`,
+    html,
+  });
 }

@@ -37,6 +37,7 @@ export default function TenantCustomerPage({
   const [qrOpen, setQrOpen] = useState(false);
 
   const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>([]);
+  const [selectedUpsellIds, setSelectedUpsellIds] = useState<number[]>([]);
   const [selectedBarberId, setSelectedBarberId] = useState<number | null>(null);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -131,11 +132,56 @@ export default function TenantCustomerPage({
     [activeServices, selectedServiceIds]
   );
 
-  const totalDurationMin = selectedServices.reduce(
-    (sum, s) => sum + s.durationMin,
-    0
-  );
-  const totalPrice = selectedServices.reduce((sum, s) => sum + s.price, 0);
+  const suggestedUpsells = useMemo(() => {
+    if (!state) return [];
+    const proOk = hasProFeatures(state.settings.plan, state.settings.trialEndsAt);
+    if (!proOk || !state.settings.upsellEnabled || selectedServices.length === 0) {
+      return [];
+    }
+    const selectedCats = new Set(
+      selectedServices.map((s) => (s.category || "Haircut").toLowerCase())
+    );
+    const selectedNamesLower = selectedServices.map((s) => s.name.toLowerCase());
+    const candidates = (state.upsells ?? []).filter((u) => {
+      if (!u.isActive) return false;
+      const uLower = u.name.toLowerCase().trim();
+      if (!uLower) return false;
+      if (selectedNamesLower.some((sn) => sn.includes(uLower))) return false;
+      return true;
+    });
+    const scored = candidates.map((u) => {
+      const catLower = (u.triggerCategory || "All").toLowerCase();
+      const score = selectedCats.has(catLower)
+        ? 2
+        : catLower === "all"
+          ? 1
+          : 0;
+      return { u, score };
+    });
+    return scored
+      .filter((x) => x.score > 0 || candidates.length <= 3)
+      .sort((a, b) => b.score - a.score || a.u.sortOrder - b.u.sortOrder)
+      .slice(0, 3)
+      .map((x) => x.u);
+  }, [state, selectedServices]);
+
+  const selectedUpsells = useMemo(() => {
+    if (!state || !state.settings.upsellEnabled || selectedServices.length === 0) {
+      return [];
+    }
+    const proOk = hasProFeatures(state.settings.plan, state.settings.trialEndsAt);
+    if (!proOk) return [];
+    return (state.upsells ?? []).filter(
+      (u) => u.isActive && selectedUpsellIds.includes(u.id)
+    );
+  }, [state, selectedUpsellIds, selectedServices.length]);
+
+  const totalDurationMin =
+    selectedServices.reduce((sum, s) => sum + s.durationMin, 0) +
+    selectedUpsells.reduce((sum, u) => sum + u.durationMin, 0);
+  const totalPrice =
+    selectedServices.reduce((sum, s) => sum + s.price, 0) +
+    selectedUpsells.reduce((sum, u) => sum + u.price, 0);
 
   const liveTicket: Booking | null = useMemo(() => {
     if (!myTicketId || !state) return null;
@@ -221,7 +267,17 @@ export default function TenantCustomerPage({
   };
 
   const toggleService = (id: number) => {
-    setSelectedServiceIds((prev) =>
+    setSelectedServiceIds((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((item) => item !== id)
+        : [...prev, id];
+      if (next.length === 0) setSelectedUpsellIds([]);
+      return next;
+    });
+  };
+
+  const toggleUpsell = (id: number) => {
+    setSelectedUpsellIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
@@ -269,6 +325,7 @@ export default function TenantCustomerPage({
           marketingOptIn,
           barberId: selectedBarberId,
           serviceIds: selectedServiceIds,
+          upsellIds: selectedUpsells.map((u) => u.id),
           bookingType,
           scheduledAt,
           styleNote,
@@ -298,6 +355,7 @@ export default function TenantCustomerPage({
         // Ignore storage/history errors
       }
       setSelectedServiceIds([]);
+      setSelectedUpsellIds([]);
       setStyleNote("");
       setAiSuggestions([]);
       setSelfieDataUrl("");
@@ -928,6 +986,66 @@ export default function TenantCustomerPage({
                   );
                 })}
               </div>
+
+              {/* AI Smart Service Upsell (only shown when Owner toggled ON + add-ons exist) */}
+              {suggestedUpsells.length > 0 && (
+                <div className="mt-4 rounded-xl border border-[#113C2D]/15 bg-[#F4F7F5] p-4">
+                  <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-[#113C2D]">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {t(
+                      "Recommended Quick Add-Ons",
+                      "Tambahan Pantas Disyorkan"
+                    )}
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    {suggestedUpsells.map((u) => {
+                      const added = selectedUpsellIds.includes(u.id);
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => toggleUpsell(u.id)}
+                          className={`flex flex-col justify-between rounded-lg border p-3 text-left transition ${
+                            added
+                              ? "border-[#113C2D] bg-white ring-1 ring-[#113C2D]"
+                              : "border-stone-200 bg-white hover:border-stone-300"
+                          }`}
+                        >
+                          <div>
+                            <div className="text-xs font-semibold text-stone-900">
+                              {t(
+                                `Add ${u.name} for +${settings.currency} ${u.price}?`,
+                                `Tambah ${u.name} (+${settings.currency} ${u.price})?`
+                              )}
+                            </div>
+                            {u.pitch && (
+                              <p className="mt-1 text-[11px] leading-snug text-stone-500">
+                                {u.pitch}
+                              </p>
+                            )}
+                          </div>
+                          <div className="mt-2.5 flex items-center justify-between text-[11px]">
+                            <span className="tabular-nums text-stone-500">
+                              +{u.durationMin} min
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                added
+                                  ? "bg-[#113C2D] text-white"
+                                  : "bg-stone-100 text-stone-700"
+                              }`}
+                            >
+                              {added
+                                ? t("Added", "Ditambah")
+                                : t("+ Add", "+ Tambah")}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Step 2: Barber */}

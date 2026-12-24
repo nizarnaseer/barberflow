@@ -1,22 +1,29 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createClient, type Client, type InValue } from "@libsql/client";
-import { formatOpenHoursRange, isWithinWorkingHours } from "./hours";
+import {
+  formatOpenHoursRange,
+  getMalaysiaDateKey,
+  isWithinWorkingHours,
+} from "./hours";
 import {
   getMaxBarbers,
   getMaxBranchesForPlan,
   getShopBlockReason,
   hasProFeatures,
 } from "./plans";
+import { DEMO_SHOP_SLUG } from "./demoGuard";
 import type {
   Barber,
   BarberRevenueStat,
   BarberWithStatus,
   Booking,
   BookingStatus,
+  DailySummaryMetrics,
   NotificationLog,
   SaasPlanConfig,
   Service,
+  ServiceUpsell,
   ShopSettings,
   ShopState,
   ShopSummary,
@@ -49,7 +56,7 @@ function getClient(): Client {
   return globalForDb.__libsqlClient;
 }
 
-const SCHEMA_VERSION = "2026-12-24-v4";
+const SCHEMA_VERSION = "2026-12-25-v5";
 
 async function getDb(): Promise<Client> {
   const client = getClient();
@@ -197,6 +204,20 @@ async function initSchema(db: Client): Promise<void> {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS service_upsells (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      pitch TEXT NOT NULL DEFAULT '',
+      price REAL NOT NULL,
+      duration_min INTEGER NOT NULL DEFAULT 10,
+      trigger_category TEXT NOT NULL DEFAULT 'All',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      sort_order INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_upsells_shop ON service_upsells(shop_id);
   `);
 
   // Safe migrations for existing local DBs
@@ -223,6 +244,9 @@ async function initSchema(db: Client): Promise<void> {
     ["voice_callout_enabled", "INTEGER NOT NULL DEFAULT 0"],
     ["next_billing_at", "INTEGER"],
     ["renewal_reminded_at", "INTEGER"],
+    ["upsell_enabled", "INTEGER NOT NULL DEFAULT 0"],
+    ["daily_summary_enabled", "INTEGER NOT NULL DEFAULT 0"],
+    ["daily_summary_sent_date", "TEXT NOT NULL DEFAULT ''"],
   ];
   for (const [col, def] of shopAdditions) {
     if (!existingShopCols.has(col)) {
@@ -268,6 +292,58 @@ async function initSchema(db: Client): Promise<void> {
     await db.execute(
       "ALTER TABLE barbers ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"
     );
+  }
+
+  // One-time seed of smart upsell add-ons ONLY for the crown-blade demo shop
+  const demoShopRes = await db.execute({
+    sql: "SELECT id FROM shops WHERE slug = ? LIMIT 1",
+    args: [DEMO_SHOP_SLUG],
+  });
+  const demoShopId = demoShopRes.rows[0]?.id != null ? Number(demoShopRes.rows[0].id) : null;
+  if (demoShopId != null) {
+    const cntRes = await db.execute({
+      sql: "SELECT COUNT(*) as cnt FROM service_upsells WHERE shop_id = ?",
+      args: [demoShopId],
+    });
+    if (Number(cntRes.rows[0]?.cnt ?? 0) === 0) {
+      await db.execute({
+        sql: "UPDATE shops SET upsell_enabled = 1 WHERE id = ?",
+        args: [demoShopId],
+      });
+      const seeds: Array<[string, string, number, number, string, number]> = [
+        [
+          "Hot Towel Beard Trim",
+          "Finish your cut with a steaming towel & sharp beard line-up.",
+          15,
+          10,
+          "Haircut",
+          1,
+        ],
+        [
+          "Cooling Scalp Detox Wash",
+          "Mint shampoo cleanse & quick head massage after clipping.",
+          12,
+          10,
+          "All",
+          2,
+        ],
+        [
+          "Razor Line-Up & Eyebrow Tidy",
+          "Crisp hairline detailing and neat eyebrow cleanup.",
+          10,
+          10,
+          "All",
+          3,
+        ],
+      ];
+      for (const [name, pitch, price, dur, cat, order] of seeds) {
+        await db.execute({
+          sql: `INSERT INTO service_upsells (shop_id, name, pitch, price, duration_min, trigger_category, is_active, sort_order)
+                VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
+          args: [demoShopId, name, pitch, price, dur, cat, order],
+        });
+      }
+    }
   }
 }
 
@@ -602,7 +678,8 @@ async function getShopRowMetaBySlug(
                  open_hours, open_time, close_time, plan, subscription_status,
                  trial_ends_at, next_billing_at, renewal_reminded_at,
                  admin_pin, owner_pin, grace_period_min, deposit_amount,
-                 voice_callout_enabled,
+                 voice_callout_enabled, upsell_enabled,
+                 daily_summary_enabled, daily_summary_sent_date,
                  LENGTH(logo_url) as logo_len,
                  CASE WHEN logo_url LIKE 'http%' THEN logo_url ELSE '' END as logo_http,
                  LENGTH(duitnow_qr_url) as qr_len,
@@ -1042,6 +1119,11 @@ export async function getShopState(slug: string): Promise<ShopState> {
     gracePeriodMin: Number(shopRow.grace_period_min ?? 15),
     depositAmount: Number(shopRow.deposit_amount ?? 0),
     voiceCalloutEnabled: Boolean(shopRow.voice_callout_enabled ?? 0),
+    upsellEnabled: Boolean(shopRow.upsell_enabled ?? 0),
+    dailySummaryEnabled: Boolean(shopRow.daily_summary_enabled ?? 0),
+    dailySummarySentDate: shopRow.daily_summary_sent_date
+      ? String(shopRow.daily_summary_sent_date)
+      : null,
   };
 
   const mytOffsetMs = 8 * 60 * 60 * 1000;
@@ -1054,6 +1136,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
 
   const [
     serviceRes,
+    upsellRes,
     barberRes,
     activeRes,
     completedRes,
@@ -1064,6 +1147,10 @@ export async function getShopState(slug: string): Promise<ShopState> {
   ] = await Promise.all([
     db.execute({
       sql: "SELECT * FROM services WHERE shop_id = ? ORDER BY sort_order ASC, id ASC",
+      args: [shopId],
+    }),
+    db.execute({
+      sql: "SELECT * FROM service_upsells WHERE shop_id = ? ORDER BY sort_order ASC, id ASC",
       args: [shopId],
     }),
     db.execute({
@@ -1143,6 +1230,18 @@ export async function getShopState(slug: string): Promise<ShopState> {
   const services = serviceRes.rows.map((r) =>
     mapService(r as unknown as Record<string, unknown>)
   );
+
+  const upsells: ServiceUpsell[] = upsellRes.rows.map((r) => ({
+    id: Number(r.id),
+    shopId: Number(r.shop_id),
+    name: String(r.name),
+    pitch: String(r.pitch ?? ""),
+    price: Number(r.price),
+    durationMin: Number(r.duration_min ?? 10),
+    triggerCategory: String(r.trigger_category ?? "All"),
+    isActive: Boolean(r.is_active),
+    sortOrder: Number(r.sort_order ?? 0),
+  }));
 
   const rawBarbers = barberRes.rows.map((r) => {
     const row = r as unknown as Record<string, unknown>;
@@ -1259,6 +1358,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
   return {
     settings,
     services,
+    upsells,
     barbers,
     queue,
     preBookings,
@@ -1287,6 +1387,7 @@ export async function createBooking(
     marketingOptIn?: boolean;
     barberId: number | null;
     serviceIds: number[];
+    upsellIds?: number[];
     bookingType?: "walk_in" | "pre_book";
     scheduledAt?: number | null;
     depositRef?: string;
@@ -1341,12 +1442,26 @@ export async function createBooking(
     throw new Error("Please select at least one active service.");
   }
 
-  const totalDurationMin = selectedServices.reduce(
-    (sum, s) => sum + s.durationMin,
-    0
-  );
-  const totalPrice = selectedServices.reduce((sum, s) => sum + s.price, 0);
-  const serviceNames = selectedServices.map((s) => s.name).join(" + ");
+  const selectedUpsells =
+    hasProFeatures(state.settings.plan, state.settings.trialEndsAt) &&
+    state.settings.upsellEnabled &&
+    Array.isArray(input.upsellIds) &&
+    input.upsellIds.length > 0
+      ? (state.upsells ?? []).filter(
+          (u) => u.isActive && input.upsellIds!.includes(u.id)
+        )
+      : [];
+
+  const totalDurationMin =
+    selectedServices.reduce((sum, s) => sum + s.durationMin, 0) +
+    selectedUpsells.reduce((sum, u) => sum + u.durationMin, 0);
+  const totalPrice =
+    selectedServices.reduce((sum, s) => sum + s.price, 0) +
+    selectedUpsells.reduce((sum, u) => sum + u.price, 0);
+  const serviceNames = [
+    ...selectedServices.map((s) => s.name),
+    ...selectedUpsells.map((u) => u.name),
+  ].join(" + ");
 
   let assignedBarberId = input.barberId;
   if (isPreBook && input.scheduledAt) {
@@ -1641,6 +1756,210 @@ export async function deleteService(slug: string, id: number): Promise<void> {
   });
 }
 
+export async function upsertServiceUpsell(
+  slug: string,
+  input: {
+    id?: number;
+    name: string;
+    pitch?: string;
+    price: number;
+    durationMin?: number;
+    triggerCategory?: string;
+    isActive?: boolean;
+  }
+): Promise<void> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  assertShopActiveRow(slug, shopRow as unknown as Record<string, unknown>);
+  const isPro = hasProFeatures(
+    String(shopRow.plan ?? "starter"),
+    shopRow.trial_ends_at != null ? Number(shopRow.trial_ends_at) : null
+  );
+  if (!isPro) {
+    throw new Error("Smart Service Upsell requires Pro plan.");
+  }
+  const shopId = Number(shopRow.id);
+  const cleanName = input.name.trim();
+  if (!cleanName) {
+    throw new Error("Add-on name is required.");
+  }
+  const price = Math.max(0, Number(input.price || 0));
+  const durationMin = Math.max(0, Math.round(Number(input.durationMin ?? 10)));
+  const triggerCategory = (input.triggerCategory ?? "All").trim() || "All";
+  const pitch = (input.pitch ?? "").trim();
+
+  if (input.id) {
+    await db.execute({
+      sql: `UPDATE service_upsells
+            SET name = ?, pitch = ?, price = ?, duration_min = ?, trigger_category = ?, is_active = ?
+            WHERE id = ? AND shop_id = ?`,
+      args: [
+        cleanName,
+        pitch,
+        price,
+        durationMin,
+        triggerCategory,
+        input.isActive === false ? 0 : 1,
+        input.id,
+        shopId,
+      ],
+    });
+  } else {
+    const maxRes = await db.execute({
+      sql: "SELECT COALESCE(MAX(sort_order), 0) as m FROM service_upsells WHERE shop_id = ?",
+      args: [shopId],
+    });
+    const nextOrder = Number(maxRes.rows[0]?.m ?? 0) + 1;
+    await db.execute({
+      sql: `INSERT INTO service_upsells (shop_id, name, pitch, price, duration_min, trigger_category, is_active, sort_order)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        shopId,
+        cleanName,
+        pitch,
+        price,
+        durationMin,
+        triggerCategory,
+        input.isActive === false ? 0 : 1,
+        nextOrder,
+      ],
+    });
+  }
+}
+
+export async function deleteServiceUpsell(
+  slug: string,
+  id: number
+): Promise<void> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  assertShopActiveRow(slug, shopRow as unknown as Record<string, unknown>);
+  const isPro = hasProFeatures(
+    String(shopRow.plan ?? "starter"),
+    shopRow.trial_ends_at != null ? Number(shopRow.trial_ends_at) : null
+  );
+  if (!isPro) {
+    throw new Error("Smart Service Upsell requires Pro plan.");
+  }
+  await db.execute({
+    sql: "DELETE FROM service_upsells WHERE id = ? AND shop_id = ?",
+    args: [id, Number(shopRow.id)],
+  });
+}
+
+export async function getDailySummaryMetrics(
+  slug: string
+): Promise<DailySummaryMetrics> {
+  const db = await getDb();
+  const shopRow = await getShopRowMetaBySlug(slug);
+  const shopId = Number(shopRow.id);
+  const now = Date.now();
+  const mytOffsetMs = 8 * 60 * 60 * 1000;
+  const mytNow = new Date(now + mytOffsetMs);
+  const startOfDayMs =
+    Date.UTC(mytNow.getUTCFullYear(), mytNow.getUTCMonth(), mytNow.getUTCDate()) -
+    mytOffsetMs;
+  const dateIso = getMalaysiaDateKey(now);
+  const dateLabel = new Date(now).toLocaleDateString("en-MY", {
+    timeZone: "Asia/Kuala_Lumpur",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+  const [revRes, topRes, statusRes, custRes] = await Promise.all([
+    db.execute({
+      sql: `SELECT
+              COALESCE(SUM(total_price), 0) as total_rev,
+              COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_price ELSE 0 END), 0) as cash_rev,
+              COALESCE(SUM(CASE WHEN payment_method = 'duitnow_qr' THEN total_price ELSE 0 END), 0) as qr_rev,
+              COUNT(*) as paid_cuts
+            FROM bookings
+            WHERE shop_id = ? AND payment_status = 'paid' AND completed_at >= ?`,
+      args: [shopId, startOfDayMs],
+    }),
+    db.execute({
+      sql: `SELECT b.barber_id, br.name as barber_name,
+                   COALESCE(SUM(b.total_price), 0) as rev,
+                   COUNT(*) as cuts
+            FROM bookings b
+            LEFT JOIN barbers br ON br.id = b.barber_id
+            WHERE b.shop_id = ? AND b.payment_status = 'paid' AND b.completed_at >= ?
+              AND b.barber_id IS NOT NULL
+            GROUP BY b.barber_id
+            ORDER BY rev DESC, cuts DESC
+            LIMIT 1`,
+      args: [shopId, startOfDayMs],
+    }),
+    db.execute({
+      sql: `SELECT
+              COALESCE(SUM(CASE WHEN status = 'no_show' THEN 1 ELSE 0 END), 0) as no_shows,
+              COALESCE(SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END), 0) as cancelled
+            FROM bookings
+            WHERE shop_id = ? AND (completed_at >= ? OR created_at >= ?)`,
+      args: [shopId, startOfDayMs, startOfDayMs],
+    }),
+    db.execute({
+      sql: `SELECT DISTINCT b.customer_phone,
+                   COALESCE(c.visits_count, 1) as visits_count,
+                   (SELECT COUNT(*) FROM bookings prev
+                    WHERE prev.shop_id = b.shop_id
+                      AND prev.customer_phone = b.customer_phone
+                      AND prev.created_at < ?) as prior_bookings
+            FROM bookings b
+            LEFT JOIN customers c ON c.shop_id = b.shop_id AND c.phone = b.customer_phone
+            WHERE b.shop_id = ? AND b.created_at >= ? AND b.customer_phone != ''`,
+      args: [startOfDayMs, shopId, startOfDayMs],
+    }),
+  ]);
+
+  let repeatCustomers = 0;
+  let newCustomers = 0;
+  for (const row of custRes.rows) {
+    const visits = Number(row.visits_count ?? 1);
+    const prior = Number(row.prior_bookings ?? 0);
+    if (prior > 0 || visits > 1) {
+      repeatCustomers++;
+    } else {
+      newCustomers++;
+    }
+  }
+
+  const rev = revRes.rows[0];
+  const top = topRes.rows[0];
+  const status = statusRes.rows[0];
+
+  return {
+    dateLabel,
+    dateIso,
+    currency: String(shopRow.currency ?? "RM"),
+    shopName: String(shopRow.name ?? slug),
+    totalRevenue: Number(rev?.total_rev ?? 0),
+    cashRevenue: Number(rev?.cash_rev ?? 0),
+    qrRevenue: Number(rev?.qr_rev ?? 0),
+    paidCuts: Number(rev?.paid_cuts ?? 0),
+    topBarberName: top?.barber_name ? String(top.barber_name) : null,
+    topBarberRevenue: Number(top?.rev ?? 0),
+    topBarberCuts: Number(top?.cuts ?? 0),
+    repeatCustomers,
+    newCustomers,
+    noShows: Number(status?.no_shows ?? 0),
+    cancelled: Number(status?.cancelled ?? 0),
+  };
+}
+
+export async function markDailySummarySent(
+  slug: string,
+  dateIso: string
+): Promise<void> {
+  const db = await getDb();
+  await db.execute({
+    sql: "UPDATE shops SET daily_summary_sent_date = ? WHERE slug = ?",
+    args: [dateIso, slug],
+  });
+}
+
 export async function upsertBarber(
   slug: string,
   input: {
@@ -1787,6 +2106,12 @@ export async function updateShopSettings(
   }
   if (isPro && input.voiceCalloutEnabled !== undefined) {
     updates.push(["voice_callout_enabled", input.voiceCalloutEnabled ? 1 : 0]);
+  }
+  if (isPro && input.upsellEnabled !== undefined) {
+    updates.push(["upsell_enabled", input.upsellEnabled ? 1 : 0]);
+  }
+  if (isPro && input.dailySummaryEnabled !== undefined) {
+    updates.push(["daily_summary_enabled", input.dailySummaryEnabled ? 1 : 0]);
   }
   if (input.adminPin !== undefined && input.adminPin.trim()) {
     updates.push(["admin_pin", input.adminPin.trim()]);

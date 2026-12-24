@@ -8,6 +8,7 @@ import type {
   NotificationLog,
   PaymentMethod,
   Service,
+  ServiceUpsell,
   ShopSettings,
   ShopState,
 } from "./types";
@@ -133,6 +134,7 @@ export function recomputeShopState(raw: ShopState): ShopState {
 
   return {
     ...raw,
+    upsells: raw.upsells ?? [],
     barbers,
     activeJobs,
     queue,
@@ -385,6 +387,9 @@ export async function handleDemoApiRequest(
       const serviceIds = Array.isArray(body.serviceIds)
         ? body.serviceIds.map(Number)
         : [];
+      const upsellIds = Array.isArray(body.upsellIds)
+        ? body.upsellIds.map(Number).filter((n) => Number.isFinite(n))
+        : [];
       const barberId =
         body.barberId === null ||
         body.barberId === undefined ||
@@ -437,12 +442,25 @@ export async function handleDemoApiRequest(
         );
       }
 
-      const totalDurationMin = selectedServices.reduce(
-        (sum, s) => sum + s.durationMin,
-        0
-      );
-      const totalPrice = selectedServices.reduce((sum, s) => sum + s.price, 0);
-      const serviceNames = selectedServices.map((s) => s.name).join(" + ");
+      const selectedUpsells =
+        hasProFeatures(state.settings.plan, state.settings.trialEndsAt) &&
+        state.settings.upsellEnabled &&
+        upsellIds.length > 0
+          ? (state.upsells ?? []).filter(
+              (u) => u.isActive && upsellIds.includes(u.id)
+            )
+          : [];
+
+      const totalDurationMin =
+        selectedServices.reduce((sum, s) => sum + s.durationMin, 0) +
+        selectedUpsells.reduce((sum, u) => sum + u.durationMin, 0);
+      const totalPrice =
+        selectedServices.reduce((sum, s) => sum + s.price, 0) +
+        selectedUpsells.reduce((sum, u) => sum + u.price, 0);
+      const serviceNames = [
+        ...selectedServices.map((s) => s.name),
+        ...selectedUpsells.map((u) => u.name),
+      ].join(" + ");
 
       let assignedBarberId = barberId;
       if (bookingType === "pre_book" && scheduledAt) {
@@ -896,6 +914,79 @@ export async function handleDemoApiRequest(
       return jsonResponse({ ok: true, demo: true, state: saved }, 200);
     }
 
+    // 8b. POST /upsells
+    if (subPath === "upsells" && method === "POST") {
+      if (!hasProFeatures(state.settings.plan, state.settings.trialEndsAt)) {
+        return jsonResponse(
+          { error: "Smart Service Upsell requires Pro plan." },
+          403
+        );
+      }
+      const body = await parseJsonBody(init);
+      const name = String(body.name ?? "").trim();
+      if (!name) {
+        return jsonResponse({ error: "Add-on name is required." }, 400);
+      }
+      const existingId = body.id ? Number(body.id) : undefined;
+      let upsells: ServiceUpsell[] = [...(state.upsells ?? [])];
+
+      if (existingId) {
+        upsells = upsells.map((u) =>
+          u.id === existingId
+            ? {
+                ...u,
+                name,
+                pitch: body.pitch !== undefined ? String(body.pitch) : u.pitch,
+                price: body.price !== undefined ? Number(body.price) : u.price,
+                durationMin:
+                  body.durationMin !== undefined
+                    ? Number(body.durationMin)
+                    : u.durationMin,
+                triggerCategory:
+                  body.triggerCategory !== undefined
+                    ? String(body.triggerCategory)
+                    : u.triggerCategory,
+                isActive: body.isActive !== false,
+              }
+            : u
+        );
+      } else {
+        upsells.push({
+          id: getNextId(upsells.map((u) => u.id)),
+          shopId: state.settings.id,
+          name,
+          pitch: body.pitch ? String(body.pitch) : "",
+          price: Math.max(0, Number(body.price ?? 0)),
+          durationMin: Math.max(0, Math.round(Number(body.durationMin ?? 10))),
+          triggerCategory: body.triggerCategory
+            ? String(body.triggerCategory)
+            : "All",
+          isActive: body.isActive !== false,
+          sortOrder: upsells.length + 1,
+        });
+      }
+
+      const saved = saveDemoState({ ...state, upsells });
+      return jsonResponse({ ok: true, demo: true, state: saved }, 200);
+    }
+
+    // 8c. DELETE /upsells
+    if (subPath === "upsells" && method === "DELETE") {
+      if (!hasProFeatures(state.settings.plan, state.settings.trialEndsAt)) {
+        return jsonResponse(
+          { error: "Smart Service Upsell requires Pro plan." },
+          403
+        );
+      }
+      const id = Number(searchParams.get("id"));
+      if (!Number.isFinite(id)) {
+        return jsonResponse({ error: "Invalid add-on ID" }, 400);
+      }
+      const upsells = (state.upsells ?? []).filter((u) => u.id !== id);
+      const saved = saveDemoState({ ...state, upsells });
+      return jsonResponse({ ok: true, demo: true, state: saved }, 200);
+    }
+
     // 9. PATCH /settings
     if (subPath === "settings" && method === "PATCH") {
       const body = (await parseJsonBody(init)) as Partial<ShopSettings>;
@@ -942,6 +1033,12 @@ export async function handleDemoApiRequest(
       }
       if (body.voiceCalloutEnabled !== undefined) {
         next.voiceCalloutEnabled = Boolean(body.voiceCalloutEnabled);
+      }
+      if (body.upsellEnabled !== undefined) {
+        next.upsellEnabled = Boolean(body.upsellEnabled);
+      }
+      if (body.dailySummaryEnabled !== undefined) {
+        next.dailySummaryEnabled = Boolean(body.dailySummaryEnabled);
       }
       if (body.adminPin !== undefined && body.adminPin.trim()) {
         next.adminPin = body.adminPin.trim();

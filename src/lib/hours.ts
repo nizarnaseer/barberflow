@@ -65,3 +65,29 @@ export function generateTimeSlots(
   }
   return slots;
 }
+
+export function getMalaysiaDateKey(timestampMs = Date.now()): string {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  return formatter.format(new Date(timestampMs));
+}
+
+export function isAfterClosingTime(
+  openTime: string,
+  closeTime: string,
+  timestampMs = Date.now()
+): boolean {
+  const openMin = toMinutes(openTime || "10:00");
+  const closeMin = toMinutes(closeTime || "22:00");
+  const currentMin = getMalaysiaMinutes(timestampMs);
+
+  if (closeMin > openMin) {
+    return currentMin >= closeMin;
+  }
+  // Overnight hours (e.g. 14:00 to 02:00)
+  return currentMin >= closeMin && currentMin < openMin;
+}

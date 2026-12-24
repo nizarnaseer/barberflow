@@ -1,14 +1,26 @@
 import { NextResponse } from "next/server";
 import {
   getAllShopSlugs,
+  getDailySummaryMetrics,
   getMonthlyInactiveCustomers,
   getShopState,
+  markDailySummarySent,
   recordNotificationLog,
 } from "@/lib/db";
 import { runPreBookingRemindersForShop } from "@/lib/reminderWorker";
 import { dispatchCustomerNotification } from "@/lib/notifications";
-import { dispatchRenewalReminderForShop } from "@/lib/email";
-import { getRenewalDueAt, hasProFeatures } from "@/lib/plans";
+import {
+  dispatchRenewalReminderForShop,
+  sendDailySummaryEmail,
+} from "@/lib/email";
+import { generateDailyOwnerSummary } from "@/lib/dailySummary";
+import { DEMO_SHOP_SLUG } from "@/lib/demoGuard";
+import { getMalaysiaDateKey, isAfterClosingTime } from "@/lib/hours";
+import {
+  getRenewalDueAt,
+  getShopBlockReason,
+  hasProFeatures,
+} from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +39,8 @@ export async function GET(request: Request) {
   let preBookSent = 0;
   let monthlySent = 0;
   let renewalRemindersSent = 0;
+  let dailySummariesSent = 0;
+  const todayKey = getMalaysiaDateKey(now);
 
   for (const slug of slugs) {
     const state = await getShopState(slug);
@@ -64,6 +78,33 @@ export async function GET(request: Request) {
       });
       monthlySent++;
     }
+
+    if (
+      slug !== DEMO_SHOP_SLUG &&
+      getShopBlockReason(state.settings) === null &&
+      state.settings.dailySummaryEnabled &&
+      state.settings.email &&
+      state.settings.dailySummarySentDate !== todayKey &&
+      isAfterClosingTime(state.settings.openTime, state.settings.closeTime, now)
+    ) {
+      try {
+        const metrics = await getDailySummaryMetrics(slug);
+        const { summary } = await generateDailyOwnerSummary(metrics, "en");
+        await sendDailySummaryEmail({
+          slug,
+          to: state.settings.email,
+          shopName: metrics.shopName,
+          dateLabel: metrics.dateLabel,
+          summary,
+          metrics,
+          origin,
+        });
+        await markDailySummarySent(slug, todayKey);
+        dailySummariesSent++;
+      } catch {
+        // Skip failed summary without halting other shops
+      }
+    }
   }
 
   return NextResponse.json({
@@ -72,5 +113,6 @@ export async function GET(request: Request) {
     preBookSent,
     monthlySent,
     renewalRemindersSent,
+    dailySummariesSent,
   });
 }

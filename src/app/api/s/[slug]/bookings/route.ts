@@ -33,6 +33,9 @@ export async function POST(
     const serviceIds = Array.isArray(body.serviceIds)
       ? body.serviceIds.map(Number)
       : [];
+    const upsellIds = Array.isArray(body.upsellIds)
+      ? body.upsellIds.map(Number).filter((n: number) => Number.isFinite(n))
+      : [];
     const barberId =
       body.barberId === null || body.barberId === undefined || body.barberId === ""
         ? null
@@ -48,9 +51,21 @@ export async function POST(
       const selected = state.services.filter(
         (s) => s.isActive && serviceIds.includes(s.id)
       );
-      const totalDurationMin = selected.reduce((sum, s) => sum + s.durationMin, 0) || 30;
-      const totalPrice = selected.reduce((sum, s) => sum + s.price, 0);
-      const serviceNames = selected.map((s) => s.name).join(" + ") || "Haircut";
+      const selectedUpsells = state.settings.upsellEnabled
+        ? (state.upsells ?? []).filter(
+            (u) => u.isActive && upsellIds.includes(u.id)
+          )
+        : [];
+      const totalDurationMin =
+        selected.reduce((sum, s) => sum + s.durationMin, 0) +
+          selectedUpsells.reduce((sum, u) => sum + u.durationMin, 0) || 30;
+      const totalPrice =
+        selected.reduce((sum, s) => sum + s.price, 0) +
+        selectedUpsells.reduce((sum, u) => sum + u.price, 0);
+      const serviceNames =
+        [...selected.map((s) => s.name), ...selectedUpsells.map((u) => u.name)].join(
+          " + "
+        ) || "Haircut";
       const assignedBarber =
         barberId !== null
           ? state.barbers.find((b) => b.id === barberId) ?? null
@@ -95,6 +110,7 @@ export async function POST(
       marketingOptIn: body.marketingOptIn !== false,
       barberId,
       serviceIds,
+      upsellIds,
       bookingType,
       scheduledAt,
       depositRef,

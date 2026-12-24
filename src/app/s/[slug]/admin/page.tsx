@@ -32,6 +32,7 @@ import {
   Download,
   Printer,
   Copy,
+  Mail,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { compressImageFile } from "@/lib/imageCompress";
@@ -45,9 +46,15 @@ import {
   hasProFeatures,
   isTrialExpired,
 } from "@/lib/plans";
+import { DEMO_SHOP_SLUG } from "@/lib/demoGuard";
 import { TopNav } from "@/components/TopNav";
 import { QrModal } from "@/components/QrModal";
-import type { Booking, Service } from "@/lib/types";
+import type {
+  Booking,
+  DailySummaryMetrics,
+  Service,
+  ServiceUpsell,
+} from "@/lib/types";
 
 type AdminTab = "floor" | "music" | "services" | "customers" | "reports" | "barbers";
 
@@ -112,6 +119,26 @@ export default function TenantAdminPage({
   const [aiWaDraft, setAiWaDraft] = useState("");
   const [aiWaLoading, setAiWaLoading] = useState(false);
 
+  const [summaryLang, setSummaryLang] = useState<"en" | "bm">("en");
+  const [summaryText, setSummaryText] = useState("");
+  const [summaryMetrics, setSummaryMetrics] = useState<DailySummaryMetrics | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryEmailing, setSummaryEmailing] = useState(false);
+  const [summarySource, setSummarySource] = useState("");
+
+  const [newUpsellName, setNewUpsellName] = useState("");
+  const [newUpsellPrice, setNewUpsellPrice] = useState("15");
+  const [newUpsellDuration, setNewUpsellDuration] = useState("10");
+  const [newUpsellCategory, setNewUpsellCategory] = useState("All");
+  const [newUpsellPitch, setNewUpsellPitch] = useState("");
+  const [editingUpsellId, setEditingUpsellId] = useState<number | null>(null);
+  const [editUpsellName, setEditUpsellName] = useState("");
+  const [editUpsellPrice, setEditUpsellPrice] = useState("15");
+  const [editUpsellDuration, setEditUpsellDuration] = useState("10");
+  const [editUpsellCategory, setEditUpsellCategory] = useState("All");
+  const [editUpsellPitch, setEditUpsellPitch] = useState("");
+  const [upsellSaving, setUpsellSaving] = useState(false);
+
   const [shopNameInput, setShopNameInput] = useState<string | null>(null);
   const [defaultDurInput, setDefaultDurInput] = useState<string | null>(null);
   const [openTimeInput, setOpenTimeInput] = useState<string | null>(null);
@@ -138,6 +165,205 @@ export default function TenantAdminPage({
     setToast(msg);
     setError(null);
     setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleToggleUpsell = async (next: boolean) => {
+    setError(null);
+    const res = await fetch(`/api/s/${slug}/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ upsellEnabled: next }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error ?? "Failed to update Smart Upsell setting.");
+      return;
+    }
+    if (data.state) applyState(data.state);
+    else await refresh();
+    showToast(
+      next
+        ? "Smart Service Upsell turned ON (visible to customers)"
+        : "Smart Service Upsell turned OFF (hidden from customers)"
+    );
+  };
+
+  const handleToggleDailySummary = async (next: boolean) => {
+    setError(null);
+    const res = await fetch(`/api/s/${slug}/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dailySummaryEnabled: next }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error ?? "Failed to update Daily Summary setting.");
+      return;
+    }
+    if (data.state) applyState(data.state);
+    else await refresh();
+    showToast(
+      next
+        ? "Auto-email closing summary enabled (sent after close time)"
+        : "Auto-email closing summary disabled"
+    );
+  };
+
+  const handleSaveUpsell = async (payload: {
+    id?: number;
+    name: string;
+    pitch?: string;
+    price: number;
+    durationMin: number;
+    triggerCategory: string;
+    isActive: boolean;
+  }) => {
+    if (!payload.name.trim()) return false;
+    setUpsellSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/s/${slug}/upsells`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Failed to save upsell add-on.");
+        return false;
+      }
+      if (data.state) applyState(data.state);
+      else await refresh();
+      showToast(payload.id ? "Add-on updated" : "Add-on added");
+      return true;
+    } finally {
+      setUpsellSaving(false);
+    }
+  };
+
+  const handleDeleteUpsell = async (id: number) => {
+    setError(null);
+    const res = await fetch(`/api/s/${slug}/upsells?id=${id}`, {
+      method: "DELETE",
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error ?? "Failed to delete add-on.");
+      return;
+    }
+    if (data.state) applyState(data.state);
+    else await refresh();
+    showToast("Add-on removed");
+  };
+
+  const handleSeedStarterUpsells = async () => {
+    const seeds = [
+      {
+        name: "Hot Towel Beard Trim",
+        pitch: "Finish your cut with a steaming towel & sharp beard line-up.",
+        price: 15,
+        durationMin: 10,
+        triggerCategory: "Haircut",
+      },
+      {
+        name: "Cooling Scalp Detox Wash",
+        pitch: "Mint shampoo cleanse & quick head massage after clipping.",
+        price: 12,
+        durationMin: 10,
+        triggerCategory: "All",
+      },
+      {
+        name: "Razor Line-Up & Eyebrow Tidy",
+        pitch: "Crisp hairline detailing and neat eyebrow cleanup.",
+        price: 10,
+        durationMin: 10,
+        triggerCategory: "All",
+      },
+    ];
+    for (const s of seeds) {
+      await handleSaveUpsell({ ...s, isActive: true });
+    }
+  };
+
+  const handleGenerateDailySummary = async (sendEmail = false) => {
+    if (!state) return;
+    setError(null);
+    if (sendEmail) setSummaryEmailing(true);
+    else setSummaryLoading(true);
+    try {
+      const topToday = [...state.barberStats].sort(
+        (a, b) => b.todayRevenue - a.todayRevenue || b.todayCuts - a.todayCuts
+      )[0];
+      const repeatCount = state.customers.filter((c) => c.visitsCount > 1).length;
+      const newCount = state.customers.filter((c) => c.visitsCount <= 1).length;
+      const noShowCount = state.customers.reduce(
+        (sum, c) => sum + (c.noShowCount || 0),
+        0
+      );
+      const demoMetrics: DailySummaryMetrics | undefined =
+        slug === DEMO_SHOP_SLUG
+          ? {
+              dateLabel: new Date().toLocaleDateString("en-MY", {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              }),
+              dateIso: new Date().toISOString().slice(0, 10),
+              currency: state.settings.currency,
+              shopName: state.settings.shopName,
+              totalRevenue: state.todayRevenue,
+              cashRevenue: state.todayCashRevenue,
+              qrRevenue: state.todayQrRevenue,
+              paidCuts: state.todayPaidCount,
+              topBarberName:
+                topToday && topToday.todayRevenue > 0
+                  ? topToday.barberName
+                  : null,
+              topBarberRevenue: topToday?.todayRevenue ?? 0,
+              topBarberCuts: topToday?.todayCuts ?? 0,
+              repeatCustomers: repeatCount,
+              newCustomers: newCount,
+              noShows: noShowCount,
+              cancelled: 0,
+            }
+          : undefined;
+
+      const res = await fetch("/api/ai/daily-summary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug,
+          lang: summaryLang,
+          sendEmail,
+          demoMetrics,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Failed to generate daily summary.");
+        return;
+      }
+      setSummaryText(data.summary ?? "");
+      setSummaryMetrics(data.metrics ?? null);
+      setSummarySource(data.source ?? "");
+      if (sendEmail) {
+        showToast(
+          data.demo
+            ? "Demo closing summary simulated (no email sent)"
+            : data.emailSent
+              ? `Closing summary emailed to ${state.settings.email}`
+              : "Closing summary generated (configure Resend in /admin to email)"
+        );
+      } else {
+        showToast("AI daily closing summary ready");
+      }
+    } catch {
+      setError("Network error while generating closing summary.");
+    } finally {
+      setSummaryLoading(false);
+      setSummaryEmailing(false);
+    }
   };
 
   const handleUnlockPin = async (e: React.FormEvent) => {
@@ -2264,6 +2490,172 @@ export default function TenantAdminPage({
               </div>
 
               <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                  <div>
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#113C2D]">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      AI Daily Owner Summary
+                    </div>
+                    <h3 className="mt-1 text-sm font-semibold text-stone-900">
+                      After-Hours Closing Report (WhatsApp / Email)
+                    </h3>
+                    <p className="mt-0.5 text-xs text-stone-500">
+                      One-paragraph executive recap covering sales, Cash vs QR
+                      split, top barber, repeat vs new customers, and no-shows.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-[11px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setSummaryLang("en")}
+                        className={`rounded-md px-2.5 py-1 transition ${
+                          summaryLang === "en"
+                            ? "bg-[#113C2D] text-white"
+                            : "text-stone-600 hover:text-stone-900"
+                        }`}
+                      >
+                        EN
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSummaryLang("bm")}
+                        className={`rounded-md px-2.5 py-1 transition ${
+                          summaryLang === "bm"
+                            ? "bg-[#113C2D] text-white"
+                            : "text-stone-600 hover:text-stone-900"
+                        }`}
+                      >
+                        BM
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={summaryLoading}
+                      onClick={() => void handleGenerateDailySummary(false)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      {summaryLoading ? "Generating..." : "Generate Summary"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between gap-4 rounded-lg border border-stone-200 bg-stone-50 px-3.5 py-2.5">
+                  <div>
+                    <div className="text-xs font-medium text-stone-900">
+                      Auto-Email After Closing Time ({settings.openHours})
+                    </div>
+                    <p className="text-[11px] text-stone-500">
+                      Automatically emails this closing summary to{" "}
+                      {settings.email || "your owner email"} once per day after
+                      closing.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings.dailySummaryEnabled}
+                    onClick={() =>
+                      void handleToggleDailySummary(!settings.dailySummaryEnabled)
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                      settings.dailySummaryEnabled
+                        ? "bg-[#113C2D]"
+                        : "bg-stone-300"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        settings.dailySummaryEnabled
+                          ? "translate-x-6"
+                          : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {summaryText && (
+                  <div className="mt-4 space-y-3 rounded-xl border border-[#113C2D]/15 bg-[#F7F6F2] p-4">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                      <span>
+                        {summaryMetrics?.dateLabel ?? "Today"} • Closing Paragraph
+                      </span>
+                      <span>
+                        {summarySource === "gemini"
+                          ? "AI Generated"
+                          : "Smart Summary"}
+                      </span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-stone-800">
+                      {summaryText}
+                    </p>
+                    {summaryMetrics && (
+                      <div className="flex flex-wrap gap-2 text-[11px] text-stone-700">
+                        <span className="rounded-md border border-stone-200 bg-white px-2 py-1 font-medium tabular-nums">
+                          Sales: {summaryMetrics.currency}{" "}
+                          {summaryMetrics.totalRevenue.toFixed(2)}
+                        </span>
+                        <span className="rounded-md border border-stone-200 bg-white px-2 py-1 font-medium tabular-nums">
+                          Cash / QR: {summaryMetrics.currency}{" "}
+                          {summaryMetrics.cashRevenue.toFixed(2)} /{" "}
+                          {summaryMetrics.qrRevenue.toFixed(2)}
+                        </span>
+                        <span className="rounded-md border border-stone-200 bg-white px-2 py-1 font-medium">
+                          Top: {summaryMetrics.topBarberName ?? "—"}
+                        </span>
+                        <span className="rounded-md border border-stone-200 bg-white px-2 py-1 font-medium tabular-nums">
+                          Repeat {summaryMetrics.repeatCustomers} · New{" "}
+                          {summaryMetrics.newCustomers} · No-show{" "}
+                          {summaryMetrics.noShows}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <a
+                        href={`https://wa.me/${(() => {
+                          const digits = (settings.phone || "").replace(
+                            /[^0-9]/g,
+                            ""
+                          );
+                          return digits.startsWith("0")
+                            ? `60${digits.slice(1)}`
+                            : digits;
+                        })()}?text=${encodeURIComponent(summaryText)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Send via WhatsApp
+                      </a>
+                      <button
+                        type="button"
+                        disabled={summaryEmailing}
+                        onClick={() => void handleGenerateDailySummary(true)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:bg-stone-50 disabled:opacity-50"
+                      >
+                        <Mail className="h-3.5 w-3.5 text-[#113C2D]" />
+                        {summaryEmailing ? "Sending..." : "Email to Owner"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(summaryText);
+                          showToast("Closing summary copied");
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        Copy
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
                 <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                   <div>
                     <h3 className="text-sm font-semibold text-stone-900">
@@ -2854,6 +3246,330 @@ export default function TenantAdminPage({
                 Save Configuration
               </button>
             </form>
+
+            {hasProFeatures(settings.plan, settings.trialEndsAt) && (
+              <div className="lg:col-span-2 space-y-5 rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+                <div className="flex flex-col justify-between gap-4 border-b border-stone-100 pb-4 sm:flex-row sm:items-center">
+                  <div>
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#113C2D]">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      AI Smart Service Upsell (Owner Control)
+                    </div>
+                    <h3 className="mt-1 text-sm font-semibold text-stone-900">
+                      Quick Add-On Suggestions on Customer Check-In
+                    </h3>
+                    <p className="mt-0.5 text-xs text-stone-500">
+                      When turned ON, customers see smart add-on prompts like{" "}
+                      <em>&ldquo;Add Hot Towel Beard Trim for +{settings.currency} 15?&rdquo;</em>{" "}
+                      right after picking a service. When OFF, nothing is shown
+                      to customers.
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                        settings.upsellEnabled
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : "border-stone-200 bg-stone-100 text-stone-500"
+                      }`}
+                    >
+                      {settings.upsellEnabled ? "ON — Visible" : "OFF — Hidden"}
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings.upsellEnabled}
+                      onClick={() =>
+                        void handleToggleUpsell(!settings.upsellEnabled)
+                      }
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                        settings.upsellEnabled ? "bg-[#113C2D]" : "bg-stone-300"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                          settings.upsellEnabled
+                            ? "translate-x-6"
+                            : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {(state.upsells ?? []).length === 0 ? (
+                  <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-stone-300 bg-stone-50 p-4 sm:flex-row sm:items-center">
+                    <div className="text-xs text-stone-600">
+                      No upsell add-ons added yet. Add your own below or load 3
+                      starter add-ons you can edit anytime.
+                    </div>
+                    <button
+                      type="button"
+                      disabled={upsellSaving}
+                      onClick={() => void handleSeedStarterUpsells()}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#113C2D] transition hover:bg-stone-50"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add 3 Starter Add-Ons
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {(state.upsells ?? []).map((u: ServiceUpsell) => {
+                      const isEditing = editingUpsellId === u.id;
+                      if (isEditing) {
+                        return (
+                          <div
+                            key={u.id}
+                            className="space-y-3 rounded-xl border border-[#113C2D]/30 bg-stone-50 p-3.5"
+                          >
+                            <div className="grid gap-2.5 sm:grid-cols-4">
+                              <input
+                                type="text"
+                                value={editUpsellName}
+                                onChange={(e) => setEditUpsellName(e.target.value)}
+                                placeholder="Add-on name"
+                                className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 sm:col-span-2"
+                              />
+                              <input
+                                type="number"
+                                min={0}
+                                step={1}
+                                value={editUpsellPrice}
+                                onChange={(e) => setEditUpsellPrice(e.target.value)}
+                                placeholder={`Price (${settings.currency})`}
+                                className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs tabular-nums text-stone-900"
+                              />
+                              <input
+                                type="number"
+                                min={0}
+                                step={5}
+                                value={editUpsellDuration}
+                                onChange={(e) =>
+                                  setEditUpsellDuration(e.target.value)
+                                }
+                                placeholder="Minutes"
+                                className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs tabular-nums text-stone-900"
+                              />
+                            </div>
+                            <div className="grid gap-2.5 sm:grid-cols-3">
+                              <select
+                                value={editUpsellCategory}
+                                onChange={(e) =>
+                                  setEditUpsellCategory(e.target.value)
+                                }
+                                className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900"
+                              >
+                                <option value="All">Show for: All Services</option>
+                                <option value="Haircut">Show for: Haircut</option>
+                                <option value="Beard">Show for: Beard</option>
+                                <option value="Styling">Show for: Styling</option>
+                                <option value="Wash">Show for: Wash</option>
+                                <option value="Combo">Show for: Combo</option>
+                              </select>
+                              <input
+                                type="text"
+                                value={editUpsellPitch}
+                                onChange={(e) => setEditUpsellPitch(e.target.value)}
+                                placeholder="Short persuasive note (optional)"
+                                className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 sm:col-span-2"
+                              />
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={upsellSaving}
+                                onClick={async () => {
+                                  const ok = await handleSaveUpsell({
+                                    id: u.id,
+                                    name: editUpsellName,
+                                    pitch: editUpsellPitch,
+                                    price: Number(editUpsellPrice) || 0,
+                                    durationMin: Number(editUpsellDuration) || 0,
+                                    triggerCategory: editUpsellCategory,
+                                    isActive: u.isActive,
+                                  });
+                                  if (ok) setEditingUpsellId(null);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+                              >
+                                <Save className="h-3 w-3" />
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingUpsellId(null)}
+                                className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-600 hover:bg-stone-100"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={u.id}
+                          className="flex flex-col justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/70 px-4 py-3 sm:flex-row sm:items-center"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-semibold text-stone-900">
+                                {u.name}
+                              </span>
+                              <span className="rounded bg-[#113C2D]/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#113C2D]">
+                                +{settings.currency} {u.price}
+                              </span>
+                              <span className="text-[11px] tabular-nums text-stone-500">
+                                +{u.durationMin}m
+                              </span>
+                              <span className="rounded border border-stone-200 bg-white px-1.5 py-0.5 text-[10px] text-stone-600">
+                                For: {u.triggerCategory}
+                              </span>
+                              {!u.isActive && (
+                                <span className="rounded bg-stone-200 px-1.5 py-0.5 text-[10px] font-medium text-stone-600">
+                                  Paused
+                                </span>
+                              )}
+                            </div>
+                            {u.pitch && (
+                              <p className="mt-0.5 text-[11px] text-stone-500">
+                                {u.pitch}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleSaveUpsell({
+                                  id: u.id,
+                                  name: u.name,
+                                  pitch: u.pitch,
+                                  price: u.price,
+                                  durationMin: u.durationMin,
+                                  triggerCategory: u.triggerCategory,
+                                  isActive: !u.isActive,
+                                })
+                              }
+                              className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
+                            >
+                              {u.isActive ? "Hide" : "Show"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingUpsellId(u.id);
+                                setEditUpsellName(u.name);
+                                setEditUpsellPrice(String(u.price));
+                                setEditUpsellDuration(String(u.durationMin));
+                                setEditUpsellCategory(u.triggerCategory || "All");
+                                setEditUpsellPitch(u.pitch || "");
+                              }}
+                              className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-100"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm(`Delete "${u.name}"?`)) {
+                                  void handleDeleteUpsell(u.id);
+                                }
+                              }}
+                              className="rounded-md border border-rose-200 bg-white p-1.5 text-rose-600 hover:bg-rose-50"
+                              title="Delete add-on"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="space-y-2.5 border-t border-stone-100 pt-4">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                    Add New Upsell Add-On
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-4">
+                    <input
+                      type="text"
+                      value={newUpsellName}
+                      onChange={(e) => setNewUpsellName(e.target.value)}
+                      placeholder="e.g. Hot Towel Beard Trim"
+                      className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none sm:col-span-2"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      step={1}
+                      value={newUpsellPrice}
+                      onChange={(e) => setNewUpsellPrice(e.target.value)}
+                      placeholder={`Price (${settings.currency})`}
+                      className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      step={5}
+                      value={newUpsellDuration}
+                      onChange={(e) => setNewUpsellDuration(e.target.value)}
+                      placeholder="Extra min"
+                      className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs tabular-nums text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                    />
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-4">
+                    <select
+                      value={newUpsellCategory}
+                      onChange={(e) => setNewUpsellCategory(e.target.value)}
+                      className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                    >
+                      <option value="All">For: All Services</option>
+                      <option value="Haircut">For: Haircut</option>
+                      <option value="Beard">For: Beard</option>
+                      <option value="Styling">For: Styling</option>
+                      <option value="Wash">For: Wash</option>
+                      <option value="Combo">For: Combo</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={newUpsellPitch}
+                      onChange={(e) => setNewUpsellPitch(e.target.value)}
+                      placeholder="Short note (optional, e.g. Includes steaming towel)"
+                      className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none sm:col-span-2"
+                    />
+                    <button
+                      type="button"
+                      disabled={upsellSaving || !newUpsellName.trim()}
+                      onClick={async () => {
+                        const ok = await handleSaveUpsell({
+                          name: newUpsellName,
+                          pitch: newUpsellPitch,
+                          price: Number(newUpsellPrice) || 0,
+                          durationMin: Number(newUpsellDuration) || 0,
+                          triggerCategory: newUpsellCategory,
+                          isActive: true,
+                        });
+                        if (ok) {
+                          setNewUpsellName("");
+                          setNewUpsellPitch("");
+                          setNewUpsellPrice("15");
+                          setNewUpsellDuration("10");
+                          setNewUpsellCategory("All");
+                        }
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#113C2D] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add Add-On
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>

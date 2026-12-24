@@ -27,6 +27,9 @@ export interface ShopSettings {
   gracePeriodMin: number;
   depositAmount: number;
   voiceCalloutEnabled: boolean;
+  upsellEnabled: boolean;
+  dailySummaryEnabled: boolean;
+  dailySummarySentDate?: string | null;
 }
 
 export interface ShopSummary {
@@ -59,6 +62,36 @@ export interface Service {
   category: string;
   isActive: boolean;
   sortOrder: number;
+}
+
+export interface ServiceUpsell {
+  id: number;
+  shopId: number;
+  name: string;
+  pitch: string;
+  price: number;
+  durationMin: number;
+  triggerCategory: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface DailySummaryMetrics {
+  dateLabel: string;
+  dateIso: string;
+  currency: string;
+  shopName: string;
+  totalRevenue: number;
+  cashRevenue: number;
+  qrRevenue: number;
+  paidCuts: number;
+  topBarberName: string | null;
+  topBarberRevenue: number;
+  topBarberCuts: number;
+  repeatCustomers: number;
+  newCustomers: number;
+  noShows: number;
+  cancelled: number;
 }
 
 export interface Barber {
@@ -166,6 +199,7 @@ export interface BarberRevenueStat {
 export interface ShopState {
   settings: ShopSettings;
   services: Service[];
+  upsells: ServiceUpsell[];
   barbers: BarberWithStatus[];
   queue: Booking[];
   preBookings: Booking[];
