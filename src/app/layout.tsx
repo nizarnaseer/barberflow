@@ -11,6 +11,11 @@ export const metadata: Metadata = {
   description:
     "Give your barbershop its own booking link and door QR queue. Customers see live Available & Busy barbers, book online, and pay Cash or DuitNow QR. 7-day free trial.",
   keywords: [
+    "barber",
+    "barbers",
+    "barbers malaysia",
+    "barbershop malaysia",
+    "kedai gunting rambut",
     "barbershop queue system malaysia",
     "sistem giliran kedai gunting rambut",
     "barber booking system malaysia",
@@ -19,6 +24,9 @@ export const metadata: Metadata = {
     "www.barbers.com.my",
     "duitnow qr barbershop",
   ],
+  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+    : undefined,
   alternates: {
     canonical: "https://barbers.com.my",
   },
@@ -82,10 +90,16 @@ export default function RootLayout({
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "WebSite",
+        name: "Barbers",
+        alternateName: ["Barbers Malaysia", "barbers.com.my", "www.barbers.com.my"],
+        url: "https://barbers.com.my",
+      },
+      {
         "@type": "Organization",
         name: "Barbers Malaysia",
-        url: "https://www.barbers.com.my",
-        logo: "https://www.barbers.com.my/brand/barbers-logo-icon.png",
+        url: "https://barbers.com.my",
+        logo: "https://barbers.com.my/brand/barbers-logo-icon.png",
         email: "barbersinfosys@gmail.com",
         contactPoint: {
           "@type": "ContactPoint",
@@ -100,7 +114,7 @@ export default function RootLayout({
         name: "Barbers",
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web",
-        url: "https://www.barbers.com.my",
+        url: "https://barbers.com.my",
         description:
           "Cloud walk-in QR queue, advance pre-booking, live barber status, DuitNow QR checkout, and TV Queue Board for Malaysian barbershops.",
         offers: {

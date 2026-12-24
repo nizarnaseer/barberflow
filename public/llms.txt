@@ -1,0 +1,30 @@
+# Barbers Malaysia
+
+> Online booking link, walk-in QR queue, Lobby TV Queue Board, and sales tracking built for barbershops in Malaysia. Zero hardware required, 0% commission per haircut.
+
+- Website: https://barbers.com.my
+- Support Email: barbersinfosys@gmail.com
+- Live Demo Shop: https://barbers.com.my/s/crown-blade
+- Guided Walkthrough: https://barbers.com.my/demo
+- Register a Barbershop: https://barbers.com.my/onboarding?plan=trial
+- Languages: English & Bahasa Melayu
+
+## Key Features
+- **Dedicated Booking Link & Counter QR**: Every barbershop gets its own URL (`/s/your-shop`) for Instagram/TikTok bios, Google Maps, and printable door QR check-in.
+- **Live Chair Status**: Real-time `Available`, `Busy` (with remaining minutes), and `Off` (outside opening hours) barber status.
+- **Advance Pre-Booking & Reminders**: Future slot booking within working hours with automatic double-booking conflict prevention and 3h / 1h / 30m + 1-month win-back reminders.
+- **Lobby Smart TV Queue Board**: Fullscreen web display showing Now Serving, Up Next, optional voice call-out (ticket number, name, barber chair), and background YouTube ambience music.
+- **Direct Cash & DuitNow QR Checkout**: 0% commission — customers pay directly to the barbershop. Separate Staff PIN and Owner PIN protect pricing, staff, and reports.
+- **AI Features (Trial / Pro / Enterprise)**:
+  - AI Haircut & Beard Style Recommender attached directly to the barber's Floor card.
+  - AI Smart Service Upsell with owner ON/OFF toggle and custom add-on pricing.
+  - AI WhatsApp Follow-Up & Promo Drafts (English, Bahasa Melayu, Manglish).
+  - AI Daily Owner Closing Summary (one-paragraph sales, Cash vs QR, top barber, repeat vs new, no-shows) via WhatsApp or auto-email after closing.
+- **Owner Reports & Commissions**: Daily and monthly Cash vs DuitNow QR breakdowns, #1/#2/#3 top barber rankings, adjustable commission %, and 1-click CSV / PDF exports.
+- **Enterprise Multi-Branch**: Manage up to 5 barbershop branches under 1 SSM registration with a single RM 199/mo subscription, 1-click branch switcher, and combined revenue dashboard.
+
+## Pricing Plans (MYR)
+- **7-Day Free Trial (RM 0 / 7 days)**: Full Pro features free for 7 days.
+- **Starter (RM 49 / mo)**: Walk-in QR check-in, up to 3 active barbers, live chair status, Cash & DuitNow QR checkout.
+- **Pro (RM 99 / mo)**: Unlimited barbers & services, Pre-Booking & reminders, TV Queue Board + Voice & Music, all AI features, Owner Sales & Commission reports.
+- **Enterprise (RM 199 / mo)**: Everything in Pro, up to 5 shop branches under 1 SSM, Multi-Branch Switcher & Combined Sales Dashboard, priority onboarding & WhatsApp support.
