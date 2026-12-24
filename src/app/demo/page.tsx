@@ -17,6 +17,8 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/lib/i18n";
 
 interface DemoSlide {
   id: string;
@@ -162,6 +164,7 @@ const SLIDES: DemoSlide[] = [
 ];
 
 export default function PublicServiceDemoPage() {
+  const { t } = useLanguage();
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [progress, setProgress] = useState(0);
@@ -253,16 +256,21 @@ export default function PublicServiceDemoPage() {
               </div>
               <div>
                 <div className="text-xs font-bold text-stone-900">
-                  Barbers — How It Works
+                  {t("Barbers — How It Works", "Barbers — Cara Ia Berfungsi")}
                 </div>
                 <div className="text-[10px] text-stone-500">
-                  www.barbers.com.my • Interactive Walkthrough (Crown &amp; Blade Demo)
+                  www.barbers.com.my •{" "}
+                  {t(
+                    "Interactive Walkthrough (Crown & Blade Demo)",
+                    "Panduan Interaktif (Demo Crown & Blade)"
+                  )}
                 </div>
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
+            <LanguageToggle />
             <button
               type="button"
               onClick={() => setPlaying((v) => !v)}
@@ -271,12 +279,12 @@ export default function PublicServiceDemoPage() {
               {playing ? (
                 <>
                   <Pause className="h-3.5 w-3.5" />
-                  Pause
+                  {t("Pause", "Jeda")}
                 </>
               ) : (
                 <>
                   <Play className="h-3.5 w-3.5" />
-                  Auto-Play
+                  {t("Auto-Play", "Main Auto")}
                 </>
               )}
             </button>
@@ -291,14 +299,16 @@ export default function PublicServiceDemoPage() {
                 <Maximize2 className="h-3.5 w-3.5" />
               )}
               <span className="hidden sm:inline">
-                {isFullscreen ? "Exit" : "Fullscreen"}
+                {isFullscreen
+                  ? t("Exit", "Keluar")
+                  : t("Fullscreen", "Skrin Penuh")}
               </span>
             </button>
             <Link
               href="/onboarding?plan=trial"
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
             >
-              Start Free Trial
+              {t("Start Free Trial", "Cuba Percuma")}
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -361,7 +371,7 @@ export default function PublicServiceDemoPage() {
                 className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
-                Previous
+                {t("Previous", "Sebelumnya")}
               </button>
               <div className="flex items-center gap-1.5">
                 {SLIDES.map((s, i) => (
@@ -386,7 +396,7 @@ export default function PublicServiceDemoPage() {
                 onClick={nextSlide}
                 className="inline-flex items-center gap-1 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
               >
-                Next
+                {t("Next", "Seterusnya")}
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>

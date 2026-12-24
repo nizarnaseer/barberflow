@@ -14,7 +14,7 @@ export async function POST(
       return NextResponse.json({ ok: true, count: 0, demo: true });
     }
     const state = await getShopState(slug);
-    if (!hasProFeatures(state.settings.plan)) {
+    if (!hasProFeatures(state.settings.plan, state.settings.trialEndsAt)) {
       return NextResponse.json(
         { error: "Automated reminders require Pro plan." },
         { status: 403 }

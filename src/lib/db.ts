@@ -2,7 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { createClient, type Client, type InValue } from "@libsql/client";
 import { formatOpenHoursRange, isWithinWorkingHours } from "./hours";
-import { getMaxBarbers, hasProFeatures } from "./plans";
+import {
+  getMaxBarbers,
+  getMaxBranchesForPlan,
+  getShopBlockReason,
+  hasProFeatures,
+} from "./plans";
 import type {
   Barber,
   BarberRevenueStat,
@@ -780,6 +785,57 @@ export async function listShops(): Promise<ShopSummary[]> {
   });
 }
 
+export class ShopRegistrationError extends Error {
+  status: number;
+  code: string;
+  existingSlug?: string;
+
+  constructor(
+    message: string,
+    opts: { status: number; code: string; existingSlug?: string }
+  ) {
+    super(message);
+    this.name = "ShopRegistrationError";
+    this.status = opts.status;
+    this.code = opts.code;
+    this.existingSlug = opts.existingSlug;
+  }
+}
+
+function normalizeSsmNumber(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function assertShopActiveRow(
+  slug: string,
+  shopRow: Record<string, unknown>
+): void {
+  const reason = getShopBlockReason({
+    slug,
+    plan: String(shopRow.plan ?? "starter"),
+    subscriptionStatus: String(shopRow.subscription_status ?? "active"),
+    trialEndsAt:
+      shopRow.trial_ends_at != null ? Number(shopRow.trial_ends_at) : null,
+    nextBillingAt:
+      shopRow.next_billing_at != null ? Number(shopRow.next_billing_at) : null,
+  });
+  if (reason === "trial_expired") {
+    throw new Error(
+      "Your 7-day free trial has expired. Please subscribe to a package to continue using Barbers."
+    );
+  }
+  if (reason === "subscription_pending") {
+    throw new Error(
+      "Your shop subscription is pending payment. Please complete checkout to activate your shop."
+    );
+  }
+  if (reason === "subscription_expired") {
+    throw new Error(
+      "Your monthly subscription has expired. Please renew your package to continue using Barbers."
+    );
+  }
+}
+
 export async function createShop(input: {
   shopName: string;
   slug: string;
@@ -831,6 +887,55 @@ export async function createShop(input: {
 
   const chosenPlan = input.plan ?? "pro";
   const isTrial = chosenPlan === "trial";
+  const rawSsm = (input.ssmNumber ?? "").trim().toUpperCase();
+  const normalizedSsm = normalizeSsmNumber(rawSsm);
+
+  if (normalizedSsm) {
+    const existingSsm = await db.execute({
+      sql: `SELECT slug, plan, subscription_status, trial_ends_at
+            FROM shops
+            WHERE ssm_number != ''
+              AND REPLACE(REPLACE(UPPER(TRIM(ssm_number)), '-', ''), ' ', '') = ?`,
+      args: [normalizedSsm],
+    });
+    if (existingSsm.rows.length > 0) {
+      const first = existingSsm.rows[0];
+      const firstSlug = String(first.slug);
+      const hasExpiredTrial = existingSsm.rows.some(
+        (r) =>
+          String(r.plan) === "trial" &&
+          r.trial_ends_at != null &&
+          Date.now() > Number(r.trial_ends_at)
+      );
+      if (chosenPlan === "trial") {
+        throw new ShopRegistrationError(
+          hasExpiredTrial
+            ? `SSM ${rawSsm} is already registered and your 7-day free trial has expired. Please subscribe to a package to continue using Barbers.`
+            : `SSM ${rawSsm} is already registered. Each business SSM is only eligible for one 7-day free trial — please subscribe to a package to continue using Barbers.`,
+          { status: 409, code: "SSM_TRIAL_USED", existingSlug: firstSlug }
+        );
+      }
+      if (chosenPlan === "enterprise") {
+        const maxBranches = getMaxBranchesForPlan("enterprise");
+        if (existingSsm.rows.length >= maxBranches) {
+          throw new ShopRegistrationError(
+            `SSM ${rawSsm} already reached the maximum of ${maxBranches} branches on Enterprise.`,
+            { status: 409, code: "SSM_BRANCH_LIMIT", existingSlug: firstSlug }
+          );
+        }
+      } else {
+        throw new ShopRegistrationError(
+          `SSM ${rawSsm} is already registered (/s/${firstSlug}). Please subscribe or upgrade on your existing account, or choose Enterprise for up to 5 branches.`,
+          {
+            status: 409,
+            code: "SSM_ALREADY_REGISTERED",
+            existingSlug: firstSlug,
+          }
+        );
+      }
+    }
+  }
+
   const subStatus = isTrial ? "active" : "pending";
   const trialEndsAt = isTrial ? now + 7 * 86_400_000 : null;
 
@@ -1192,9 +1297,26 @@ export async function createBooking(
   const state = await getShopState(slug);
   const shopId = state.settings.id;
 
+  const blockReason = getShopBlockReason(state.settings);
+  if (blockReason === "trial_expired") {
+    throw new Error(
+      "Your 7-day free trial has expired. Please subscribe to a package to continue using Barbers."
+    );
+  }
+  if (blockReason === "subscription_pending") {
+    throw new Error(
+      "Your shop subscription is pending payment. Please complete checkout to activate your shop."
+    );
+  }
+  if (blockReason === "subscription_expired") {
+    throw new Error(
+      "Your monthly subscription has expired. Please renew your package to continue using Barbers."
+    );
+  }
+
   const isPreBook = input.bookingType === "pre_book";
   if (isPreBook) {
-    if (!hasProFeatures(state.settings.plan)) {
+    if (!hasProFeatures(state.settings.plan, state.settings.trialEndsAt)) {
       throw new Error(
         "Advance Pre-Booking is available on Pro plan. Upgrade to unlock future time slots."
       );
@@ -1363,6 +1485,7 @@ export async function updateBookingAction(
 ): Promise<void> {
   const db = await getDb();
   const shopRow = await getShopRowBySlug(slug);
+  assertShopActiveRow(slug, shopRow as unknown as Record<string, unknown>);
   const shopId = Number(shopRow.id);
   const now = Date.now();
 
@@ -1467,6 +1590,7 @@ export async function upsertService(
 ): Promise<void> {
   const db = await getDb();
   const shopRow = await getShopRowBySlug(slug);
+  assertShopActiveRow(slug, shopRow as unknown as Record<string, unknown>);
   const shopId = Number(shopRow.id);
 
   if (input.id) {
@@ -1530,6 +1654,7 @@ export async function upsertBarber(
 ): Promise<void> {
   const db = await getDb();
   const shopRow = await getShopRowBySlug(slug);
+  assertShopActiveRow(slug, shopRow as unknown as Record<string, unknown>);
   const shopId = Number(shopRow.id);
 
   if (input.id) {
@@ -1567,7 +1692,8 @@ export async function upsertBarber(
       });
     }
   } else {
-    if (String(shopRow.plan) === "starter") {
+    const isStarterPlan = String(shopRow.plan) === "starter";
+  if (isStarterPlan) {
       const cntRes = await db.execute({
         sql: "SELECT COUNT(*) as cnt FROM barbers WHERE shop_id = ?",
         args: [shopId],
@@ -1608,7 +1734,12 @@ export async function updateShopSettings(
 ): Promise<void> {
   const db = await getDb();
   const shopRow = await getShopRowBySlug(slug);
+  assertShopActiveRow(slug, shopRow as unknown as Record<string, unknown>);
   const shopId = Number(shopRow.id);
+  const isPro = hasProFeatures(
+    String(shopRow.plan ?? "starter"),
+    shopRow.trial_ends_at != null ? Number(shopRow.trial_ends_at) : null
+  );
 
   const updates: [string, InValue][] = [];
   if (input.shopName !== undefined) updates.push(["name", input.shopName.trim()]);
@@ -1637,7 +1768,7 @@ export async function updateShopSettings(
   ) {
     updates.push(["duitnow_qr_url", input.duitnowQrUrl.trim()]);
   }
-  if (input.youtubeUrl !== undefined) {
+  if (isPro && input.youtubeUrl !== undefined) {
     updates.push(["youtube_url", input.youtubeUrl.trim()]);
   }
   if (input.ownerName !== undefined) updates.push(["owner_name", input.ownerName.trim()]);
@@ -1654,7 +1785,7 @@ export async function updateShopSettings(
   if (input.depositAmount !== undefined) {
     updates.push(["deposit_amount", Math.max(0, Number(input.depositAmount))]);
   }
-  if (input.voiceCalloutEnabled !== undefined) {
+  if (isPro && input.voiceCalloutEnabled !== undefined) {
     updates.push(["voice_callout_enabled", input.voiceCalloutEnabled ? 1 : 0]);
   }
   if (input.adminPin !== undefined && input.adminPin.trim()) {
@@ -1911,10 +2042,10 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
     description:
       "Try all Pro features free for 7 days — no payment required upfront.",
     features: [
-      "Full Pro features for 7 days",
+      "All Pro features free for 7 days",
       "Unlimited barbers & services",
-      "TV Queue Board & QR check-in",
-      "Upgrade anytime when ready",
+      "TV Queue Board, Pre-Booking & AI tools",
+      "1 free trial per SSM registration",
     ],
     highlight: false,
   },
@@ -1924,10 +2055,10 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
     priceMyr: 49,
     description: "Essential walk-in queue for independent 1–3 chair shops.",
     features: [
-      "Dedicated QR check-in page",
-      "Up to 3 barbers",
+      "Dedicated QR walk-in check-in page",
+      "Up to 3 active barbers",
       "Live Busy / Available chair status",
-      "Configurable service durations",
+      "Cash & DuitNow QR checkout",
     ],
     highlight: false,
   },
@@ -1936,12 +2067,12 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
     name: "Pro",
     priceMyr: 99,
     description:
-      "Full software suite for high-volume shops — run on your own devices.",
+      "Full barbershop suite for busy shops — run on your own devices.",
     features: [
       "Unlimited barbers & services",
-      "Web Operations Console (any phone/tablet/PC)",
-      "Lobby Queue Board view (any smart TV/browser)",
-      "3h / 1h / 30m & monthly auto-reminders",
+      "Advance Pre-Booking & auto-reminders",
+      "Lobby TV Queue Board, Voice & Music",
+      "AI Style, AI WhatsApp & Sales Reports",
     ],
     highlight: true,
   },
@@ -1949,12 +2080,12 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
     id: "enterprise",
     name: "Enterprise",
     priceMyr: 199,
-    description: "Multi-location management for barbershop groups.",
+    description: "Multi-branch management for growing barbershop groups.",
     features: [
-      "Up to 5 branch workspaces",
-      "Brand logo & DuitNow QR controls",
-      "Centralized floor oversight",
-      "Priority onboarding & support",
+      "Everything included in Pro",
+      "Up to 5 shop branches under 1 SSM",
+      "Brand logo & DuitNow QR per branch",
+      "Priority onboarding & WhatsApp support",
     ],
     highlight: false,
   },
@@ -1969,15 +2100,21 @@ export async function getSaasPlans(): Promise<SaasPlanConfig[]> {
   for (const r of res.rows) {
     const id = String(r.id);
     const fj = String(r.features_json ?? "");
-    if (
-      (id === "trial" && fj.includes("ToyyibPay")) ||
-      (id === "enterprise" && fj.includes("Custom domain"))
-    ) {
+    const shouldRefresh =
+      (id === "trial" &&
+        (fj.includes("ToyyibPay") || fj.includes("Upgrade anytime"))) ||
+      (id === "starter" && fj.includes("Configurable service durations")) ||
+      (id === "pro" && fj.includes("Web Operations Console")) ||
+      (id === "enterprise" &&
+        (fj.includes("Custom domain") ||
+          fj.includes("workspaces") ||
+          fj.includes("Centralized floor oversight")));
+    if (shouldRefresh) {
       const defPlan = DEFAULT_SAAS_PLANS.find((p) => p.id === id);
       if (defPlan) {
         await db.execute({
-          sql: "UPDATE saas_plans SET features_json = ? WHERE id = ?",
-          args: [JSON.stringify(defPlan.features), id],
+          sql: "UPDATE saas_plans SET description = ?, features_json = ? WHERE id = ?",
+          args: [defPlan.description, JSON.stringify(defPlan.features), id],
         });
       }
     }

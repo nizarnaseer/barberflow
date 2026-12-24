@@ -39,6 +39,7 @@ import {
   getDaysUntilExpiry,
   getMaxBarbers,
   getRenewalDueAt,
+  getShopBlockReason,
   getSubscriptionHealth,
   getTrialDaysLeft,
   hasProFeatures,
@@ -581,6 +582,93 @@ export default function TenantAdminPage({
     barberStats,
   } = state;
 
+  const blockReason = getShopBlockReason(settings);
+  if (blockReason !== null) {
+    const dueAt = getRenewalDueAt(settings);
+    const dueStr = dueAt
+      ? new Date(dueAt).toLocaleDateString("en-MY", { dateStyle: "medium" })
+      : null;
+    return (
+      <div className="min-h-screen bg-[#F7F6F2] text-stone-900">
+        <TopNav
+          slug={slug}
+          shopName={settings.shopName}
+          logoUrl={settings.logoUrl}
+          plan={settings.plan}
+          trialEndsAt={settings.trialEndsAt}
+          connected={connected}
+        />
+        <main className="mx-auto max-w-xl px-4 py-16 sm:px-6">
+          <div className="rounded-2xl border border-stone-200 bg-white p-7 shadow-xs sm:p-8">
+            <div className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-rose-700">
+              {blockReason === "trial_expired"
+                ? "Free Trial Expired"
+                : blockReason === "subscription_pending"
+                  ? "Payment Pending"
+                  : "Subscription Expired"}
+            </div>
+            <h1 className="mt-4 text-xl font-bold tracking-tight text-stone-900">
+              {blockReason === "trial_expired"
+                ? `Your 7-day free trial for ${settings.shopName} has ended`
+                : blockReason === "subscription_pending"
+                  ? `Complete payment to activate ${settings.shopName}`
+                  : `Your ${settings.plan.toUpperCase()} subscription has expired`}
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-stone-600">
+              {blockReason === "trial_expired"
+                ? `Your shop data, barbers, and services are safely saved${dueStr ? ` (expired ${dueStr})` : ""}. Subscribe to a monthly package to continue using Barbers.`
+                : blockReason === "subscription_pending"
+                  ? "Your account has been created and is waiting for package checkout via ToyyibPay FPX."
+                  : `Renew your package via ToyyibPay FPX${dueStr ? ` (ended ${dueStr})` : ""} to restore full access immediately.`}
+            </p>
+
+            <div className="mt-6 grid gap-2.5 sm:grid-cols-3">
+              {[
+                { name: "Starter", price: "RM 49/mo", note: "Up to 3 barbers" },
+                { name: "Pro", price: "RM 99/mo", note: "Full suite + AI" },
+                { name: "Enterprise", price: "RM 199/mo", note: "Up to 5 branches" },
+              ].map((p) => (
+                <div
+                  key={p.name}
+                  className={`rounded-xl border p-3 ${
+                    p.name === "Pro"
+                      ? "border-[#113C2D] bg-[#113C2D]/[0.03]"
+                      : "border-stone-200 bg-stone-50"
+                  }`}
+                >
+                  <div className="text-xs font-semibold text-stone-900">
+                    {p.name}
+                  </div>
+                  <div className="mt-0.5 text-sm font-bold tabular-nums text-[#113C2D]">
+                    {p.price}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-stone-500">
+                    {p.note}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link
+                href={`/s/${slug}/billing?upgrade=pro`}
+                className="inline-flex flex-1 items-center justify-center rounded-lg bg-[#113C2D] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0C2C21]"
+              >
+                Subscribe to a Package →
+              </Link>
+              <Link
+                href="/"
+                className="inline-flex items-center justify-center rounded-lg border border-stone-200 bg-white px-4 py-3 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
+              >
+                Back to Home
+              </Link>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   if (!unlocked) {
     return (
       <div className="min-h-screen bg-[#F7F6F2] text-stone-900">
@@ -588,6 +676,8 @@ export default function TenantAdminPage({
           slug={slug}
           shopName={settings.shopName}
           logoUrl={settings.logoUrl}
+          plan={settings.plan}
+          trialEndsAt={settings.trialEndsAt}
           connected={connected}
         />
         <div className="mx-auto flex max-w-md flex-col items-center px-4 py-20">
@@ -646,6 +736,7 @@ export default function TenantAdminPage({
         shopName={settings.shopName}
         logoUrl={settings.logoUrl}
         plan={settings.plan}
+        trialEndsAt={settings.trialEndsAt}
         connected={connected}
         onOpenQr={() => setQrOpen(true)}
       />
@@ -738,7 +829,7 @@ export default function TenantAdminPage({
               <Users className="h-3.5 w-3.5" />
               Floor ({queue.length})
             </button>
-            {hasProFeatures(settings.plan) && (
+            {hasProFeatures(settings.plan, settings.trialEndsAt) && (
               <button
                 type="button"
                 onClick={() => setTab("music")}
@@ -1063,7 +1154,7 @@ export default function TenantAdminPage({
             </section>
 
             {/* Advance Pre-Bookings (Pro / Trial / Enterprise) */}
-            {hasProFeatures(settings.plan) && (
+            {hasProFeatures(settings.plan, settings.trialEndsAt) && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
@@ -1136,7 +1227,7 @@ export default function TenantAdminPage({
           </div>
         )}
 
-        {tab === "music" && hasProFeatures(settings.plan) && (
+        {tab === "music" && hasProFeatures(settings.plan, settings.trialEndsAt) && (
           <div className="mx-auto max-w-2xl space-y-5 rounded-xl border border-stone-200 bg-white p-6 shadow-xs">
             <div>
               <h2 className="text-base font-semibold text-stone-900">
@@ -1538,7 +1629,7 @@ export default function TenantAdminPage({
           </div>
         )}
 
-        {tab === "customers" && !hasProFeatures(settings.plan) && (
+        {tab === "customers" && !hasProFeatures(settings.plan, settings.trialEndsAt) && (
           <div className="mx-auto max-w-md rounded-xl border border-stone-200 bg-white p-6 text-center shadow-xs">
             <h2 className="text-sm font-semibold text-stone-900">
               AI WhatsApp &amp; Auto-Reminders Require Pro
@@ -1556,7 +1647,7 @@ export default function TenantAdminPage({
           </div>
         )}
 
-        {tab === "customers" && hasProFeatures(settings.plan) && (
+        {tab === "customers" && hasProFeatures(settings.plan, settings.trialEndsAt) && (
           <div className="space-y-8">
             <div className="flex flex-col justify-between gap-4 rounded-xl border border-stone-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center">
               <div className="text-xs text-stone-600">
@@ -1749,6 +1840,7 @@ export default function TenantAdminPage({
                                 method: "POST",
                                 headers: { "Content-Type": "application/json" },
                                 body: JSON.stringify({
+                                  slug,
                                   customerName: c.name,
                                   shopName: settings.shopName,
                                   language: aiWaLang,
@@ -1860,7 +1952,7 @@ export default function TenantAdminPage({
           </div>
         )}
 
-        {tab === "reports" && ownerUnlocked && !hasProFeatures(settings.plan) && (
+        {tab === "reports" && ownerUnlocked && !hasProFeatures(settings.plan, settings.trialEndsAt) && (
           <div className="mx-auto max-w-md rounded-xl border border-stone-200 bg-white p-6 text-center shadow-xs">
             <h2 className="text-sm font-semibold text-stone-900">
               Top Barbers &amp; Commission Reports Require Pro
@@ -1878,7 +1970,7 @@ export default function TenantAdminPage({
           </div>
         )}
 
-        {tab === "reports" && ownerUnlocked && hasProFeatures(settings.plan) && (() => {
+        {tab === "reports" && ownerUnlocked && hasProFeatures(settings.plan, settings.trialEndsAt) && (() => {
           const sortedBarbers = [...barberStats].sort((a, b) => {
             if (rankingPeriod === "today") {
               return b.todayRevenue - a.todayRevenue || b.todayCuts - a.todayCuts;
@@ -2715,7 +2807,7 @@ export default function TenantAdminPage({
                 </div>
               </div>
 
-              {hasProFeatures(settings.plan) && (
+              {hasProFeatures(settings.plan, settings.trialEndsAt) && (
                 <div className="flex items-center justify-between gap-4 rounded-lg border border-stone-200 bg-stone-50 p-3.5">
                   <div>
                     <div className="text-xs font-semibold text-stone-900">

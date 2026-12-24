@@ -14,7 +14,7 @@ import {
   SkipForward,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
-import { hasProFeatures } from "@/lib/plans";
+import { getShopBlockReason, hasProFeatures } from "@/lib/plans";
 import { TopNav } from "@/components/TopNav";
 import { extractYouTubeVideoId } from "@/lib/youtube";
 import { isWithinWorkingHours } from "@/lib/hours";
@@ -318,13 +318,53 @@ export default function TenantDisplayPage({
     );
   }
 
-  if (!hasProFeatures(state.settings.plan)) {
+  const blockReason = getShopBlockReason(state.settings);
+  if (blockReason !== null) {
     return (
       <div className="min-h-screen bg-[#F7F6F2] text-stone-800">
         <TopNav
           slug={slug}
           shopName={state.settings.shopName}
           logoUrl={state.settings.logoUrl}
+          plan={state.settings.plan}
+          trialEndsAt={state.settings.trialEndsAt}
+          connected={connected}
+        />
+        <div className="mx-auto max-w-md px-4 py-20 text-center">
+          <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs">
+            <h1 className="text-base font-semibold text-stone-900">
+              {blockReason === "trial_expired"
+                ? "7-Day Free Trial Expired"
+                : blockReason === "subscription_pending"
+                  ? "Subscription Payment Required"
+                  : "Monthly Subscription Expired"}
+            </h1>
+            <p className="mt-2 text-xs text-stone-500">
+              {blockReason === "trial_expired"
+                ? `The free trial for ${state.settings.shopName} has ended. Please subscribe to a package to re-enable your TV Queue Board.`
+                : `Please activate or renew your ${state.settings.shopName} subscription to continue displaying the live TV Queue Board.`}
+            </p>
+            <Link
+              href={`/s/${slug}/billing?upgrade=pro`}
+              className="mt-5 inline-flex rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+            >
+              Subscribe / Renew Package
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!hasProFeatures(state.settings.plan, state.settings.trialEndsAt)) {
+    return (
+      <div className="min-h-screen bg-[#F7F6F2] text-stone-800">
+        <TopNav
+          slug={slug}
+          shopName={state.settings.shopName}
+          logoUrl={state.settings.logoUrl}
+          plan={state.settings.plan}
+          trialEndsAt={state.settings.trialEndsAt}
           connected={connected}
         />
         <div className="mx-auto max-w-md px-4 py-20 text-center">
@@ -360,6 +400,8 @@ export default function TenantDisplayPage({
           slug={slug}
           shopName={settings.shopName}
           logoUrl={settings.logoUrl}
+          plan={settings.plan}
+          trialEndsAt={settings.trialEndsAt}
           connected={connected}
         />
       )}

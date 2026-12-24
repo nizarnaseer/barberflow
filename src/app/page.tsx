@@ -15,107 +15,12 @@ import {
   Smartphone,
   ExternalLink,
 } from "lucide-react";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/lib/i18n";
 import type { SaasPlanConfig, ShopSummary } from "@/lib/types";
 
-const HERO_PREVIEWS = [
-  {
-    id: "checkin",
-    label: "Customer QR Check-In",
-    url: "www.barbers.com.my/s/crown-blade",
-    href: "/s/crown-blade",
-    image: "/demo/03-checkin.png",
-    caption:
-      "Customers scan your door QR or tap your IG bio link — they instantly see which barber is Available, Busy, or Off.",
-  },
-  {
-    id: "booking",
-    label: "Pre-Book & AI Style",
-    url: "www.barbers.com.my/s/crown-blade#book-now",
-    href: "/s/crown-blade#book-now",
-    image: "/demo/03b-booking-form.png",
-    caption:
-      "Walk-in or book a future slot with conflict protection, automatic WhatsApp reminders, and AI haircut suggestions.",
-  },
-  {
-    id: "display",
-    label: "Lobby TV Queue Board",
-    url: "www.barbers.com.my/s/crown-blade/display",
-    href: "/s/crown-blade/display",
-    image: "/demo/04-display.png",
-    caption:
-      "Open on any Smart TV browser to display Now Serving, Up Next, optional voice call-out, and background YouTube music.",
-  },
-  {
-    id: "ranking",
-    label: "Owner Sales & Commission",
-    url: "www.barbers.com.my/s/crown-blade/admin",
-    href: "/s/crown-blade/admin",
-    image: "/demo/06-owner-ranking.png",
-    caption:
-      "Only the shop owner sees daily & monthly Cash vs DuitNow QR totals, #1/#2/#3 top barbers, and 1-click CSV / PDF reports.",
-  },
-] as const;
-
-const SHOWCASES = [
-  {
-    eyebrow: "01 • Own Booking Link & Door QR",
-    title: "Let customers see who's free and join the queue themselves.",
-    desc: "Stop stopping mid-haircut just to answer 'what time is free?' on WhatsApp. Every barbershop gets its own branded link ready for Instagram bio, TikTok bio, Google Maps, and a printable counter QR.",
-    points: [
-      "Live Available, Busy (+ remaining mins), and Off status automatically",
-      "No app download — works smoothly on iPhone, Android, and iPad",
-      "Customers track their own ticket position live on their phone",
-    ],
-    image: "/demo/03-checkin.png",
-    url: "www.barbers.com.my/s/crown-blade",
-    href: "/s/crown-blade",
-    cta: "Try Live Check-In Page",
-  },
-  {
-    eyebrow: "02 • Advance Booking & Reminders",
-    title: "Fill future slots without double-booking or no-shows.",
-    desc: "Customers can pick a service, preferred barber, and future date & time within your shop's opening hours. Double-booking the same barber at the same slot is blocked automatically.",
-    points: [
-      "Automatic 3-hour, 1-hour & 30-minute reminders before every slot",
-      "Built-in AI Haircut & Beard Style notes sent straight to the barber",
-      "30-day 'hair getting long enough' win-back alerts & AI WhatsApp promos",
-    ],
-    image: "/demo/03b-booking-form.png",
-    url: "www.barbers.com.my/s/crown-blade#book-now",
-    href: "/s/crown-blade#book-now",
-    cta: "Try 3-Step Booking Form",
-  },
-  {
-    eyebrow: "03 • Lobby Smart TV Screen",
-    title: "Turn any Smart TV into a clean, modern queue board.",
-    desc: "No expensive TV box or installation team needed. Open your queue board link in fullscreen on any Smart TV browser — complete with Now Serving, Up Next, optional voice call-out, and YouTube ambience music.",
-    points: [
-      "Updates automatically in real time as barbers start and finish cuts",
-      "Optional voice call-out announces queue number, name & barber chair",
-      "Staff can play YouTube ambience straight from the console",
-    ],
-    image: "/demo/04-display.png",
-    url: "www.barbers.com.my/s/crown-blade/display",
-    href: "/s/crown-blade/display",
-    cta: "Open Live TV Queue Board",
-  },
-  {
-    eyebrow: "04 • Direct Payment & Owner Reports",
-    title: "Keep 100% of your sales and know your top barbers daily.",
-    desc: "Barbers tap once to complete a cut and record Cash or your shop's own DuitNow QR — zero commission taken by us. At closing time, owners unlock full sales and barber commission breakdowns with one PIN.",
-    points: [
-      "0% commission — money goes directly to your shop bank account",
-      "Daily & monthly #1, #2, #3 top barber revenue rankings",
-      "Adjustable commission % with 1-click CSV & PDF closing reports",
-    ],
-    image: "/demo/06-owner-ranking.png",
-    url: "www.barbers.com.my/s/crown-blade/admin",
-    href: "/s/crown-blade/admin",
-    cta: "View Owner Console (PIN: 0000)",
-  },
-] as const;
-
 export default function HomePage() {
+  const { lang, t } = useLanguage();
   const [shops, setShops] = useState<ShopSummary[]>([]);
   const [showActiveShops, setShowActiveShops] = useState(false);
   const [activePreview, setActivePreview] = useState<string>("checkin");
@@ -137,10 +42,10 @@ export default function HomePage() {
       period: "/ 7 days",
       desc: "Try all Pro features free for 7 days — no payment required upfront.",
       features: [
-        "Full Pro features for 7 days",
+        "All Pro features free for 7 days",
         "Unlimited barbers & services",
-        "TV Queue Board & QR check-in",
-        "Upgrade anytime when ready",
+        "TV Queue Board, Pre-Booking & AI tools",
+        "1 free trial per SSM registration",
       ],
       highlight: false,
     },
@@ -151,10 +56,10 @@ export default function HomePage() {
       period: "/mo",
       desc: "Essential walk-in queue for independent 1–3 chair shops.",
       features: [
-        "Dedicated QR check-in page",
-        "Up to 3 barbers",
+        "Dedicated QR walk-in check-in page",
+        "Up to 3 active barbers",
         "Live Busy / Available chair status",
-        "Configurable service durations",
+        "Cash & DuitNow QR checkout",
       ],
       highlight: false,
     },
@@ -166,9 +71,9 @@ export default function HomePage() {
       desc: "Full barbershop suite for busy shops — run on your own devices.",
       features: [
         "Unlimited barbers & services",
-        "Web Operations Console (any phone/tablet/PC)",
-        "Lobby Queue Board view (any smart TV/browser)",
-        "3h / 1h / 30m & monthly auto-reminders",
+        "Advance Pre-Booking & auto-reminders",
+        "Lobby TV Queue Board, Voice & Music",
+        "AI Style, AI WhatsApp & Sales Reports",
       ],
       highlight: true,
     },
@@ -177,12 +82,12 @@ export default function HomePage() {
       name: "Enterprise",
       price: "RM 199",
       period: "/mo",
-      desc: "Multi-location management for barbershop groups.",
+      desc: "Multi-branch management for growing barbershop groups.",
       features: [
-        "Up to 5 shop branches",
-        "Brand logo & DuitNow QR controls",
-        "Centralized floor oversight",
-        "Priority onboarding & support",
+        "Everything included in Pro",
+        "Up to 5 shop branches under 1 SSM",
+        "Brand logo & DuitNow QR per branch",
+        "Priority onboarding & WhatsApp support",
       ],
       highlight: false,
     },
@@ -211,15 +116,190 @@ export default function HomePage() {
       .catch(() => {});
   }, []);
 
+  const heroPreviews = [
+    {
+      id: "checkin",
+      label: t("Customer QR Check-In", "Daftar Masuk QR Pelanggan"),
+      url: "www.barbers.com.my/s/crown-blade",
+      href: "/s/crown-blade",
+      image: "/demo/03-checkin.png",
+      caption: t(
+        "Customers scan your door QR or tap your IG bio link — they instantly see which barber is Available, Busy, or Off.",
+        "Pelanggan imbas QR pintu atau klik pautan bio IG — terus nampak barber mana yang Tersedia, Sibuk, atau Tutup."
+      ),
+    },
+    {
+      id: "booking",
+      label: t("Pre-Book & AI Style", "Tempah Slot & Gaya AI"),
+      url: "www.barbers.com.my/s/crown-blade#book-now",
+      href: "/s/crown-blade#book-now",
+      image: "/demo/03b-booking-form.png",
+      caption: t(
+        "Walk-in or book a future slot with conflict protection, automatic WhatsApp reminders, and AI haircut suggestions.",
+        "Walk-in atau tempah slot akan datang dengan sekatan pertindihan, peringatan WhatsApp automatik & cadangan gaya AI."
+      ),
+    },
+    {
+      id: "display",
+      label: t("Lobby TV Queue Board", "Papan Giliran TV Lobi"),
+      url: "www.barbers.com.my/s/crown-blade/display",
+      href: "/s/crown-blade/display",
+      image: "/demo/04-display.png",
+      caption: t(
+        "Open on any Smart TV browser to display Now Serving, Up Next, optional voice call-out, and background YouTube music.",
+        "Buka pada pelayar Smart TV untuk papar Sedang Dilayan, Seterusnya, panggilan suara pilihan & muzik YouTube."
+      ),
+    },
+    {
+      id: "ranking",
+      label: t("Owner Sales & Commission", "Jualan & Komisen Pemilik"),
+      url: "www.barbers.com.my/s/crown-blade/admin",
+      href: "/s/crown-blade/admin",
+      image: "/demo/06-owner-ranking.png",
+      caption: t(
+        "Only the shop owner sees daily & monthly Cash vs DuitNow QR totals, #1/#2/#3 top barbers, and 1-click CSV / PDF reports.",
+        "Hanya pemilik kedai nampak jumlah Tunai vs DuitNow QR harian & bulanan, ranking barber #1/#2/#3, dan eksport CSV / PDF."
+      ),
+    },
+  ];
+
+  const showcases = [
+    {
+      eyebrow: t("01 • Own Booking Link & Door QR", "01 • Pautan Tempahan & QR Pintu"),
+      title: t(
+        "Let customers see who's free and join the queue themselves.",
+        "Biarkan pelanggan lihat siapa kosong dan masuk giliran sendiri."
+      ),
+      desc: t(
+        "Stop stopping mid-haircut just to answer 'what time is free?' on WhatsApp. Every barbershop gets its own branded link ready for Instagram bio, TikTok bio, Google Maps, and a printable counter QR.",
+        "Tak perlu berhenti menggunting semata-mata nak balas WhatsApp tanya slot kosong. Setiap kedai dapat pautan sendiri untuk bio IG, TikTok, Google Maps & QR kaunter."
+      ),
+      points: [
+        t(
+          "Live Available, Busy (+ remaining mins), and Off status automatically",
+          "Status Tersedia, Sibuk (+ baki minit) & Tutup secara automatik"
+        ),
+        t(
+          "No app download — works smoothly on iPhone, Android, and iPad",
+          "Tak perlu muat turun aplikasi — lancar di iPhone, Android & iPad"
+        ),
+        t(
+          "Customers track their own ticket position live on their phone",
+          "Pelanggan pantau kedudukan tiket sendiri secara langsung di telefon"
+        ),
+      ],
+      image: "/demo/03-checkin.png",
+      url: "www.barbers.com.my/s/crown-blade",
+      href: "/s/crown-blade",
+      cta: t("Try Live Check-In Page", "Cuba Halaman Daftar Masuk"),
+    },
+    {
+      eyebrow: t("02 • Advance Booking & Reminders", "02 • Tempahan Awal & Peringatan"),
+      title: t(
+        "Fill future slots without double-booking or no-shows.",
+        "Penuhkan slot akan datang tanpa tempahan bertindih atau pelanggan tak hadir."
+      ),
+      desc: t(
+        "Customers can pick a service, preferred barber, and future date & time within your shop's opening hours. Double-booking the same barber at the same slot is blocked automatically.",
+        "Pelanggan pilih servis, barber pilihan & masa dalam waktu operasi kedai anda. Pertindihan tempahan barber yang sama disekat secara automatik."
+      ),
+      points: [
+        t(
+          "Automatic 3-hour, 1-hour & 30-minute reminders before every slot",
+          "Peringatan automatik 3 jam, 1 jam & 30 minit sebelum slot"
+        ),
+        t(
+          "Built-in AI Haircut & Beard Style notes sent straight to the barber",
+          "Nota gaya rambut & jambang AI dihantar terus ke kad barber"
+        ),
+        t(
+          "30-day 'hair getting long enough' win-back alerts & AI WhatsApp promos",
+          "Peringatan 30 hari & draf promo WhatsApp AI untuk tarik pelanggan semula"
+        ),
+      ],
+      image: "/demo/03b-booking-form.png",
+      url: "www.barbers.com.my/s/crown-blade#book-now",
+      href: "/s/crown-blade#book-now",
+      cta: t("Try 3-Step Booking Form", "Cuba Borang Tempahan 3-Langkah"),
+    },
+    {
+      eyebrow: t("03 • Lobby Smart TV Screen", "03 • Skrin Smart TV Lobi"),
+      title: t(
+        "Turn any Smart TV into a clean, modern queue board.",
+        "Tukar mana-mana Smart TV jadi papan giliran yang kemas & moden."
+      ),
+      desc: t(
+        "No expensive TV box or installation team needed. Open your queue board link in fullscreen on any Smart TV browser — complete with Now Serving, Up Next, optional voice call-out, and YouTube ambience music.",
+        "Tak perlu kotak TV mahal atau pemasangan khas. Buka pautan papan giliran dalam skrin penuh di pelayar Smart TV — lengkap dengan panggilan suara & muzik YouTube."
+      ),
+      points: [
+        t(
+          "Updates automatically in real time as barbers start and finish cuts",
+          "Dikemas kini secara automatik apabila barber mula & tamat gunting"
+        ),
+        t(
+          "Optional voice call-out announces queue number, name & barber chair",
+          "Panggilan suara pilihan menyebut nombor giliran, nama & kerusi barber"
+        ),
+        t(
+          "Staff can play YouTube ambience straight from the console",
+          "Staf boleh mainkan muzik YouTube terus dari Konsol"
+        ),
+      ],
+      image: "/demo/04-display.png",
+      url: "www.barbers.com.my/s/crown-blade/display",
+      href: "/s/crown-blade/display",
+      cta: t("Open Live TV Queue Board", "Buka Papan Giliran TV"),
+    },
+    {
+      eyebrow: t("04 • Direct Payment & Owner Reports", "04 • Bayaran Terus & Laporan Pemilik"),
+      title: t(
+        "Keep 100% of your sales and know your top barbers daily.",
+        "Simpan 100% jualan anda & pantau prestasi barber setiap hari."
+      ),
+      desc: t(
+        "Barbers tap once to complete a cut and record Cash or your shop's own DuitNow QR — zero commission taken by us. At closing time, owners unlock full sales and barber commission breakdowns with one PIN.",
+        "Barber tekan sekali untuk lengkapkan bayaran Tunai atau DuitNow QR kedai anda — 0% komisen diambil. Pemilik buka laporan jualan & komisen dengan satu PIN."
+      ),
+      points: [
+        t(
+          "0% commission — money goes directly to your shop bank account",
+          "0% komisen — duit masuk terus ke akaun bank kedai anda"
+        ),
+        t(
+          "Daily & monthly #1, #2, #3 top barber revenue rankings",
+          "Ranking jualan barber #1, #2, #3 harian & bulanan"
+        ),
+        t(
+          "Adjustable commission % with 1-click CSV & PDF closing reports",
+          "Peratus komisen boleh laras dengan eksport CSV & PDF 1-klik"
+        ),
+      ],
+      image: "/demo/06-owner-ranking.png",
+      url: "www.barbers.com.my/s/crown-blade/admin",
+      href: "/s/crown-blade/admin",
+      cta: t("View Owner Console (PIN: 0000)", "Lihat Konsol Pemilik (PIN: 0000)"),
+    },
+  ];
+
   const currentPreview =
-    HERO_PREVIEWS.find((p) => p.id === activePreview) ?? HERO_PREVIEWS[0];
+    heroPreviews.find((p) => p.id === activePreview) ?? heroPreviews[0];
+
+  const planPeriodLabel = (id: string) =>
+    id === "trial" ? t("/ 7 days", "/ 7 hari") : t("/mo", "/bln");
+
+  const translatedPlanName = (plan: { id: string; name: string }) => {
+    if (lang !== "bm") return plan.name;
+    if (plan.id === "trial") return "Percubaan Percuma 7 Hari";
+    return plan.name;
+  };
 
   return (
     <div className="min-h-screen bg-[#F7F6F2] text-stone-900">
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <Link href="/" className="flex shrink-0 items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#113C2D] text-white">
               <Scissors className="h-4 w-4" />
             </div>
@@ -231,36 +311,40 @@ export default function HomePage() {
             </span>
           </Link>
 
-          <nav className="flex items-center gap-5">
+          <nav className="flex items-center gap-3 sm:gap-5">
             <a
               href="#how-it-works"
-              className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 md:inline"
+              className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 lg:inline"
             >
-              How It Works
+              {t("How It Works", "Cara Berfungsi")}
             </a>
             <a
               href="#features"
-              className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 sm:inline"
+              className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 md:inline"
             >
-              Features
+              {t("Features", "Ciri-Ciri")}
             </a>
             <a
               href="#examples"
-              className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 sm:inline"
+              className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 md:inline"
             >
-              Examples
+              {t("Examples", "Contoh")}
             </a>
             <a
               href="#pricing"
               className="hidden text-xs font-medium text-stone-600 transition hover:text-stone-900 sm:inline"
             >
-              Pricing
+              {t("Pricing", "Harga")}
             </a>
+            <LanguageToggle />
             <Link
               href="/onboarding?plan=trial"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#113C2D] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
             >
-              Start Free Trial
+              <span className="hidden sm:inline">
+                {t("Start Free Trial", "Cuba Percuma")}
+              </span>
+              <span className="sm:hidden">{t("Try Free", "Percuma")}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </nav>
@@ -268,36 +352,64 @@ export default function HomePage() {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-24 px-4 py-14 sm:px-6 sm:py-20">
-        {/* Centered Editorial Hero + Interactive Live Preview (Pixieset style) */}
+        {/* Centered Editorial Hero + Interactive Live Preview */}
         <section className="space-y-10">
           <div className="mx-auto max-w-3xl space-y-5 text-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#113C2D]">
-              Crafted for Barbershop Owners
+              {t(
+                "Crafted for Barbershop Owners",
+                "Direka untuk Pemilik Kedai Gunting"
+              )}
             </div>
             <h1 className="text-3xl font-bold tracking-tight text-stone-900 sm:text-5xl sm:leading-[1.12]">
-              Your barbershop&apos;s own booking link, QR queue &amp; TV board —
-              in one place.
+              {t(
+                "Your barbershop's own booking link, QR queue & TV board — in one place.",
+                "Pautan tempahan, giliran QR & skrin TV kedai gunting anda — dalam satu sistem."
+              )}
             </h1>
             <p className="mx-auto max-w-2xl text-base leading-relaxed text-stone-600">
-              No special hardware to buy. No commission per haircut. Customers
-              scan your door QR or tap your Instagram bio link to see live{" "}
-              <span className="font-semibold text-emerald-700">Available</span>{" "}
-              &amp; <span className="font-semibold text-rose-700">Busy</span>{" "}
-              barbers and book in seconds.
+              {lang === "bm" ? (
+                <>
+                  Tiada perkakasan khas perlu dibeli. Tiada komisen setiap
+                  potongan. Pelanggan imbas QR pintu atau klik bio Instagram
+                  untuk lihat barber{" "}
+                  <span className="font-semibold text-emerald-700">
+                    Tersedia
+                  </span>{" "}
+                  &amp;{" "}
+                  <span className="font-semibold text-rose-700">Sibuk</span>{" "}
+                  serta terus tempah.
+                </>
+              ) : (
+                <>
+                  No special hardware to buy. No commission per haircut.
+                  Customers scan your door QR or tap your Instagram bio link to
+                  see live{" "}
+                  <span className="font-semibold text-emerald-700">
+                    Available
+                  </span>{" "}
+                  &amp;{" "}
+                  <span className="font-semibold text-rose-700">Busy</span>{" "}
+                  barbers and book in seconds.
+                </>
+              )}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Link
                 href="/onboarding?plan=trial"
                 className="inline-flex items-center gap-2 rounded-lg bg-[#113C2D] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0C2C21]"
               >
-                Start 7-Day Free Trial (RM 0)
+                {t(
+                  "Start 7-Day Free Trial (RM 0)",
+                  "Mula Percubaan 7 Hari (RM 0)"
+                )}
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <a
                 href="#examples"
                 className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-5 py-3 text-sm font-medium text-stone-700 transition hover:bg-stone-50"
               >
-                Explore Live Examples
+                {t("Explore Live Examples", "Lihat Contoh Langsung")}
               </a>
             </div>
           </div>
@@ -305,7 +417,7 @@ export default function HomePage() {
           {/* Interactive Browser Frame */}
           <div className="space-y-4">
             <div className="flex flex-wrap justify-center gap-2">
-              {HERO_PREVIEWS.map((tab) => {
+              {heroPreviews.map((tab) => {
                 const active = tab.id === activePreview;
                 return (
                   <button
@@ -338,7 +450,7 @@ export default function HomePage() {
                   href={currentPreview.href}
                   className="hidden items-center gap-1 text-[11px] font-semibold text-[#113C2D] hover:underline sm:inline-flex"
                 >
-                  Open Live
+                  {t("Open Live", "Buka")}
                   <ExternalLink className="h-3 w-3" />
                 </Link>
               </div>
@@ -359,7 +471,7 @@ export default function HomePage() {
                   href={currentPreview.href}
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
                 >
-                  Open Live Example
+                  {t("Open Live Example", "Buka Contoh Langsung")}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -371,14 +483,19 @@ export default function HomePage() {
         <section id="how-it-works" className="space-y-8">
           <div className="mx-auto max-w-2xl text-center">
             <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#113C2D]">
-              How It Works
+              {t("How It Works", "Cara Berfungsi")}
             </div>
             <h2 className="mt-2 text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">
-              Live for your barbershop in 3 simple steps.
+              {t(
+                "Live for your barbershop in 3 simple steps.",
+                "Aktifkan kedai gunting anda dalam 3 langkah mudah."
+              )}
             </h2>
             <p className="mt-2 text-sm text-stone-500">
-              No IT setup, no waiting for hardware delivery, and no complicated
-              training.
+              {t(
+                "No IT setup, no waiting for hardware delivery, and no complicated training.",
+                "Tiada pemasangan IT, tak perlu tunggu penghantaran mesin, dan sangat mudah digunakan."
+              )}
             </p>
           </div>
 
@@ -386,18 +503,33 @@ export default function HomePage() {
             {[
               {
                 num: "01",
-                title: "Register in 1 Minute",
-                desc: "Enter your shop name, logo, SSM details, phone, email, opening hours, and services. Your own page is created automatically.",
+                title: t("Register in 1 Minute", "Daftar dalam 1 Minit"),
+                desc: t(
+                  "Enter your shop name, logo, SSM details, phone, email, opening hours, and services. Your own page is created automatically.",
+                  "Masukkan nama kedai, logo, maklumat SSM, telefon, emel & waktu operasi. Halaman kedai anda terus tersedia."
+                ),
               },
               {
                 num: "02",
-                title: "Share Your Link & Door QR",
-                desc: "Put www.barbers.com.my/s/yourshop in your Instagram & TikTok bio, Google Maps, and print your door QR code straight from your dashboard.",
+                title: t(
+                  "Share Your Link & Door QR",
+                  "Kongsi Pautan & QR Pintu"
+                ),
+                desc: t(
+                  "Put www.barbers.com.my/s/yourshop in your Instagram & TikTok bio, Google Maps, and print your door QR code straight from your dashboard.",
+                  "Letakkan www.barbers.com.my/s/kedaianda di bio IG, TikTok & Google Maps, dan cetak QR pintu terus dari konsol."
+                ),
               },
               {
                 num: "03",
-                title: "Cut Hair & Track Every Ringgit",
-                desc: "Customers queue or book themselves. Your barbers tap Start & Complete, collect Cash or DuitNow QR, and you see every sale live.",
+                title: t(
+                  "Cut Hair & Track Every Ringgit",
+                  "Gunting Rambut & Jejak Setiap Ringgit"
+                ),
+                desc: t(
+                  "Customers queue or book themselves. Your barbers tap Start & Complete, collect Cash or DuitNow QR, and you see every sale live.",
+                  "Pelanggan masuk giliran sendiri. Barber tekan Mula & Selesai, terima Tunai atau DuitNow QR, dan anda pantau jualan secara langsung."
+                ),
               },
             ].map((step) => (
               <div
@@ -405,7 +537,7 @@ export default function HomePage() {
                 className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs"
               >
                 <div className="font-mono text-xs font-bold tracking-wider text-[#113C2D]">
-                  STEP {step.num}
+                  {t("STEP", "LANGKAH")} {step.num}
                 </div>
                 <h3 className="mt-2 text-base font-bold text-stone-900">
                   {step.title}
@@ -418,13 +550,13 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Alternating Visual Feature Showcases (Pixieset Style) */}
+        {/* Alternating Visual Feature Showcases */}
         <section id="features" className="space-y-20">
-          {SHOWCASES.map((item, idx) => {
+          {showcases.map((item, idx) => {
             const reverse = idx % 2 === 1;
             return (
               <div
-                key={item.eyebrow}
+                key={item.url + idx}
                 className="grid items-center gap-10 lg:grid-cols-12"
               >
                 <div
@@ -495,23 +627,35 @@ export default function HomePage() {
             {[
               {
                 icon: Smartphone,
-                title: "Zero Hardware Cost",
-                desc: "Runs on any phone, iPad, laptop, or Smart TV you already own.",
+                title: t("Zero Hardware Cost", "Tiada Kos Perkakasan"),
+                desc: t(
+                  "Runs on any phone, iPad, laptop, or Smart TV you already own.",
+                  "Berfungsi di telefon, iPad, komputer riba atau Smart TV sedia ada."
+                ),
               },
               {
                 icon: Banknote,
-                title: "0% Commission",
-                desc: "Customers pay you directly via Cash or your own DuitNow QR.",
+                title: t("0% Commission", "0% Komisen"),
+                desc: t(
+                  "Customers pay you directly via Cash or your own DuitNow QR.",
+                  "Pelanggan bayar terus melalui Tunai atau DuitNow QR kedai anda."
+                ),
               },
               {
                 icon: Lock,
-                title: "Staff & Owner PINs",
-                desc: "Separate PINs keep your prices, staff, and sales private.",
+                title: t("Staff & Owner PINs", "PIN Staf & Pemilik"),
+                desc: t(
+                  "Separate PINs keep your prices, staff, and sales private.",
+                  "PIN berasingan melindungi harga, staf & laporan jualan anda."
+                ),
               },
               {
                 icon: Search,
-                title: "Auto Google SEO",
-                desc: "Your shop page is automatically ready to appear on Google.",
+                title: t("Auto Google SEO", "SEO Google Automatik"),
+                desc: t(
+                  "Your shop page is automatically ready to appear on Google.",
+                  "Halaman kedai anda sedia diindeks & muncul di Google."
+                ),
               },
             ].map((item) => {
               const Icon = item.icon;
@@ -534,26 +678,31 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Live Example Gallery (Pixieset-style "See a real example") */}
+        {/* Live Example Gallery */}
         <section id="examples" className="space-y-8">
           <div className="flex flex-col items-start justify-between gap-3 border-b border-stone-200 pb-5 sm:flex-row sm:items-end">
             <div>
               <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#113C2D]">
-                Live Example Shop
+                {t("Live Example Shop", "Contoh Kedai Langsung")}
               </div>
               <h2 className="mt-1 text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">
-                Try Crown &amp; Blade Barbershop live.
+                {t(
+                  "Try Crown & Blade Barbershop live.",
+                  "Cuba Crown & Blade Barbershop secara langsung."
+                )}
               </h2>
               <p className="mt-1 text-sm text-stone-500">
-                Click any screen below to experience exactly what your customers
-                and staff will see.
+                {t(
+                  "Click any screen below to experience exactly what your customers and staff will see.",
+                  "Klik mana-mana skrin di bawah untuk mencuba pengalaman pelanggan & staf."
+                )}
               </p>
             </div>
             <Link
               href="/demo"
               className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-semibold text-stone-800 transition hover:bg-stone-50"
             >
-              Guided 7-Step Walkthrough
+              {t("Guided 7-Step Walkthrough", "Panduan 7 Langkah")}
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -561,32 +710,59 @@ export default function HomePage() {
           <div className="grid gap-5 md:grid-cols-3">
             {[
               {
-                title: "Customer Booking & QR Page",
-                subtitle: "What your customers see on their phone",
+                title: t(
+                  "Customer Booking & QR Page",
+                  "Halaman Tempahan & QR Pelanggan"
+                ),
+                subtitle: t(
+                  "What your customers see on their phone",
+                  "Paparan pelanggan di telefon pintar"
+                ),
                 image: "/demo/03-checkin.png",
                 href: "/s/crown-blade",
-                badge: "Customer View",
-                note: "Try selecting a service, barber & pre-book slot.",
+                badge: t("Customer View", "Paparan Pelanggan"),
+                note: t(
+                  "Try selecting a service, barber & pre-book slot.",
+                  "Cuba pilih servis, barber & slot tempahan."
+                ),
               },
               {
-                title: "Lobby Smart TV Queue Board",
-                subtitle: "What plays on your waiting-area TV",
+                title: t(
+                  "Lobby Smart TV Queue Board",
+                  "Papan Giliran Smart TV Lobi"
+                ),
+                subtitle: t(
+                  "What plays on your waiting-area TV",
+                  "Paparan TV di ruang menunggu"
+                ),
                 image: "/demo/04-display.png",
                 href: "/s/crown-blade/display",
-                badge: "TV Display",
-                note: "Includes Now Serving, call chime, voice & music.",
+                badge: t("TV Display", "Paparan TV"),
+                note: t(
+                  "Includes Now Serving, call chime, voice & music.",
+                  "Lengkap dengan Sedang Dilayan, loceng, suara & muzik."
+                ),
               },
               {
-                title: "Staff & Owner Operations Console",
-                subtitle: "What your team uses every day",
+                title: t(
+                  "Staff & Owner Operations Console",
+                  "Konsol Operasi Staf & Pemilik"
+                ),
+                subtitle: t(
+                  "What your team uses every day",
+                  "Digunakan oleh pasukan anda setiap hari"
+                ),
                 image: "/demo/05-console.png",
                 href: "/s/crown-blade/admin",
-                badge: "Admin View",
-                note: "Demo Staff PIN: 1234 • Owner PIN: 0000",
+                badge: t("Admin View", "Paparan Admin"),
+                note: t(
+                  "Demo Staff PIN: 1234 • Owner PIN: 0000",
+                  "PIN Staf Demo: 1234 • PIN Pemilik: 0000"
+                ),
               },
             ].map((ex) => (
               <Link
-                key={ex.title}
+                key={ex.href}
                 href={ex.href}
                 className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs transition hover:border-[#113C2D] hover:shadow-md"
               >
@@ -613,7 +789,7 @@ export default function HomePage() {
                   <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 text-xs">
                     <span className="text-[11px] text-stone-500">{ex.note}</span>
                     <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#113C2D]">
-                      Open
+                      {t("Open", "Buka")}
                       <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
                     </span>
                   </div>
@@ -623,23 +799,26 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Active Barbershop Directory (Controlled from /admin) */}
+        {/* Active Barbershop Directory */}
         {showActiveShops && shops.length > 0 && (
           <section id="workspaces" className="space-y-6">
             <div className="flex flex-col justify-between gap-2 border-b border-stone-200 pb-4 sm:flex-row sm:items-end">
               <div>
                 <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
-                  Shop Directory
+                  {t("Shop Directory", "Direktori Kedai")}
                 </div>
                 <h2 className="mt-1 text-xl font-semibold text-stone-900">
-                  Active Barbershops on Barbers
+                  {t(
+                    "Active Barbershops on Barbers",
+                    "Kedai Gunting Aktif di Barbers"
+                  )}
                 </h2>
               </div>
               <Link
                 href="/onboarding"
                 className="text-xs font-semibold text-[#113C2D] hover:underline"
               >
-                + Register new barbershop
+                {t("+ Register new barbershop", "+ Daftar kedai baharu")}
               </Link>
             </div>
 
@@ -680,8 +859,12 @@ export default function HomePage() {
                       </div>
                     </div>
                     <div className="text-right font-mono text-xs tabular-nums text-stone-500">
-                      <div>{shop.barberCount} barbers</div>
-                      <div>{shop.queueCount} queued</div>
+                      <div>
+                        {shop.barberCount} {t("barbers", "barber")}
+                      </div>
+                      <div>
+                        {shop.queueCount} {t("queued", "giliran")}
+                      </div>
                     </div>
                   </div>
 
@@ -691,21 +874,21 @@ export default function HomePage() {
                       className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
                     >
                       <Scissors className="h-3.5 w-3.5" />
-                      Customer QR
+                      {t("Customer QR", "QR Pelanggan")}
                     </Link>
                     <Link
                       href={`/s/${shop.slug}/admin`}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
                     >
                       <SlidersHorizontal className="h-3.5 w-3.5 text-stone-500" />
-                      Console
+                      {t("Console", "Konsol")}
                     </Link>
                     <Link
                       href={`/s/${shop.slug}/display`}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
                     >
                       <Monitor className="h-3.5 w-3.5 text-stone-500" />
-                      Queue Board
+                      {t("Queue Board", "Papan Giliran")}
                     </Link>
                   </div>
                 </div>
@@ -718,14 +901,16 @@ export default function HomePage() {
         <section id="pricing" className="space-y-8">
           <div className="border-b border-stone-200 pb-4">
             <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
-              Simple Monthly Plans
+              {t("Simple Monthly Plans", "Pelan Bulanan Ringkas")}
             </div>
             <h2 className="mt-1 text-2xl font-bold tracking-tight text-stone-900">
-              Transparent Monthly Plans
+              {t("Transparent Monthly Plans", "Pelan Bulanan Telus")}
             </h2>
             <p className="mt-1 text-xs text-stone-500">
-              No iPad, TV, or special hardware supplied. Run on any phone,
-              tablet, laptop, or Smart TV browser you already own.
+              {t(
+                "No iPad, TV, or special hardware supplied. Run on any phone, tablet, laptop, or Smart TV browser you already own.",
+                "Tiada iPad, TV atau perkakasan khas dibekalkan. Guna telefon, tablet, laptop atau Smart TV sedia ada anda."
+              )}
             </p>
           </div>
 
@@ -740,13 +925,13 @@ export default function HomePage() {
                 }`}
               >
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <h3 className="text-base font-semibold text-stone-900">
-                      {plan.name}
+                      {translatedPlanName(plan)}
                     </h3>
                     {plan.highlight && (
-                      <span className="rounded bg-[#113C2D]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#113C2D]">
-                        Recommended
+                      <span className="shrink-0 rounded bg-[#113C2D]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#113C2D]">
+                        {t("Recommended", "Disyorkan")}
                       </span>
                     )}
                   </div>
@@ -754,7 +939,9 @@ export default function HomePage() {
                     <span className="text-3xl font-bold tracking-tight tabular-nums text-stone-900">
                       {plan.price}
                     </span>
-                    <span className="text-xs text-stone-500">{plan.period}</span>
+                    <span className="text-xs text-stone-500">
+                      {planPeriodLabel(plan.id)}
+                    </span>
                   </div>
                   <p className="mt-2 text-xs leading-relaxed text-stone-500">
                     {plan.desc}
@@ -764,10 +951,10 @@ export default function HomePage() {
                     {plan.features.map((feat) => (
                       <li
                         key={feat}
-                        className="flex items-center gap-2 text-xs text-stone-700"
+                        className="flex items-start gap-2 text-xs text-stone-700"
                       >
-                        <Check className="h-3.5 w-3.5 shrink-0 text-[#113C2D]" />
-                        {feat}
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#113C2D]" />
+                        <span>{feat}</span>
                       </li>
                     ))}
                   </ul>
@@ -782,8 +969,8 @@ export default function HomePage() {
                   }`}
                 >
                   {plan.id === "trial"
-                    ? "Start 7-Day Free Trial"
-                    : `Select ${plan.name}`}
+                    ? t("Start 7-Day Free Trial", "Mula Percubaan 7 Hari")
+                    : `${t("Select", "Pilih")} ${plan.name}`}
                 </Link>
               </div>
             ))}
@@ -793,15 +980,20 @@ export default function HomePage() {
           <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
             <div className="border-b border-stone-200 bg-stone-50 px-5 py-3.5">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-700">
-                Compare Packages — What&apos;s Different
+                {t(
+                  "Compare Packages — Exact Features Included",
+                  "Bandingkan Pakej — Ciri Tepat Mengikut Pelan"
+                )}
               </h3>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-stone-200 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
-                    <th className="px-5 py-3">Feature</th>
-                    <th className="px-5 py-3">7-Day Trial</th>
+                    <th className="px-5 py-3">{t("Feature", "Ciri")}</th>
+                    <th className="px-5 py-3">
+                      {t("7-Day Trial", "Percubaan 7 Hari")}
+                    </th>
                     <th className="px-5 py-3">Starter</th>
                     <th className="px-5 py-3 text-[#113C2D]">Pro</th>
                     <th className="px-5 py-3">Enterprise</th>
@@ -809,18 +1001,114 @@ export default function HomePage() {
                 </thead>
                 <tbody className="divide-y divide-stone-100 text-stone-700">
                   {[
-                    ["Duration / Billing", "7 Days Free", "Monthly", "Monthly", "Monthly"],
-                    ["Active Barbers", "Unlimited", "Up to 3", "Unlimited", "Unlimited"],
-                    ["Shop Branches", "1 Shop", "1 Shop", "1 Shop", "Up to 5 Branches"],
-                    ["Customer QR Walk-In & Busy Status", true, true, true, true],
-                    ["Custom Service Durations & Working Hours", true, true, true, true],
-                    ["Cash & DuitNow QR Checkout", true, true, true, true],
-                    ["Advance Pre-Booking (Future Slots)", true, false, true, true],
-                    ["TV Queue Board + YouTube Ambience", true, false, true, true],
-                    ["3h / 1h / 30m & 1-Month Auto-Reminders", true, false, true, true],
-                    ["AI Style Recommender & AI WhatsApp Drafts", true, false, true, true],
-                    ["Owner Top Barbers & CSV/PDF Commission Report", true, false, true, true],
-                    ["Priority Onboarding & Support", false, false, false, true],
+                    [
+                      t("Duration / Billing", "Tempoh / Bil"),
+                      t("7 Days (1x per SSM)", "7 Hari (1x setiap SSM)"),
+                      t("Monthly", "Bulanan"),
+                      t("Monthly", "Bulanan"),
+                      t("Monthly", "Bulanan"),
+                    ],
+                    [
+                      t("Active Barbers", "Barber Aktif"),
+                      t("Unlimited", "Tanpa Had"),
+                      t("Up to 3", "Hingga 3"),
+                      t("Unlimited", "Tanpa Had"),
+                      t("Unlimited", "Tanpa Had"),
+                    ],
+                    [
+                      t("Shop Branches (same SSM)", "Cawangan (SSM sama)"),
+                      t("1 Shop", "1 Kedai"),
+                      t("1 Shop", "1 Kedai"),
+                      t("1 Shop", "1 Kedai"),
+                      t("Up to 5 Branches", "Hingga 5 Cawangan"),
+                    ],
+                    [
+                      t(
+                        "Customer QR Walk-In & Busy Status",
+                        "QR Walk-In & Status Sibuk"
+                      ),
+                      true,
+                      true,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "Custom Service Durations & Working Hours",
+                        "Tempoh Servis & Waktu Operasi"
+                      ),
+                      true,
+                      true,
+                      true,
+                      true,
+                    ],
+                    [
+                      t("Cash & DuitNow QR Checkout", "Bayaran Tunai & DuitNow QR"),
+                      true,
+                      true,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "Advance Pre-Booking (Future Slots)",
+                        "Tempahan Awal (Slot Masa Hadapan)"
+                      ),
+                      true,
+                      false,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "TV Queue Board + Voice & YouTube Music",
+                        "Papan TV + Suara & Muzik YouTube"
+                      ),
+                      true,
+                      false,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "3h / 1h / 30m & 1-Month Auto-Reminders",
+                        "Peringatan Auto 3j / 1j / 30m & 1 Bulan"
+                      ),
+                      true,
+                      false,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "AI Style Recommender & AI WhatsApp Drafts",
+                        "Cadangan Gaya AI & Draf WhatsApp AI"
+                      ),
+                      true,
+                      false,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "Owner Top Barbers & CSV/PDF Commission Report",
+                        "Ranking Barber & Laporan Komisen CSV/PDF"
+                      ),
+                      true,
+                      false,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "Priority Onboarding & WhatsApp Support",
+                        "Bimbingan & Sokongan WhatsApp Keutamaan"
+                      ),
+                      false,
+                      false,
+                      false,
+                      true,
+                    ],
                   ].map(([label, trial, starter, pro, ent]) => {
                     const renderVal = (v: string | boolean) =>
                       v === true ? (
@@ -885,10 +1173,10 @@ export default function HomePage() {
                   },
                   {
                     "@type": "Question",
-                    name: "Does my barbershop get its own SEO and Google-ready page?",
+                    name: "Can I reuse the same SSM for another 7-day free trial?",
                     acceptedAnswer: {
                       "@type": "Answer",
-                      text: "Yes. Every registered barbershop automatically receives a public QR check-in page with LocalBusiness BarberShop schema, service catalog pricing, and automatic sitemap indexing.",
+                      text: "No. Each SSM registration is eligible for one 7-day free trial. After 7 days, simply subscribe to Starter, Pro, or Enterprise to keep using your shop.",
                     },
                   },
                 ],
@@ -897,29 +1185,53 @@ export default function HomePage() {
           />
           <div className="border-b border-stone-200 pb-4">
             <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
-              Frequently Asked Questions
+              {t("Frequently Asked Questions", "Soalan Lazim")}
             </div>
             <h2 className="mt-1 text-xl font-semibold text-stone-900">
-              About Barbers Malaysia
+              {t("About Barbers Malaysia", "Mengenai Barbers Malaysia")}
             </h2>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {[
               {
-                q: "What is Barbers (www.barbers.com.my)?",
-                a: "An online booking, walk-in QR queue, Lobby TV board, and sales tracking system built for Malaysian barbershops.",
+                q: t(
+                  "What is Barbers (www.barbers.com.my)?",
+                  "Apakah itu Barbers (www.barbers.com.my)?"
+                ),
+                a: t(
+                  "An online booking, walk-in QR queue, Lobby TV board, and sales tracking system built for Malaysian barbershops.",
+                  "Sistem tempahan dalam talian, giliran QR walk-in, papan Smart TV lobi & penjejakan jualan khas untuk kedai gunting rambut."
+                ),
               },
               {
-                q: "Do I need to buy an iPad or TV hardware?",
-                a: "No. You don't need to buy any special machine — just open Barbers on any smartphone, iPad, laptop, or Smart TV you already own.",
+                q: t(
+                  "Do I need to buy an iPad or TV hardware?",
+                  "Perlu beli iPad atau perkakasan TV khas?"
+                ),
+                a: t(
+                  "No. You don't need to buy any special machine — just open Barbers on any smartphone, iPad, laptop, or Smart TV you already own.",
+                  "Tidak perlu. Hanya buka Barbers pada mana-mana telefon pintar, iPad, laptop atau Smart TV yang anda sudah ada."
+                ),
               },
               {
-                q: "How do customers pay for their haircut?",
-                a: "Customers pay your barbershop directly via Cash or your shop's DuitNow QR, while the Operations Console tracks daily, monthly, and per-barber revenue.",
+                q: t(
+                  "How does the 7-day free trial work?",
+                  "Bagaimana percubaan percuma 7 hari berfungsi?"
+                ),
+                a: t(
+                  "You get full Pro access free for 7 days (one trial per SSM). After 7 days, you will be prompted to subscribe to continue using your shop.",
+                  "Anda dapat akses penuh Pro percuma selama 7 hari (1 percubaan setiap SSM). Selepas 7 hari, anda akan diminta melanggan pakej untuk meneruskan penggunaan."
+                ),
               },
               {
-                q: "Does my barbershop get Google SEO automatically?",
-                a: "Yes. Every newly registered barbershop automatically gets its own indexed page (/s/your-shop) with BarberShop LocalBusiness schema, opening hours, and service pricing.",
+                q: t(
+                  "How do customers pay for their haircut?",
+                  "Bagaimana pelanggan membuat bayaran?"
+                ),
+                a: t(
+                  "Customers pay your barbershop directly via Cash or your shop's DuitNow QR, while the Operations Console tracks daily, monthly, and per-barber revenue.",
+                  "Pelanggan bayar terus ke kedai anda melalui Tunai atau DuitNow QR kedai anda, dan Konsol merekodkan jualan harian, bulanan serta mengikut barber."
+                ),
               },
             ].map((item) => (
               <div
@@ -940,25 +1252,30 @@ export default function HomePage() {
         {/* Closing Editorial CTA */}
         <section className="rounded-2xl bg-[#113C2D] px-6 py-12 text-center text-white sm:px-12">
           <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Ready to make your barbershop easier to run?
+            {t(
+              "Ready to make your barbershop easier to run?",
+              "Bersedia memudahkan pengurusan kedai gunting anda?"
+            )}
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-sm text-white/80">
-            Get your own booking link, door QR queue, and Lobby TV screen live
-            in 1 minute. Try free for 7 days — RM 0 upfront.
+            {t(
+              "Get your own booking link, door QR queue, and Lobby TV screen live in 1 minute. Try free for 7 days — RM 0 upfront.",
+              "Aktifkan pautan tempahan, giliran QR pintu & skrin TV lobi dalam 1 minit. Cuba percuma 7 hari — RM 0 pendahuluan."
+            )}
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/onboarding?plan=trial"
               className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-[#113C2D] transition hover:bg-stone-100"
             >
-              Start 7-Day Free Trial
+              {t("Start 7-Day Free Trial", "Mula Percubaan 7 Hari")}
               <ArrowRight className="h-4 w-4" />
             </Link>
             <a
               href="#examples"
               className="inline-flex items-center gap-2 rounded-lg border border-white/25 px-5 py-3 text-sm font-medium text-white transition hover:bg-white/10"
             >
-              Try Live Examples First
+              {t("Try Live Examples First", "Cuba Contoh Langsung Dahulu")}
             </a>
           </div>
         </section>
@@ -967,13 +1284,14 @@ export default function HomePage() {
       <footer className="border-t border-stone-200 bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs text-stone-500 sm:flex-row sm:px-6">
           <span>
-            © {new Date().getFullYear()} www.barbers.com.my. All rights reserved.
+            © {new Date().getFullYear()} www.barbers.com.my.{" "}
+            {t("All rights reserved.", "Hak cipta terpelihara.")}
           </span>
           <a
             href="mailto:barbersinfosys@gmail.com"
             className="font-medium text-stone-600 transition hover:text-[#113C2D]"
           >
-            Support: barbersinfosys@gmail.com
+            {t("Support", "Sokongan")}: barbersinfosys@gmail.com
           </a>
         </div>
       </footer>

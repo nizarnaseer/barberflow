@@ -1,11 +1,22 @@
+import { DEMO_SHOP_SLUG } from "./demoGuard";
 import type { ShopSettings } from "./types";
 
-export function hasProFeatures(plan: ShopSettings["plan"] | string): boolean {
+export function hasProFeatures(
+  plan: ShopSettings["plan"] | string,
+  trialEndsAt?: number | null
+): boolean {
+  if (plan === "trial" && trialEndsAt != null && Date.now() > trialEndsAt) {
+    return false;
+  }
   return plan === "trial" || plan === "pro" || plan === "enterprise";
 }
 
 export function getMaxBarbers(plan: ShopSettings["plan"] | string): number {
   return plan === "starter" ? 3 : 999;
+}
+
+export function getMaxBranchesForPlan(plan: string): number {
+  return plan === "enterprise" ? 5 : 1;
 }
 
 export function isTrialExpired(
@@ -18,6 +29,37 @@ export function isTrialExpired(
 export function getTrialDaysLeft(trialEndsAt?: number | null): number {
   if (!trialEndsAt) return 0;
   return Math.max(0, Math.ceil((trialEndsAt - Date.now()) / 86_400_000));
+}
+
+export type ShopBlockReason =
+  | "trial_expired"
+  | "subscription_pending"
+  | "subscription_expired"
+  | null;
+
+export function getShopBlockReason(shop: {
+  slug?: string;
+  plan: string;
+  subscriptionStatus: string;
+  trialEndsAt?: number | null;
+  nextBillingAt?: number | null;
+}): ShopBlockReason {
+  if (shop.slug === DEMO_SHOP_SLUG) return null;
+  if (shop.plan === "trial" && isTrialExpired(shop.plan, shop.trialEndsAt)) {
+    return "trial_expired";
+  }
+  if (shop.plan !== "trial" && shop.subscriptionStatus !== "active") {
+    return "subscription_pending";
+  }
+  if (
+    shop.plan !== "trial" &&
+    shop.subscriptionStatus === "active" &&
+    shop.nextBillingAt != null &&
+    Date.now() > shop.nextBillingAt
+  ) {
+    return "subscription_expired";
+  }
+  return null;
 }
 
 export type SubscriptionHealth =

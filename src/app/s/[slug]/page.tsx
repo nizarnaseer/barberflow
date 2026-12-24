@@ -21,7 +21,8 @@ import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
 import { QrModal } from "@/components/QrModal";
 import { generateTimeSlots, isWithinWorkingHours } from "@/lib/hours";
-import { hasProFeatures } from "@/lib/plans";
+import { getShopBlockReason, hasProFeatures } from "@/lib/plans";
+import { useLanguage } from "@/lib/i18n";
 import type { Booking } from "@/lib/types";
 
 export default function TenantCustomerPage({
@@ -30,6 +31,7 @@ export default function TenantCustomerPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
+  const { t } = useLanguage();
   const { state, loading, notFound, connected, refresh } =
     useLiveShopState(slug);
   const [qrOpen, setQrOpen] = useState(false);
@@ -340,7 +342,8 @@ export default function TenantCustomerPage({
 
   const { settings, queue } = state;
   const isShopOpen = isWithinWorkingHours(settings.openTime, settings.closeTime);
-  const isProPlan = hasProFeatures(settings.plan);
+  const isProPlan = hasProFeatures(settings.plan, settings.trialEndsAt);
+  const blockReason = getShopBlockReason(settings);
   const preBookSlots = generateTimeSlots(settings.openTime, settings.closeTime, 30);
   const effectivePreBookTime = preBookSlots.includes(preBookTime)
     ? preBookTime
@@ -390,11 +393,36 @@ export default function TenantCustomerPage({
         shopName={settings.shopName}
         logoUrl={settings.logoUrl}
         plan={settings.plan}
+        trialEndsAt={settings.trialEndsAt}
         connected={connected}
         onOpenQr={() => setQrOpen(true)}
       />
 
       <main className="mx-auto max-w-6xl space-y-12 px-4 pt-8 sm:px-6">
+        {blockReason !== null && (
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-xs text-amber-950 sm:flex-row sm:items-center">
+            <div>
+              <div className="font-semibold">
+                {t(
+                  "Online booking temporarily paused",
+                  "Tempahan dalam talian dihentikan sementara"
+                )}
+              </div>
+              <p className="mt-0.5 text-amber-900/80">
+                {t(
+                  "This barbershop's subscription needs renewal before new online queue tickets can be submitted.",
+                  "Langganan kedai gunting ini perlu diperbaharui sebelum tiket giliran dalam talian baharu boleh dihantar."
+                )}
+              </p>
+            </div>
+            <Link
+              href={`/s/${slug}/billing?upgrade=pro`}
+              className="shrink-0 rounded-lg bg-[#113C2D] px-3.5 py-2 text-[11px] font-semibold text-white hover:bg-[#0C2C21]"
+            >
+              {t("Shop Owner: Renew Plan", "Pemilik: Perbaharui Pelan")}
+            </Link>
+          </div>
+        )}
         {/* Header Summary */}
         <section className="flex flex-col justify-between gap-6 border-b border-stone-200 pb-8 lg:flex-row lg:items-end">
           <div className="max-w-2xl space-y-2.5">
@@ -457,13 +485,17 @@ export default function TenantCustomerPage({
               >
                 {isShopOpen ? availableCount : 0}
               </div>
-              <div className="mt-0.5 text-[11px] text-stone-500">Available</div>
+              <div className="mt-0.5 text-[11px] text-stone-500">
+                {t("Available", "Tersedia")}
+              </div>
             </div>
             <div className="p-4 text-center">
               <div className="text-xl font-bold tabular-nums text-stone-900">
                 {queue.length}
               </div>
-              <div className="mt-0.5 text-[11px] text-stone-500">In Queue</div>
+              <div className="mt-0.5 text-[11px] text-stone-500">
+                {t("In Queue", "Dalam Giliran")}
+              </div>
             </div>
             <div className="p-4 text-center">
               <div className="text-xl font-bold tabular-nums text-stone-700">
@@ -645,10 +677,10 @@ export default function TenantCustomerPage({
                       }`}
                     />
                     {!isShopOpen
-                      ? "Off"
+                      ? t("Off", "Tutup")
                       : barber.isBusy
-                        ? "Busy"
-                        : "Available"}
+                        ? t("Busy", "Sibuk")
+                        : t("Available", "Tersedia")}
                   </span>
                 </div>
 
@@ -705,11 +737,11 @@ export default function TenantCustomerPage({
               <div>
                 <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
                   {bookingType === "walk_in"
-                    ? "Walk-In Registration"
-                    : "Advance Pre-Booking"}
+                    ? t("Walk-In Queue", "Giliran Walk-In")
+                    : t("Pre-Book Slot", "Tempah Slot")}
                 </div>
                 <h2 className="mt-1 text-xl font-semibold text-stone-900">
-                  Select Service &amp; Barber
+                  {t("Select Service & Barber", "Pilih Servis & Barber")}
                 </h2>
               </div>
 
@@ -724,7 +756,7 @@ export default function TenantCustomerPage({
                         : "text-stone-600 hover:text-stone-900"
                     }`}
                   >
-                    Walk-In Now
+                    {t("Walk-In Now", "Walk-In Sekarang")}
                   </button>
                   <button
                     type="button"
@@ -735,7 +767,7 @@ export default function TenantCustomerPage({
                         : "text-stone-600 hover:text-stone-900"
                     }`}
                   >
-                    Pre-Book Future Slot
+                    {t("Pre-Book Slot", "Tempah Slot")}
                   </button>
                 </div>
               )}
@@ -824,7 +856,7 @@ export default function TenantCustomerPage({
               <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-700">
                   <Scissors className="h-3.5 w-3.5 text-[#113C2D]" />
-                  1. Services
+                  {t("1. Services", "1. Servis")}
                 </div>
                 {categories.length > 2 && (
                   <div className="flex flex-wrap gap-1.5">
@@ -902,7 +934,7 @@ export default function TenantCustomerPage({
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-700">
                 <UserCheck className="h-3.5 w-3.5 text-[#113C2D]" />
-                2. Barber Preference
+                {t("2. Barber Preference", "2. Pilihan Barber")}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -989,10 +1021,10 @@ export default function TenantCustomerPage({
                             }`}
                           >
                             {!isShopOpen
-                              ? "Off"
+                              ? t("Off", "Tutup")
                               : barber.isBusy
-                                ? "Busy"
-                                : "Available"}
+                                ? t("Busy", "Sibuk")
+                                : t("Available", "Tersedia")}
                           </span>
                         )}
                       </div>
@@ -1015,7 +1047,7 @@ export default function TenantCustomerPage({
             {/* Step 3: Details */}
             <div className="space-y-4">
               <div className="text-xs font-semibold uppercase tracking-wider text-stone-700">
-                3. Guest Details
+                {t("3. Guest Details", "3. Maklumat Pelanggan")}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1157,6 +1189,7 @@ export default function TenantCustomerPage({
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({
+                              slug,
                               faceShape,
                               hairType,
                               imageDataUrl: selfieDataUrl,
@@ -1250,15 +1283,18 @@ export default function TenantCustomerPage({
                   disabled={
                     submitting ||
                     selectedServices.length === 0 ||
-                    walkInBlocked
+                    walkInBlocked ||
+                    blockReason !== null
                   }
                   className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#113C2D] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
                 >
-                  {walkInBlocked
-                    ? "Shop Closed for Walk-In"
-                    : submitting
-                      ? "Submitting..."
-                      : "Confirm Queue Ticket"}
+                  {blockReason !== null
+                    ? t("Booking Paused", "Tempahan Dihentikan")
+                    : walkInBlocked
+                      ? t("Shop Closed for Walk-In", "Kedai Tutup untuk Walk-In")
+                      : submitting
+                        ? t("Submitting...", "Menghantar...")
+                        : t("Confirm Queue Ticket", "Sahkan Tiket Giliran")}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>

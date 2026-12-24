@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { getShopState } from "@/lib/db";
+import { DEMO_SHOP_SLUG } from "@/lib/demoGuard";
+import { getShopBlockReason, hasProFeatures } from "@/lib/plans";
 
 function buildFallbackDraft(params: {
   customerName: string;
@@ -56,6 +59,28 @@ function buildFallbackDraft(params: {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    const slug = String(body.slug ?? "").trim();
+    if (slug && slug !== DEMO_SHOP_SLUG) {
+      const state = await getShopState(slug);
+      const blockReason = getShopBlockReason(state.settings);
+      if (blockReason !== null) {
+        return NextResponse.json(
+          {
+            error:
+              blockReason === "trial_expired"
+                ? "Your 7-day free trial has expired. Please subscribe to a package to continue."
+                : "Active subscription required to use AI WhatsApp Drafts.",
+          },
+          { status: 403 }
+        );
+      }
+      if (!hasProFeatures(state.settings.plan, state.settings.trialEndsAt)) {
+        return NextResponse.json(
+          { error: "AI WhatsApp Drafts require Pro plan." },
+          { status: 403 }
+        );
+      }
+    }
     const customerName = String(body.customerName ?? "Guest").trim();
     const shopName = String(body.shopName ?? "Barbers").trim();
     const language = String(body.language ?? "manglish");

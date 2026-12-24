@@ -42,7 +42,7 @@ export async function GET(request: Request) {
       renewalRemindersSent++;
     }
 
-    if (!hasProFeatures(state.settings.plan)) {
+    if (!hasProFeatures(state.settings.plan, state.settings.trialEndsAt)) {
       continue;
     }
     preBookSent += await runPreBookingRemindersForShop(slug);

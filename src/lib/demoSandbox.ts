@@ -401,7 +401,7 @@ export async function handleDemoApiRequest(
       const marketingOptIn = body.marketingOptIn !== false;
 
       if (bookingType === "pre_book") {
-        if (!hasProFeatures(state.settings.plan)) {
+        if (!hasProFeatures(state.settings.plan, state.settings.trialEndsAt)) {
           return jsonResponse(
             {
               error:
@@ -956,7 +956,7 @@ export async function handleDemoApiRequest(
 
     // 10. POST /reminders/monthly
     if (subPath === "reminders/monthly" && method === "POST") {
-      if (!hasProFeatures(state.settings.plan)) {
+      if (!hasProFeatures(state.settings.plan, state.settings.trialEndsAt)) {
         return jsonResponse(
           { error: "Automated reminders require Pro plan." },
           403
@@ -990,7 +990,7 @@ export async function handleDemoApiRequest(
 
     // 11. POST /reminders/prebook
     if (subPath === "reminders/prebook" && method === "POST") {
-      if (!hasProFeatures(state.settings.plan)) {
+      if (!hasProFeatures(state.settings.plan, state.settings.trialEndsAt)) {
         return jsonResponse(
           { error: "Automated reminders require Pro plan." },
           403

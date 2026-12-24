@@ -4,6 +4,7 @@ import {
   getSaasPlans,
   getShowActiveShops,
   listShops,
+  ShopRegistrationError,
 } from "@/lib/db";
 import { dispatchWelcomeEmailsForShop } from "@/lib/email";
 
@@ -120,6 +121,16 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (err) {
+    if (err instanceof ShopRegistrationError) {
+      return NextResponse.json(
+        {
+          error: err.message,
+          code: err.code,
+          existingSlug: err.existingSlug,
+        },
+        { status: err.status }
+      );
+    }
     const message =
       err instanceof Error ? err.message : "Failed to create shop.";
     return NextResponse.json({ error: message }, { status: 400 });
