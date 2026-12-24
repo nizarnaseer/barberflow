@@ -1170,6 +1170,7 @@ export default function TenantAdminPage({
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
+              data-guide-target="floor"
               onClick={() => setTab("floor")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                 tab === "floor"
@@ -1183,6 +1184,7 @@ export default function TenantAdminPage({
             {hasProFeatures(settings.plan, settings.trialEndsAt) && (
               <button
                 type="button"
+                data-guide-target="music"
                 onClick={() => setTab("music")}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                   tab === "music"
@@ -1196,6 +1198,7 @@ export default function TenantAdminPage({
             )}
             <button
               type="button"
+              data-guide-target="services"
               onClick={() => setTab("services")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                 tab === "services"
@@ -1208,6 +1211,7 @@ export default function TenantAdminPage({
             </button>
             <button
               type="button"
+              data-guide-target="customers"
               onClick={() => setTab("customers")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                 tab === "customers"
@@ -1220,6 +1224,7 @@ export default function TenantAdminPage({
             </button>
             <button
               type="button"
+              data-guide-target="reports"
               onClick={() => setTab("reports")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                 tab === "reports"
@@ -1246,6 +1251,7 @@ export default function TenantAdminPage({
             )}
             <button
               type="button"
+              data-guide-target="barbers"
               onClick={() => setTab("barbers")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
                 tab === "barbers"
