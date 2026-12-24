@@ -7,6 +7,7 @@ import {
 } from "@/lib/db";
 import { runPreBookingRemindersForShop } from "@/lib/reminderWorker";
 import { dispatchCustomerNotification } from "@/lib/notifications";
+import { hasProFeatures } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +25,12 @@ export async function GET(request: Request) {
   let monthlySent = 0;
 
   for (const slug of slugs) {
+    const state = await getShopState(slug);
+    if (!hasProFeatures(state.settings.plan)) {
+      continue;
+    }
     preBookSent += await runPreBookingRemindersForShop(slug);
 
-    const state = await getShopState(slug);
     const inactive = await getMonthlyInactiveCustomers(slug, false);
     for (const customer of inactive) {
       const msg = `Hey ${customer.name}, we didn't see you for a month at ${state.settings.shopName} — for sure your hair is getting long enough! Tap to pre-book your next cut anytime.`;

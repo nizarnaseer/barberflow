@@ -539,6 +539,12 @@ export default function OnboardingPage() {
                 placeholder="e.g. Ali, Hafiz, Johan"
                 className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
               />
+              {plan === "starter" && (
+                <p className="mt-1 text-[11px] text-amber-700">
+                  Starter plan supports up to 3 barbers. Extra names will be
+                  capped at 3.
+                </p>
+              )}
             </div>
 
             {error && (

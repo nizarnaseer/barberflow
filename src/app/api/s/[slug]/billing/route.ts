@@ -23,6 +23,11 @@ export async function GET(
     const { searchParams } = new URL(request.url);
     const billCode = searchParams.get("billcode") ?? "";
     const statusId = searchParams.get("status_id") ?? "";
+    const planParam = searchParams.get("plan") ?? "";
+    const validPlan =
+      planParam === "starter" || planParam === "pro" || planParam === "enterprise"
+        ? planParam
+        : undefined;
 
     if (!billCode || statusId !== "1") {
       return NextResponse.json({ ok: false, activated: false });
@@ -54,11 +59,11 @@ export async function GET(
       }
     }
 
-    await activateShopSubscription(slug);
+    await activateShopSubscription(slug, validPlan);
     broadcastShopUpdate(slug, "subscription_activated");
     const origin = new URL(request.url).origin;
     await dispatchWelcomeEmailsForShop(slug, origin);
-    return NextResponse.json({ ok: true, activated: true });
+    return NextResponse.json({ ok: true, activated: true, plan: validPlan });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Verification failed.";
     return NextResponse.json({ error: message }, { status: 400 });
@@ -73,13 +78,20 @@ export async function POST(
     const { slug } = await context.params;
     const body = await request.json();
     const method = String(body.method ?? "toyyibpay");
+    const rawTarget = String(body.targetPlan ?? "");
     const state = await getShopState(slug);
+    const effectivePlan: "starter" | "pro" | "enterprise" =
+      rawTarget === "starter" || rawTarget === "pro" || rawTarget === "enterprise"
+        ? rawTarget
+        : state.settings.plan === "trial"
+          ? "pro"
+          : (state.settings.plan as "starter" | "pro" | "enterprise");
     const plans = await getSaasPlans();
-    const matchedPlan = plans.find((p) => p.id === state.settings.plan);
+    const matchedPlan = plans.find((p) => p.id === effectivePlan);
     const origin = new URL(request.url).origin;
     const amountCents = matchedPlan
       ? Math.round(matchedPlan.priceMyr * 100)
-      : getDefaultPlanAmountCents(state.settings.plan);
+      : getDefaultPlanAmountCents(effectivePlan);
 
     // 1. ToyyibPay (Malaysian FPX Online Banking & Card)
     const tp = await getToyyibPayConfig();
@@ -88,8 +100,8 @@ export async function POST(
         ? "https://dev.toyyibpay.com"
         : "https://toyyibpay.com";
       const phoneDigits = state.settings.phone.replace(/[^0-9]/g, "") || "0123456789";
-      const billName = `Barbers ${state.settings.plan.toUpperCase()} Plan`.slice(0, 30);
-      const billDescription = `Monthly subscription for ${state.settings.shopName}`.slice(0, 100);
+      const billName = `Barbers ${effectivePlan.toUpperCase()} Plan`.slice(0, 30);
+      const billDescription = `Monthly ${effectivePlan.toUpperCase()} subscription for ${state.settings.shopName}`.slice(0, 100);
 
       const form = new URLSearchParams({
         userSecretKey: tp.secretKey,
@@ -99,9 +111,9 @@ export async function POST(
         billPriceSetting: "1",
         billPayorInfo: "1",
         billAmount: String(amountCents),
-        billReturnUrl: `${origin}/s/${slug}/billing`,
+        billReturnUrl: `${origin}/s/${slug}/billing?plan=${effectivePlan}`,
         billCallbackUrl: `${origin}/api/toyyibpay/callback`,
-        billExternalReferenceNo: `${slug}__${Date.now()}`,
+        billExternalReferenceNo: `${slug}__${effectivePlan}__${Date.now()}`,
         billTo: (state.settings.ownerName || state.settings.shopName).slice(0, 100),
         billEmail: state.settings.email || "billing@barbers.com.my",
         billPhone: phoneDigits,
@@ -138,7 +150,7 @@ export async function POST(
     }
 
     // 2. Demo / Sandbox fallback when ToyyibPay keys are not yet configured in /admin
-    await activateShopSubscription(slug);
+    await activateShopSubscription(slug, effectivePlan);
     broadcastShopUpdate(slug, "subscription_activated");
     await dispatchWelcomeEmailsForShop(slug, origin);
     return NextResponse.json({

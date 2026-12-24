@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createClient, type Client, type InValue } from "@libsql/client";
 import { formatOpenHoursRange, isWithinWorkingHours } from "./hours";
+import { getMaxBarbers, hasProFeatures } from "./plans";
 import type {
   Barber,
   BarberRevenueStat,
@@ -718,10 +719,11 @@ export async function createShop(input: {
   const shopId = Number(res.lastInsertRowid);
   await seedDefaultServicesForShop(db, shopId, defaultDur);
 
-  const barbersToCreate =
+  const rawBarbersToCreate =
     input.barberNames && input.barberNames.length > 0
       ? input.barberNames.map((n) => n.trim()).filter(Boolean)
       : ["Barber 1", "Barber 2"];
+  const barbersToCreate = rawBarbersToCreate.slice(0, getMaxBarbers(chosenPlan));
 
   const colors = ["#D4A853", "#38BDF8", "#A78BFA", "#34D399", "#FB7185"];
   for (let i = 0; i < barbersToCreate.length; i++) {
@@ -1016,6 +1018,11 @@ export async function createBooking(
 
   const isPreBook = input.bookingType === "pre_book";
   if (isPreBook) {
+    if (!hasProFeatures(state.settings.plan)) {
+      throw new Error(
+        "Advance Pre-Booking is available on Pro plan. Upgrade to unlock future time slots."
+      );
+    }
     if (!input.scheduledAt || !isWithinWorkingHours(state.settings.openTime, state.settings.closeTime, input.scheduledAt)) {
       throw new Error(
         `Selected slot is outside working hours (${state.settings.openHours}).`
@@ -1441,13 +1448,23 @@ export async function verifyShopPin(
   return cleanPin === staffPin || cleanPin === ownerPin;
 }
 
-export async function activateShopSubscription(slug: string): Promise<void> {
+export async function activateShopSubscription(
+  slug: string,
+  newPlan?: "starter" | "pro" | "enterprise"
+): Promise<void> {
   const db = await getDb();
   const shopRow = await getShopRowBySlug(slug);
-  await db.execute({
-    sql: "UPDATE shops SET subscription_status = 'active' WHERE id = ?",
-    args: [Number(shopRow.id)],
-  });
+  if (newPlan && ["starter", "pro", "enterprise"].includes(newPlan)) {
+    await db.execute({
+      sql: "UPDATE shops SET subscription_status = 'active', plan = ?, trial_ends_at = NULL WHERE id = ?",
+      args: [newPlan, Number(shopRow.id)],
+    });
+  } else {
+    await db.execute({
+      sql: "UPDATE shops SET subscription_status = 'active' WHERE id = ?",
+      args: [Number(shopRow.id)],
+    });
+  }
 }
 
 export async function recordNotificationLog(

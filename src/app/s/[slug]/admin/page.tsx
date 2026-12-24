@@ -34,7 +34,12 @@ import {
   Copy,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
-import { hasProFeatures } from "@/lib/plans";
+import {
+  getMaxBarbers,
+  getTrialDaysLeft,
+  hasProFeatures,
+  isTrialExpired,
+} from "@/lib/plans";
 import { TopNav } from "@/components/TopNav";
 import { QrModal } from "@/components/QrModal";
 import type { Booking, Service } from "@/lib/types";
@@ -402,6 +407,7 @@ export default function TenantAdminPage({
   const handleAddBarber = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBarberName.trim()) return;
+    setError(null);
     const res = await fetch(`/api/s/${slug}/barbers`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -413,12 +419,15 @@ export default function TenantAdminPage({
         isOnDuty: true,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setNewBarberName("");
       setNewBarberSpecialty("");
       setNewBarberAvatarUrl("");
       showToast("Barber added");
       await refresh();
+    } else {
+      setError(data.error ?? "Failed to add barber.");
     }
   };
 
@@ -611,6 +620,31 @@ export default function TenantAdminPage({
       />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 pt-6 sm:px-6">
+        {settings.plan === "trial" && (
+          <div
+            className={`flex flex-col justify-between gap-3 rounded-xl border px-4 py-3 text-xs sm:flex-row sm:items-center ${
+              isTrialExpired(settings.plan, settings.trialEndsAt)
+                ? "border-rose-200 bg-rose-50 text-rose-800"
+                : "border-amber-200 bg-amber-50 text-amber-900"
+            }`}
+          >
+            <div>
+              <strong>
+                {isTrialExpired(settings.plan, settings.trialEndsAt)
+                  ? "Your 7-Day Free Trial has expired."
+                  : `7-Day Free Trial • ${getTrialDaysLeft(settings.trialEndsAt)} day(s) left`}
+              </strong>{" "}
+              — Upgrade anytime to keep Pro features without interruption.
+            </div>
+            <Link
+              href={`/s/${slug}/billing?upgrade=pro`}
+              className="shrink-0 rounded-lg bg-[#113C2D] px-3.5 py-1.5 font-semibold text-white hover:bg-[#0C2C21]"
+            >
+              Upgrade Plan
+            </Link>
+          </div>
+        )}
+
         <div className="flex flex-col justify-between gap-4 border-b border-stone-200 pb-5 sm:flex-row sm:items-center">
           <div>
             <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
@@ -959,7 +993,8 @@ export default function TenantAdminPage({
               )}
             </section>
 
-            {/* Advance Pre-Bookings */}
+            {/* Advance Pre-Bookings (Pro / Trial / Enterprise) */}
+            {hasProFeatures(settings.plan) && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
@@ -1028,6 +1063,7 @@ export default function TenantAdminPage({
                 </div>
               )}
             </section>
+            )}
           </div>
         )}
 
@@ -2268,6 +2304,11 @@ export default function TenantAdminPage({
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
                   Barbers (Owner Control)
+                  {settings.plan === "starter" && (
+                    <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
+                      {barbers.length} / {getMaxBarbers(settings.plan)}
+                    </span>
+                  )}
                 </h2>
                 <button
                   type="button"
@@ -2377,10 +2418,29 @@ export default function TenantAdminPage({
                 ))}
               </div>
 
-              <form
-                onSubmit={handleAddBarber}
-                className="space-y-3 rounded-xl border border-stone-200 bg-white p-4 shadow-xs"
-              >
+              {barbers.length >= getMaxBarbers(settings.plan) ? (
+                <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-5 shadow-xs">
+                  <div className="text-sm font-semibold text-amber-950">
+                    Starter Plan Limit Reached ({barbers.length} /{" "}
+                    {getMaxBarbers(settings.plan)} Barbers)
+                  </div>
+                  <p className="text-xs leading-relaxed text-amber-900">
+                    Your Starter plan supports up to 3 barbers. Upgrade to Pro
+                    for unlimited barbers, TV Queue Board, Pre-Booking, AI
+                    tools, and Top Barber Commission Reports.
+                  </p>
+                  <Link
+                    href={`/s/${slug}/billing?upgrade=pro`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+                  >
+                    Upgrade to Pro
+                  </Link>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleAddBarber}
+                  className="space-y-3 rounded-xl border border-stone-200 bg-white p-4 shadow-xs"
+                >
                 <div className="text-xs font-semibold text-stone-900">
                   Add Barber
                 </div>
@@ -2444,6 +2504,7 @@ export default function TenantAdminPage({
                   Add Barber
                 </button>
               </form>
+              )}
             </div>
 
             <form
@@ -2454,12 +2515,24 @@ export default function TenantAdminPage({
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
                   Shop Configuration
                 </h2>
-                <Link
-                  href={`/s/${slug}/billing`}
-                  className="text-xs font-semibold text-[#113C2D] hover:underline"
-                >
-                  SaaS Billing ({settings.subscriptionStatus})
-                </Link>
+                <div className="flex items-center gap-3">
+                  {(settings.plan === "trial" ||
+                    settings.plan === "starter") && (
+                    <Link
+                      href={`/s/${slug}/billing?upgrade=pro`}
+                      className="rounded-md bg-[#113C2D] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0C2C21]"
+                    >
+                      Upgrade Plan
+                    </Link>
+                  )}
+                  <Link
+                    href={`/s/${slug}/billing`}
+                    className="text-xs font-semibold text-[#113C2D] hover:underline"
+                  >
+                    SaaS Billing ({settings.plan.toUpperCase()} •{" "}
+                    {settings.subscriptionStatus})
+                  </Link>
+                </div>
               </div>
 
               <div>

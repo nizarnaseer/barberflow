@@ -708,13 +708,15 @@ export default function TenantCustomerPage({
                   <strong>Shop is currently closed</strong> ({settings.openHours}
                   ). Walk-in check-in is only available during working hours.
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setBookingType("pre_book")}
-                  className="shrink-0 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
-                >
-                  Pre-Book Future Slot
-                </button>
+                {isProPlan && (
+                  <button
+                    type="button"
+                    onClick={() => setBookingType("pre_book")}
+                    className="shrink-0 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+                  >
+                    Pre-Book Future Slot
+                  </button>
+                )}
               </div>
             )}
 

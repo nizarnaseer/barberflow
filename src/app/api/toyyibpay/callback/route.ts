@@ -9,7 +9,13 @@ export async function POST(request: Request) {
     const status = String(formData.get("status") ?? "");
     const billCode = String(formData.get("billcode") ?? "");
     const orderId = String(formData.get("order_id") ?? "");
-    const slug = orderId.split("__")[0]?.trim();
+    const orderParts = orderId.split("__");
+    const slug = orderParts[0]?.trim();
+    const rawPlan = orderParts[1]?.trim() ?? "";
+    const parsedPlan =
+      rawPlan === "starter" || rawPlan === "pro" || rawPlan === "enterprise"
+        ? rawPlan
+        : undefined;
 
     if (!slug || !billCode) {
       return NextResponse.json({ ok: false, error: "Missing order_id or billcode" }, { status: 400 });
@@ -46,7 +52,7 @@ export async function POST(request: Request) {
       }
     }
 
-    await activateShopSubscription(slug);
+    await activateShopSubscription(slug, parsedPlan);
     broadcastShopUpdate(slug, "subscription_activated");
     const origin = new URL(request.url).origin;
     await dispatchWelcomeEmailsForShop(slug, origin);

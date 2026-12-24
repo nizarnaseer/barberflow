@@ -49,11 +49,23 @@ export default function SaasBillingPage({
 
   const statusId = searchParams.get("status_id");
   const billCode = searchParams.get("billcode");
+  const planFromUrl = searchParams.get("plan") ?? "";
+  const upgradeParam = searchParams.get("upgrade") ?? "";
+  const [selectedPlanOverride, setSelectedPlanOverride] = useState<
+    "starter" | "pro" | "enterprise" | null
+  >(() =>
+    upgradeParam === "starter" ||
+    upgradeParam === "pro" ||
+    upgradeParam === "enterprise"
+      ? upgradeParam
+      : null
+  );
 
   useEffect(() => {
     if (statusId === "1" && billCode) {
+      const planQs = planFromUrl ? `&plan=${encodeURIComponent(planFromUrl)}` : "";
       fetch(
-        `/api/s/${slug}/billing?status_id=${encodeURIComponent(statusId)}&billcode=${encodeURIComponent(billCode)}`
+        `/api/s/${slug}/billing?status_id=${encodeURIComponent(statusId)}&billcode=${encodeURIComponent(billCode)}${planQs}`
       )
         .then((r) => r.json())
         .then((data) => {
@@ -63,7 +75,7 @@ export default function SaasBillingPage({
         })
         .catch(() => {});
     }
-  }, [slug, statusId, billCode]);
+  }, [slug, statusId, billCode, planFromUrl]);
 
   const displayError =
     error ??
@@ -80,9 +92,17 @@ export default function SaasBillingPage({
   }
 
   const { settings } = state;
+  const defaultTargetPlan: "starter" | "pro" | "enterprise" =
+    settings.plan === "trial"
+      ? "pro"
+      : settings.plan === "starter" && settings.subscriptionStatus === "active"
+        ? "pro"
+        : (settings.plan as "starter" | "pro" | "enterprise");
+  const selectedPlan: "starter" | "pro" | "enterprise" =
+    selectedPlanOverride ?? defaultTargetPlan;
   const priceNum =
-    planPrices[settings.plan] ??
-    (settings.plan === "enterprise" ? 199 : settings.plan === "starter" ? 49 : 99);
+    planPrices[selectedPlan] ??
+    (selectedPlan === "enterprise" ? 199 : selectedPlan === "starter" ? 49 : 99);
   const price = `RM ${priceNum.toFixed(2)}`;
 
   const handleCheckout = async () => {
@@ -92,7 +112,7 @@ export default function SaasBillingPage({
       const res = await fetch(`/api/s/${slug}/billing`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ method }),
+        body: JSON.stringify({ method, targetPlan: selectedPlan }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -128,10 +148,56 @@ export default function SaasBillingPage({
             </p>
           </div>
 
-          <div className="my-6 flex items-center justify-between rounded-lg border border-stone-200 bg-stone-50 p-4">
+          <div className="my-5 space-y-2.5">
+            <div className="text-xs font-medium text-stone-700">
+              Choose / Upgrade Plan
+            </div>
+            <div className="grid grid-cols-3 gap-2.5">
+              {(["starter", "pro", "enterprise"] as const).map((pid) => {
+                const isSelected = selectedPlan === pid;
+                const isCurrent =
+                  settings.plan === pid &&
+                  settings.subscriptionStatus === "active";
+                const pVal =
+                  planPrices[pid] ??
+                  (pid === "enterprise" ? 199 : pid === "starter" ? 49 : 99);
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    onClick={() => setSelectedPlanOverride(pid)}
+                    className={`rounded-lg border p-3 text-left transition ${
+                      isSelected
+                        ? "border-[#113C2D] bg-[#113C2D]/5 ring-1 ring-[#113C2D]"
+                        : "border-stone-200 bg-white hover:border-stone-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-stone-900">
+                        {pid}
+                      </span>
+                      {isCurrent && (
+                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-emerald-700">
+                          Current
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 font-mono text-sm font-bold tabular-nums text-[#113C2D]">
+                      RM {pVal}
+                      <span className="text-[10px] font-normal text-stone-500">
+                        /mo
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mb-6 flex items-center justify-between rounded-lg border border-stone-200 bg-stone-50 p-4">
             <div>
               <div className="text-xs font-semibold uppercase tracking-wider text-stone-700">
-                {settings.plan} Plan
+                {selectedPlan} Plan
               </div>
               <div className="text-[11px] text-stone-500">
                 Billed monthly • Cancel anytime
@@ -216,7 +282,10 @@ export default function SaasBillingPage({
             <CheckCircle2 className="h-4 w-4" />
             {processing
               ? "Processing..."
-              : `Pay ${price} & Activate Workspace`}
+              : settings.subscriptionStatus === "active" &&
+                  settings.plan !== selectedPlan
+                ? `Pay ${price} & Upgrade to ${selectedPlan.toUpperCase()}`
+                : `Pay ${price} & Activate Workspace`}
             <ArrowRight className="h-4 w-4" />
           </button>
 

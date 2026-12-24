@@ -6,6 +6,7 @@ import {
 } from "@/lib/db";
 import { dispatchCustomerNotification } from "@/lib/notifications";
 import { broadcastShopUpdate } from "@/lib/events";
+import { hasProFeatures } from "@/lib/plans";
 
 export async function POST(
   request: Request,
@@ -17,6 +18,12 @@ export async function POST(
     const includeAllForDemo = Boolean(body.includeAllForDemo);
 
     const state = await getShopState(slug);
+    if (!hasProFeatures(state.settings.plan)) {
+      return NextResponse.json(
+        { error: "Automated reminders require Pro plan." },
+        { status: 403 }
+      );
+    }
     const targets = await getMonthlyInactiveCustomers(slug, includeAllForDemo);
 
     let sentCount = 0;

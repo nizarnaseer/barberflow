@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { getShopState } from "@/lib/db";
+import { hasProFeatures } from "@/lib/plans";
 import { runPreBookingRemindersForShop } from "@/lib/reminderWorker";
 
 export async function POST(
@@ -7,6 +9,13 @@ export async function POST(
 ) {
   try {
     const { slug } = await context.params;
+    const state = await getShopState(slug);
+    if (!hasProFeatures(state.settings.plan)) {
+      return NextResponse.json(
+        { error: "Automated reminders require Pro plan." },
+        { status: 403 }
+      );
+    }
     const count = await runPreBookingRemindersForShop(slug);
     return NextResponse.json({ ok: true, count });
   } catch (err) {
