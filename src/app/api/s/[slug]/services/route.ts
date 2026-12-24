@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { deleteService, upsertService } from "@/lib/db";
+import { deleteService, getShopState, upsertService } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
 
 export async function POST(
@@ -25,7 +25,8 @@ export async function POST(
       isActive: body.isActive !== false,
     });
     broadcastShopUpdate(slug, "service_updated");
-    return NextResponse.json({ ok: true });
+    const state = await getShopState(slug);
+    return NextResponse.json({ ok: true, state });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to save service.";
@@ -46,7 +47,8 @@ export async function DELETE(
     }
     await deleteService(slug, id);
     broadcastShopUpdate(slug, "service_deleted");
-    return NextResponse.json({ ok: true });
+    const state = await getShopState(slug);
+    return NextResponse.json({ ok: true, state });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to delete service.";

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { updateShopSettings } from "@/lib/db";
+import { getShopState, updateShopSettings } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
 
 export async function PATCH(
@@ -11,7 +11,8 @@ export async function PATCH(
     const body = await request.json();
     await updateShopSettings(slug, body);
     broadcastShopUpdate(slug, "settings_updated");
-    return NextResponse.json({ ok: true });
+    const state = await getShopState(slug);
+    return NextResponse.json({ ok: true, state });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to update settings.";

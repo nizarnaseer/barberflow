@@ -44,12 +44,29 @@ function getClient(): Client {
   return globalForDb.__libsqlClient;
 }
 
+const SCHEMA_VERSION = "2026-12-24-v4";
+
 async function getDb(): Promise<Client> {
   const client = getClient();
   if (!globalForDb.__libsqlInitPromise) {
     globalForDb.__libsqlInitPromise = (async () => {
+      try {
+        const verRes = await client.execute(
+          "SELECT value FROM platform_config WHERE key = 'schema_version' LIMIT 1"
+        );
+        if (String(verRes.rows[0]?.value ?? "") === SCHEMA_VERSION) {
+          return;
+        }
+      } catch {
+        // Table missing on fresh DB — proceed to initialize schema
+      }
       await initSchema(client);
       await seedIfEmpty(client);
+      await client.execute({
+        sql: `INSERT INTO platform_config (key, value) VALUES ('schema_version', ?)
+              ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+        args: [SCHEMA_VERSION],
+      });
     })();
   }
   await globalForDb.__libsqlInitPromise;
@@ -521,6 +538,113 @@ async function seedIfEmpty(db: Client): Promise<void> {
   });
 }
 
+function buildAssetUrl(
+  slug: string,
+  type: "logo" | "duitnow" | "barber",
+  rawHttp: string,
+  len: number,
+  barberId?: number
+): string {
+  if (rawHttp) return rawHttp;
+  if (len > 0) {
+    const idQs = barberId != null ? `&id=${barberId}` : "";
+    return `/api/s/${slug}/asset?type=${type}${idQs}&v=${len}`;
+  }
+  return "";
+}
+
+export async function getShopAsset(
+  slug: string,
+  type: "logo" | "duitnow" | "barber",
+  barberId?: number
+): Promise<string> {
+  const db = await getDb();
+  if (type === "logo") {
+    const res = await db.execute({
+      sql: "SELECT logo_url as val FROM shops WHERE slug = ? LIMIT 1",
+      args: [slug],
+    });
+    return String(res.rows[0]?.val ?? "");
+  }
+  if (type === "duitnow") {
+    const res = await db.execute({
+      sql: "SELECT duitnow_qr_url as val FROM shops WHERE slug = ? LIMIT 1",
+      args: [slug],
+    });
+    return String(res.rows[0]?.val ?? "");
+  }
+  if (type === "barber" && barberId != null && Number.isFinite(barberId)) {
+    const res = await db.execute({
+      sql: `SELECT b.avatar_url as val
+            FROM barbers b
+            JOIN shops s ON s.id = b.shop_id
+            WHERE s.slug = ? AND b.id = ?
+            LIMIT 1`,
+      args: [slug, barberId],
+    });
+    return String(res.rows[0]?.val ?? "");
+  }
+  return "";
+}
+
+async function getShopRowMetaBySlug(
+  slug: string
+): Promise<Record<string, unknown>> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: `SELECT id, slug, name, tagline, youtube_url, owner_name, phone, email,
+                 ssm_name, ssm_number, address, currency, default_duration_min,
+                 open_hours, open_time, close_time, plan, subscription_status,
+                 trial_ends_at, next_billing_at, renewal_reminded_at,
+                 admin_pin, owner_pin, grace_period_min, deposit_amount,
+                 voice_callout_enabled,
+                 LENGTH(logo_url) as logo_len,
+                 CASE WHEN logo_url LIKE 'http%' THEN logo_url ELSE '' END as logo_http,
+                 LENGTH(duitnow_qr_url) as qr_len,
+                 CASE WHEN duitnow_qr_url LIKE 'http%' THEN duitnow_qr_url ELSE '' END as qr_http
+          FROM shops WHERE slug = ? LIMIT 1`,
+    args: [slug],
+  });
+  const row = res.rows[0] as unknown as Record<string, unknown> | undefined;
+  if (!row) {
+    throw new Error(`Shop "${slug}" not found.`);
+  }
+  return row;
+}
+
+export async function getShopSeoSummary(slug: string): Promise<{
+  shopName: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  openHours: string;
+  services: { name: string; description: string; price: number }[];
+} | null> {
+  const db = await getDb();
+  const shopRes = await db.execute({
+    sql: "SELECT id, name, tagline, address, phone, open_hours FROM shops WHERE slug = ? LIMIT 1",
+    args: [slug],
+  });
+  const row = shopRes.rows[0];
+  if (!row) return null;
+  const svcRes = await db.execute({
+    sql: "SELECT name, description, price FROM services WHERE shop_id = ? AND is_active = 1 ORDER BY sort_order ASC, id ASC",
+    args: [Number(row.id)],
+  });
+  return {
+    shopName: String(row.name),
+    tagline: String(row.tagline ?? ""),
+    address: String(row.address ?? ""),
+    phone: String(row.phone ?? ""),
+    openHours: String(row.open_hours ?? "10:00 AM – 10:00 PM"),
+    services: svcRes.rows.map((s) => ({
+      name: String(s.name),
+      description: String(s.description ?? ""),
+      price: Number(s.price),
+    })),
+  };
+}
+
 async function getShopRowBySlug(
   slug: string
 ): Promise<Record<string, unknown>> {
@@ -614,7 +738,10 @@ function mapBooking(
 export async function listShops(): Promise<ShopSummary[]> {
   const db = await getDb();
   const res = await db.execute(
-    `SELECT s.id, s.slug, s.name, s.logo_url, s.address, s.ssm_number, s.email, s.phone, s.owner_name,
+    `SELECT s.id, s.slug, s.name,
+      LENGTH(s.logo_url) as logo_len,
+      CASE WHEN s.logo_url LIKE 'http%' THEN s.logo_url ELSE '' END as logo_http,
+      s.address, s.ssm_number, s.email, s.phone, s.owner_name,
       s.plan, s.subscription_status, s.trial_ends_at, s.next_billing_at, s.renewal_reminded_at,
       (SELECT COUNT(*) FROM barbers b WHERE b.shop_id = s.id) as barber_count,
       (SELECT COUNT(*) FROM services sv WHERE sv.shop_id = s.id AND sv.is_active = 1) as service_count,
@@ -622,26 +749,35 @@ export async function listShops(): Promise<ShopSummary[]> {
      FROM shops s ORDER BY s.id ASC`
   );
 
-  return res.rows.map((r) => ({
-    id: Number(r.id),
-    slug: String(r.slug),
-    shopName: String(r.name),
-    logoUrl: String(r.logo_url ?? ""),
-    address: String(r.address ?? ""),
-    ssmNumber: String(r.ssm_number ?? ""),
-    email: String(r.email ?? ""),
-    phone: String(r.phone ?? ""),
-    ownerName: String(r.owner_name ?? ""),
-    plan: String(r.plan),
-    subscriptionStatus: String(r.subscription_status ?? "active"),
-    trialEndsAt: r.trial_ends_at != null ? Number(r.trial_ends_at) : null,
-    nextBillingAt: r.next_billing_at != null ? Number(r.next_billing_at) : null,
-    renewalRemindedAt:
-      r.renewal_reminded_at != null ? Number(r.renewal_reminded_at) : null,
-    barberCount: Number(r.barber_count),
-    serviceCount: Number(r.service_count),
-    queueCount: Number(r.queue_count),
-  }));
+  return res.rows.map((r) => {
+    const slug = String(r.slug);
+    return {
+      id: Number(r.id),
+      slug,
+      shopName: String(r.name),
+      logoUrl: buildAssetUrl(
+        slug,
+        "logo",
+        String(r.logo_http ?? ""),
+        Number(r.logo_len ?? 0)
+      ),
+      address: String(r.address ?? ""),
+      ssmNumber: String(r.ssm_number ?? ""),
+      email: String(r.email ?? ""),
+      phone: String(r.phone ?? ""),
+      ownerName: String(r.owner_name ?? ""),
+      plan: String(r.plan),
+      subscriptionStatus: String(r.subscription_status ?? "active"),
+      trialEndsAt: r.trial_ends_at != null ? Number(r.trial_ends_at) : null,
+      nextBillingAt:
+        r.next_billing_at != null ? Number(r.next_billing_at) : null,
+      renewalRemindedAt:
+        r.renewal_reminded_at != null ? Number(r.renewal_reminded_at) : null,
+      barberCount: Number(r.barber_count),
+      serviceCount: Number(r.service_count),
+      queueCount: Number(r.queue_count),
+    };
+  });
 }
 
 export async function createShop(input: {
@@ -750,7 +886,7 @@ export async function createShop(input: {
 export async function getShopState(slug: string): Promise<ShopState> {
   const db = await getDb();
   const now = Date.now();
-  const shopRow = await getShopRowBySlug(slug);
+  const shopRow = await getShopRowMetaBySlug(slug);
   const shopId = Number(shopRow.id);
 
   const settings: ShopSettings = {
@@ -758,8 +894,18 @@ export async function getShopState(slug: string): Promise<ShopState> {
     slug: String(shopRow.slug),
     shopName: String(shopRow.name),
     tagline: String(shopRow.tagline),
-    logoUrl: String(shopRow.logo_url ?? ""),
-    duitnowQrUrl: String(shopRow.duitnow_qr_url ?? ""),
+    logoUrl: buildAssetUrl(
+      slug,
+      "logo",
+      String(shopRow.logo_http ?? ""),
+      Number(shopRow.logo_len ?? 0)
+    ),
+    duitnowQrUrl: buildAssetUrl(
+      slug,
+      "duitnow",
+      String(shopRow.qr_http ?? ""),
+      Number(shopRow.qr_len ?? 0)
+    ),
     youtubeUrl: String(
       shopRow.youtube_url || "https://www.youtube.com/watch?v=Dx5qFachd3A"
     ),
@@ -816,7 +962,10 @@ export async function getShopState(slug: string): Promise<ShopState> {
       args: [shopId],
     }),
     db.execute({
-      sql: "SELECT * FROM barbers WHERE shop_id = ? ORDER BY id ASC",
+      sql: `SELECT id, shop_id, name, specialty, avatar_color, is_on_duty,
+                   LENGTH(avatar_url) as avatar_len,
+                   CASE WHEN avatar_url LIKE 'http%' THEN avatar_url ELSE '' END as avatar_http
+            FROM barbers WHERE shop_id = ? ORDER BY id ASC`,
       args: [shopId],
     }),
     db.execute({
@@ -890,9 +1039,18 @@ export async function getShopState(slug: string): Promise<ShopState> {
     mapService(r as unknown as Record<string, unknown>)
   );
 
-  const rawBarbers = barberRes.rows.map((r) =>
-    mapBarber(r as unknown as Record<string, unknown>)
-  );
+  const rawBarbers = barberRes.rows.map((r) => {
+    const row = r as unknown as Record<string, unknown>;
+    const mapped = mapBarber(row);
+    mapped.avatarUrl = buildAssetUrl(
+      slug,
+      "barber",
+      String(row.avatar_http ?? ""),
+      Number(row.avatar_len ?? 0),
+      mapped.id
+    );
+    return mapped;
+  });
   const barberNameMap = new Map(rawBarbers.map((b) => [b.id, b.name]));
 
   const allOpenBookings = activeRes.rows.map((r) =>
@@ -1375,7 +1533,10 @@ export async function upsertBarber(
   const shopId = Number(shopRow.id);
 
   if (input.id) {
-    if (input.avatarUrl !== undefined) {
+    if (
+      input.avatarUrl !== undefined &&
+      !input.avatarUrl.startsWith("/api/s/")
+    ) {
       await db.execute({
         sql: `UPDATE barbers
               SET name = ?, specialty = ?, avatar_color = ?, avatar_url = ?, is_on_duty = ?
@@ -1467,8 +1628,13 @@ export async function updateShopSettings(
     const nextClose = input.closeTime?.trim() ?? String(shopRow.close_time ?? "22:00");
     updates.push(["open_hours", formatOpenHoursRange(nextOpen, nextClose)]);
   }
-  if (input.logoUrl !== undefined) updates.push(["logo_url", input.logoUrl.trim()]);
-  if (input.duitnowQrUrl !== undefined) {
+  if (input.logoUrl !== undefined && !input.logoUrl.startsWith("/api/s/")) {
+    updates.push(["logo_url", input.logoUrl.trim()]);
+  }
+  if (
+    input.duitnowQrUrl !== undefined &&
+    !input.duitnowQrUrl.startsWith("/api/s/")
+  ) {
     updates.push(["duitnow_qr_url", input.duitnowQrUrl.trim()]);
   }
   if (input.youtubeUrl !== undefined) {
@@ -1498,10 +1664,11 @@ export async function updateShopSettings(
     updates.push(["owner_pin", input.ownerPin.trim()]);
   }
 
-  for (const [col, val] of updates) {
+  if (updates.length > 0) {
+    const setSql = updates.map(([col]) => `${col} = ?`).join(", ");
     await db.execute({
-      sql: `UPDATE shops SET ${col} = ? WHERE id = ?`,
-      args: [val, shopId],
+      sql: `UPDATE shops SET ${setSql} WHERE id = ?`,
+      args: [...updates.map(([, val]) => val), shopId],
     });
   }
 }
@@ -1572,6 +1739,32 @@ export async function recordNotificationLog(
       Date.now(),
     ],
   });
+}
+
+export async function getNextWaitingWithShopName(slug: string): Promise<{
+  customerName: string;
+  customerPhone: string;
+  ticketCode: string;
+  shopName: string;
+} | null> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: `SELECT b.ticket_code, b.customer_name, b.customer_phone, s.name as shop_name
+          FROM bookings b
+          JOIN shops s ON s.id = b.shop_id
+          WHERE s.slug = ? AND b.status = 'waiting' AND b.booking_type = 'walk_in'
+          ORDER BY b.created_at ASC
+          LIMIT 1`,
+    args: [slug],
+  });
+  const row = res.rows[0];
+  if (!row || !String(row.customer_phone ?? "").trim()) return null;
+  return {
+    customerName: String(row.customer_name),
+    customerPhone: String(row.customer_phone),
+    ticketCode: String(row.ticket_code),
+    shopName: String(row.shop_name),
+  };
 }
 
 export async function getNextWaitingForShop(slug: string): Promise<{

@@ -34,6 +34,7 @@ import {
   Copy,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
+import { compressImageFile } from "@/lib/imageCompress";
 import {
   getDaysUntilExpiry,
   getMaxBarbers,
@@ -55,7 +56,7 @@ export default function TenantAdminPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const { state, loading, notFound, connected, refresh } =
+  const { state, loading, notFound, connected, refresh, applyState } =
     useLiveShopState(slug);
   const [tab, setTab] = useState<AdminTab>("floor");
   const [qrOpen, setQrOpen] = useState(false);
@@ -197,11 +198,12 @@ export default function TenantAdminPage({
     const res = await fetch(`/api/s/${slug}/barbers?id=${id}`, {
       method: "DELETE",
     });
+    const d = await res.json().catch(() => ({}));
     if (res.ok) {
       showToast(`Removed staff "${name}"`);
-      await refresh();
+      if (d.state) applyState(d.state);
+      else await refresh();
     } else {
-      const d = await res.json();
       setError(d.error ?? "Failed to remove staff");
     }
   };
@@ -237,7 +239,11 @@ export default function TenantAdminPage({
               ? "Ticket cancelled"
               : "Barber reassigned"
     );
-    await refresh();
+    if (data.state) {
+      applyState(data.state);
+    } else {
+      await refresh();
+    }
   };
 
   const handleRunMonthlyReminders = async (includeAllForDemo: boolean) => {
@@ -291,6 +297,7 @@ export default function TenantAdminPage({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(draft),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setEditingServices((prev) => {
         const copy = { ...prev };
@@ -298,10 +305,10 @@ export default function TenantAdminPage({
         return copy;
       });
       showToast(`Saved "${draft.name}" (${draft.durationMin} min)`);
-      await refresh();
+      if (data.state) applyState(data.state);
+      else await refresh();
     } else {
-      const d = await res.json();
-      setError(d.error ?? "Failed to save service");
+      setError(data.error ?? "Failed to save service");
     }
   };
 
@@ -309,9 +316,11 @@ export default function TenantAdminPage({
     const res = await fetch(`/api/s/${slug}/services?id=${id}`, {
       method: "DELETE",
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       showToast(`Deleted "${name}"`);
-      await refresh();
+      if (data.state) applyState(data.state);
+      else await refresh();
     }
   };
 
@@ -330,13 +339,15 @@ export default function TenantAdminPage({
         isActive: true,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setNewServiceName("");
       setNewServiceDesc("");
       setNewServicePrice("25");
       setNewServiceDuration(String(state?.settings.defaultDurationMin ?? 30));
       showToast("Service added");
-      await refresh();
+      if (data.state) applyState(data.state);
+      else await refresh();
     }
   };
 
@@ -358,26 +369,29 @@ export default function TenantAdminPage({
         isOnDuty: !isOnDuty,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       showToast(`${name} is now ${!isOnDuty ? "On Duty" : "Off Duty"}`);
-      await refresh();
+      if (data.state) applyState(data.state);
+      else await refresh();
     }
   };
 
-  const handleBarberPhotoUpload = (
+  const handleBarberPhotoUpload = async (
     file: File | undefined,
     onLoaded: (dataUrl: string) => void
   ) => {
     if (!file) return;
-    if (file.size > 1024 * 1024) {
-      showToast("Photo must be under 1 MB");
+    if (file.size > 5 * 1024 * 1024) {
+      showToast("Photo must be under 5 MB");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      onLoaded(String(reader.result ?? ""));
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFile(file, 360, 0.82);
+      onLoaded(compressed);
+    } catch {
+      showToast("Failed to process image");
+    }
   };
 
   const handleUpdateBarberAvatar = async (
@@ -402,9 +416,11 @@ export default function TenantAdminPage({
         isOnDuty: b.isOnDuty,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       showToast(`Updated photo for ${b.name}`);
-      await refresh();
+      if (data.state) applyState(data.state);
+      else await refresh();
     }
   };
 
@@ -429,7 +445,8 @@ export default function TenantAdminPage({
       setNewBarberSpecialty("");
       setNewBarberAvatarUrl("");
       showToast("Barber added");
-      await refresh();
+      if (data.state) applyState(data.state);
+      else await refresh();
     } else {
       setError(data.error ?? "Failed to add barber.");
     }
@@ -448,7 +465,7 @@ export default function TenantAdminPage({
         ),
         openTime: openTimeInput ?? state.settings.openTime,
         closeTime: closeTimeInput ?? state.settings.closeTime,
-        duitnowQrUrl: duitnowQrInput ?? state.settings.duitnowQrUrl,
+        ...(duitnowQrInput !== null ? { duitnowQrUrl: duitnowQrInput } : {}),
         youtubeUrl: youtubeUrlInput ?? state.settings.youtubeUrl,
         gracePeriodMin: Number(
           gracePeriodInput ?? state.settings.gracePeriodMin
@@ -459,28 +476,30 @@ export default function TenantAdminPage({
         ...(ownerPinInput ? { ownerPin: ownerPinInput } : {}),
       }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setAdminPinInput(null);
       setOwnerPinInput(null);
+      setDuitnowQrInput(null);
       showToast("Settings saved");
-      await refresh();
+      if (data.state) applyState(data.state);
+      else await refresh();
     }
   };
 
-  const handleDuitnowUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDuitnowUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setError("DuitNow QR image must be smaller than 2 MB.");
+    if (file.size > 5 * 1024 * 1024) {
+      setError("DuitNow QR image must be smaller than 5 MB.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setDuitnowQrInput(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFile(file, 640, 0.85);
+      setDuitnowQrInput(compressed);
+    } catch {
+      setError("Failed to process DuitNow QR image.");
+    }
   };
 
   const handleYoutubeSearch = async () => {
@@ -506,11 +525,13 @@ export default function TenantAdminPage({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ youtubeUrl: url }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       showToast(
         title ? `Now playing on TV: ${title}` : "TV Queue Board music updated"
       );
-      await refresh();
+      if (data.state) applyState(data.state);
+      else await refresh();
     }
   };
 

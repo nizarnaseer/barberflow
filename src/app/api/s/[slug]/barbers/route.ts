@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { deleteBarber, upsertBarber } from "@/lib/db";
+import { deleteBarber, getShopState, upsertBarber } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
 
 export async function POST(
@@ -24,7 +24,8 @@ export async function POST(
       isOnDuty: body.isOnDuty !== false,
     });
     broadcastShopUpdate(slug, "barber_updated");
-    return NextResponse.json({ ok: true });
+    const state = await getShopState(slug);
+    return NextResponse.json({ ok: true, state });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to save barber.";
@@ -45,7 +46,8 @@ export async function DELETE(
     }
     await deleteBarber(slug, id);
     broadcastShopUpdate(slug, "barber_deleted");
-    return NextResponse.json({ ok: true });
+    const state = await getShopState(slug);
+    return NextResponse.json({ ok: true, state });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to remove barber.";

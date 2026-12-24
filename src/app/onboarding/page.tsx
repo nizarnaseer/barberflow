@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Mail,
 } from "lucide-react";
+import { compressImageFile } from "@/lib/imageCompress";
 import type { SaasPlanConfig, ShopSettings } from "@/lib/types";
 
 export default function OnboardingPage() {
@@ -76,22 +77,21 @@ export default function OnboardingPage() {
     }
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setError("Logo image must be smaller than 2 MB.");
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Logo image must be smaller than 5 MB.");
       return;
     }
     setError(null);
     setLogoName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setLogoUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFile(file, 360, 0.82);
+      setLogoUrl(compressed);
+    } catch {
+      setError("Could not process logo image.");
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -1,5 +1,8 @@
+import { cache } from "react";
 import type { Metadata } from "next";
-import { getShopState } from "@/lib/db";
+import { getShopSeoSummary } from "@/lib/db";
+
+const getCachedSeo = cache(async (slug: string) => getShopSeoSummary(slug));
 
 export async function generateMetadata({
   params,
@@ -8,12 +11,17 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   try {
-    const state = await getShopState(slug);
-    const { settings } = state;
-    const title = `${settings.shopName} — Walk-In QR Queue & Booking`;
-    const description = `${settings.tagline}${
-      settings.address ? ` Located at ${settings.address}.` : ""
-    } Open ${settings.openHours}. Scan QR to check barber availability and book your cut.`;
+    const seo = await getCachedSeo(slug);
+    if (!seo) {
+      return {
+        title: "Barbershop Check-In",
+        description: "Walk-in QR queue and booking on www.barbers.com.my",
+      };
+    }
+    const title = `${seo.shopName} — Walk-In QR Queue & Booking`;
+    const description = `${seo.tagline}${
+      seo.address ? ` Located at ${seo.address}.` : ""
+    } Open ${seo.openHours}. Scan QR to check barber availability and book your cut.`;
 
     return {
       title,
@@ -53,30 +61,28 @@ export default async function ShopLayout({
   let localBusinessJsonLd: Record<string, unknown> | null = null;
 
   try {
-    const state = await getShopState(slug);
-    const { settings, services } = state;
-    localBusinessJsonLd = {
-      "@context": "https://schema.org",
-      "@type": "BarberShop",
-      name: settings.shopName,
-      description: settings.tagline,
-      url: `https://www.barbers.com.my/s/${slug}`,
-      telephone: settings.phone || undefined,
-      address: settings.address
-        ? {
-            "@type": "PostalAddress",
-            streetAddress: settings.address,
-            addressCountry: "MY",
-          }
-        : undefined,
-      openingHours: settings.openHours,
-      priceRange: "RM",
-      hasOfferCatalog: {
-        "@type": "OfferCatalog",
-        name: `${settings.shopName} Services`,
-        itemListElement: services
-          .filter((s) => s.isActive)
-          .map((s) => ({
+    const seo = await getCachedSeo(slug);
+    if (seo) {
+      localBusinessJsonLd = {
+        "@context": "https://schema.org",
+        "@type": "BarberShop",
+        name: seo.shopName,
+        description: seo.tagline,
+        url: `https://www.barbers.com.my/s/${slug}`,
+        telephone: seo.phone || undefined,
+        address: seo.address
+          ? {
+              "@type": "PostalAddress",
+              streetAddress: seo.address,
+              addressCountry: "MY",
+            }
+          : undefined,
+        openingHours: seo.openHours,
+        priceRange: "RM",
+        hasOfferCatalog: {
+          "@type": "OfferCatalog",
+          name: `${seo.shopName} Services`,
+          itemListElement: seo.services.map((s) => ({
             "@type": "Offer",
             itemOffered: {
               "@type": "Service",
@@ -86,8 +92,9 @@ export default async function ShopLayout({
             price: String(s.price),
             priceCurrency: "MYR",
           })),
-      },
-    };
+        },
+      };
+    }
   } catch {
     localBusinessJsonLd = null;
   }

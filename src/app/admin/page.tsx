@@ -58,32 +58,55 @@ export default function PlatformAdminPage() {
     setTimeout(() => setToast(null), 3000);
   };
 
+  const applyPlatformData = useCallback(
+    (data: {
+      plans?: SaasPlanConfig[];
+      shops?: ShopSummary[];
+      showActiveShops?: boolean;
+      email?: { configured?: boolean; apiKeyHint?: string; emailFrom?: string };
+      toyyibpay?: {
+        configured?: boolean;
+        secretKeyHint?: string;
+        categoryCode?: string;
+        sandbox?: boolean;
+      };
+    }) => {
+      setPlans(data.plans ?? []);
+      setShops(data.shops ?? []);
+      setShowActiveShops(Boolean(data.showActiveShops));
+      if (data.email) {
+        setEmailConfigured(Boolean(data.email.configured));
+        setEmailKeyHint(String(data.email.apiKeyHint ?? ""));
+        if (data.email.emailFrom) {
+          setEmailFrom(String(data.email.emailFrom));
+        }
+      }
+      if (data.toyyibpay) {
+        setTpConfigured(Boolean(data.toyyibpay.configured));
+        setTpSecretHint(String(data.toyyibpay.secretKeyHint ?? ""));
+        setTpCategoryCode(String(data.toyyibpay.categoryCode ?? ""));
+        setTpSandbox(Boolean(data.toyyibpay.sandbox));
+      }
+    },
+    []
+  );
+
   const loadData = useCallback(async () => {
     try {
       const res = await fetch("/api/platform", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        setPlans(data.plans ?? []);
-        setShops(data.shops ?? []);
-        setShowActiveShops(Boolean(data.showActiveShops));
-        if (data.email) {
-          setEmailConfigured(Boolean(data.email.configured));
-          setEmailKeyHint(String(data.email.apiKeyHint ?? ""));
-          if (data.email.emailFrom) {
-            setEmailFrom(String(data.email.emailFrom));
-          }
-        }
-        if (data.toyyibpay) {
-          setTpConfigured(Boolean(data.toyyibpay.configured));
-          setTpSecretHint(String(data.toyyibpay.secretKeyHint ?? ""));
-          setTpCategoryCode(String(data.toyyibpay.categoryCode ?? ""));
-          setTpSandbox(Boolean(data.toyyibpay.sandbox));
+        applyPlatformData(data);
+        try {
+          sessionStorage.setItem("barbers_platform_cache", JSON.stringify(data));
+        } catch {
+          // Ignore quota exceeded
         }
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyPlatformData]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -91,9 +114,18 @@ export default function PlatformAdminPage() {
       if (savedPin) {
         setUnlockedPin(savedPin);
       }
+      try {
+        const cached = sessionStorage.getItem("barbers_platform_cache");
+        if (cached) {
+          applyPlatformData(JSON.parse(cached));
+          setLoading(false);
+        }
+      } catch {
+        // Ignore malformed cache
+      }
       void loadData();
     });
-  }, [loadData]);
+  }, [loadData, applyPlatformData]);
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,6 +195,10 @@ export default function PlatformAdminPage() {
     }
   ) => {
     if (!unlockedPin) return;
+    const prevShops = shops;
+    setShops((curr) =>
+      curr.map((s) => (s.slug === slug ? { ...s, ...patch } : s))
+    );
     const res = await fetch("/api/platform", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -177,6 +213,9 @@ export default function PlatformAdminPage() {
     if (res.ok) {
       setShops(data.shops);
       showToast(`Updated /s/${slug}`);
+    } else {
+      setShops(prevShops);
+      setError(data.error ?? "Failed to update shop.");
     }
   };
 
@@ -264,9 +303,11 @@ export default function PlatformAdminPage() {
 
   const handleToggleShowActiveShops = async () => {
     if (!unlockedPin) return;
+    const prev = showActiveShops;
+    const next = !prev;
+    setShowActiveShops(next);
     setTogglingShowShops(true);
     try {
-      const next = !showActiveShops;
       const res = await fetch("/api/platform", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -284,7 +325,11 @@ export default function PlatformAdminPage() {
             ? "Active Barbershops are now visible on www.barbers.com.my"
             : "Active Barbershops hidden from www.barbers.com.my homepage"
         );
+      } else {
+        setShowActiveShops(prev);
       }
+    } catch {
+      setShowActiveShops(prev);
     } finally {
       setTogglingShowShops(false);
     }

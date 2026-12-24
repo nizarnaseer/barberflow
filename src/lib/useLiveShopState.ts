@@ -21,6 +21,17 @@ export function useLiveShopState(slug: string, initialState?: ShopState | null) 
     [slug]
   );
 
+  const applyState = useCallback(
+    (nextState: ShopState) => {
+      setState(nextState);
+      saveCache(nextState);
+      setNotFound(false);
+      setLoading(false);
+      setConnected(true);
+    },
+    [saveCache]
+  );
+
   const refresh = useCallback(async () => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
@@ -28,25 +39,26 @@ export function useLiveShopState(slug: string, initialState?: ShopState | null) 
       const res = await fetch(`/api/s/${slug}/state`, { cache: "no-store" });
       if (res.status === 404) {
         setNotFound(true);
+        setConnected(false);
         return;
       }
       if (res.ok) {
         const data = (await res.json()) as ShopState;
-        setState(data);
-        saveCache(data);
-        setNotFound(false);
+        applyState(data);
+      } else {
+        setConnected(false);
       }
     } catch {
-      // Ignore transient network errors
+      setConnected(false);
     } finally {
       inFlightRef.current = false;
       setLoading(false);
     }
-  }, [slug, saveCache]);
+  }, [slug, applyState]);
 
   useEffect(() => {
-    if (!initialState) {
-      queueMicrotask(() => {
+    queueMicrotask(() => {
+      if (!initialState) {
         try {
           const cached = sessionStorage.getItem(`barbers_state_${slug}`);
           if (cached) {
@@ -56,42 +68,28 @@ export function useLiveShopState(slug: string, initialState?: ShopState | null) 
         } catch {
           // Ignore malformed cache
         }
-      });
-    }
-
-    void refresh();
-
-    let eventSource: EventSource | null = null;
-    try {
-      eventSource = new EventSource(`/api/s/${slug}/stream`);
-      eventSource.onopen = () => setConnected(true);
-      eventSource.onmessage = (event) => {
-        try {
-          const parsed = JSON.parse(event.data) as ShopState;
-          setState(parsed);
-          saveCache(parsed);
-          setLoading(false);
-          setConnected(true);
-        } catch {
-          // Ignore malformed event
-        }
-      };
-      eventSource.onerror = () => {
-        setConnected(false);
-      };
-    } catch {
-      setConnected(false);
-    }
+      }
+      void refresh();
+    });
 
     const interval = setInterval(() => {
-      void refresh();
-    }, 15_000);
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    }, 8_000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      if (eventSource) eventSource.close();
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [refresh, slug, initialState, saveCache]);
+  }, [refresh, slug, initialState]);
 
-  return { state, loading, notFound, connected, refresh };
+  return { state, loading, notFound, connected, refresh, applyState };
 }

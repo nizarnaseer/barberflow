@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  getNextWaitingForShop,
+  getNextWaitingWithShopName,
   getShopState,
   recordNotificationLog,
   updateBookingAction,
@@ -47,10 +47,9 @@ export async function PATCH(
     });
 
     if (action === "complete" || action === "checkout") {
-      const next = await getNextWaitingForShop(slug);
+      const next = await getNextWaitingWithShopName(slug);
       if (next) {
-        const state = await getShopState(slug);
-        const msg = `Hi ${next.customerName} (#${next.ticketCode}), you're next in 5 minutes at ${state.settings.shopName}! Please head to your barber chair.`;
+        const msg = `Hi ${next.customerName} (#${next.ticketCode}), you're next in 5 minutes at ${next.shopName}! Please head to your barber chair.`;
         const res = await dispatchCustomerNotification({
           phone: next.customerPhone,
           message: msg,
@@ -67,7 +66,8 @@ export async function PATCH(
     }
 
     broadcastShopUpdate(slug, "booking_updated");
-    return NextResponse.json({ ok: true });
+    const state = await getShopState(slug);
+    return NextResponse.json({ ok: true, state });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to update booking.";
