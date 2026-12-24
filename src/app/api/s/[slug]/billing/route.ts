@@ -77,7 +77,6 @@ export async function POST(
   try {
     const { slug } = await context.params;
     const body = await request.json();
-    const method = String(body.method ?? "toyyibpay");
     const rawTarget = String(body.targetPlan ?? "");
     const state = await getShopState(slug);
     const effectivePlan: "starter" | "pro" | "enterprise" =
@@ -93,7 +92,7 @@ export async function POST(
       ? Math.round(matchedPlan.priceMyr * 100)
       : getDefaultPlanAmountCents(effectivePlan);
 
-    // 1. ToyyibPay (Malaysian FPX Online Banking & Card)
+    // 1. ToyyibPay (Malaysian FPX Online Banking)
     const tp = await getToyyibPayConfig();
     if (tp.secretKey && tp.categoryCode) {
       const baseUrl = tp.sandbox
@@ -117,7 +116,7 @@ export async function POST(
         billTo: (state.settings.ownerName || state.settings.shopName).slice(0, 100),
         billEmail: state.settings.email || "billing@barbers.com.my",
         billPhone: phoneDigits,
-        billPaymentChannel: method === "card" ? "1" : "0",
+        billPaymentChannel: "0",
       });
 
       const tpRes = await fetch(`${baseUrl}/index.php/api/createBill`, {
@@ -155,7 +154,7 @@ export async function POST(
     await dispatchWelcomeEmailsForShop(slug, origin);
     return NextResponse.json({
       ok: true,
-      method,
+      method: "toyyibpay",
       redirectUrl: `/s/${slug}/admin`,
     });
   } catch (err) {

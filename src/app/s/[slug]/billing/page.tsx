@@ -6,7 +6,6 @@ import Link from "next/link";
 import {
   Building2,
   CheckCircle2,
-  CreditCard,
   ShieldCheck,
   ArrowRight,
   AlertCircle,
@@ -22,7 +21,6 @@ export default function SaasBillingPage({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { state, loading } = useLiveShopState(slug);
-  const [method, setMethod] = useState<"toyyibpay" | "card">("toyyibpay");
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [verifiedSuccess, setVerifiedSuccess] = useState(false);
@@ -112,7 +110,7 @@ export default function SaasBillingPage({
       const res = await fetch(`/api/s/${slug}/billing`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ method, targetPlan: selectedPlan }),
+        body: JSON.stringify({ method: "toyyibpay", targetPlan: selectedPlan }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -221,46 +219,18 @@ export default function SaasBillingPage({
             </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <div className="text-xs font-medium text-stone-700">
-              Select Payment Method (Malaysia)
+              Payment Method (Malaysia)
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setMethod("toyyibpay")}
-                className={`flex items-center gap-2.5 rounded-lg border p-3.5 text-left text-xs font-medium transition ${
-                  method === "toyyibpay"
-                    ? "border-[#113C2D] bg-[#113C2D]/5 text-stone-900"
-                    : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
-                }`}
-              >
-                <Building2 className="h-4 w-4 text-[#113C2D]" />
-                <div>
-                  <div>ToyyibPay (FPX)</div>
-                  <div className="text-[10px] text-stone-500">
-                    Maybank2u, CIMB, RHB, Public
-                  </div>
+            <div className="flex items-center gap-3 rounded-lg border border-[#113C2D] bg-[#113C2D]/5 p-3.5 text-xs font-medium text-stone-900">
+              <Building2 className="h-4 w-4 shrink-0 text-[#113C2D]" />
+              <div>
+                <div>ToyyibPay (FPX Online Banking)</div>
+                <div className="text-[11px] font-normal text-stone-500">
+                  Maybank2u, CIMB, RHB, Public Bank &amp; all FPX banks
                 </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMethod("card")}
-                className={`flex items-center gap-2.5 rounded-lg border p-3.5 text-left text-xs font-medium transition ${
-                  method === "card"
-                    ? "border-[#113C2D] bg-[#113C2D]/5 text-stone-900"
-                    : "border-stone-200 bg-white text-stone-600 hover:border-stone-300"
-                }`}
-              >
-                <CreditCard className="h-4 w-4 text-sky-700" />
-                <div>
-                  <div>ToyyibPay (Card)</div>
-                  <div className="text-[10px] text-stone-500">
-                    Visa / Mastercard via ToyyibPay
-                  </div>
-                </div>
-              </button>
+              </div>
             </div>
           </div>
 
@@ -308,7 +278,7 @@ export default function SaasBillingPage({
           <div className="mt-4 flex items-center justify-between text-[11px] text-stone-500">
             <span className="inline-flex items-center gap-1">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Secured by ToyyibPay FPX &amp; Card
+              Secured by ToyyibPay FPX
             </span>
             <Link
               href={`/s/${slug}/admin`}

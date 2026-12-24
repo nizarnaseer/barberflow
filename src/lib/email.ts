@@ -342,7 +342,7 @@ export async function sendSubscriptionRenewalEmail(params: {
         </tr>
       </table>
       <p style="margin:0;font-size:13px;line-height:1.6;color:#57534E;">
-        Tap the button below to renew securely with Malaysian FPX online banking or Card via ToyyibPay.
+        Tap the button below to renew securely with Malaysian FPX online banking via ToyyibPay.
       </p>
     `,
   });
