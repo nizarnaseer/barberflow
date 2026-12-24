@@ -71,6 +71,13 @@ export default function RootLayout({
         name: "Barbers Malaysia",
         url: "https://www.barbers.com.my",
         logo: "https://www.barbers.com.my/icon.svg",
+        email: "barbersinfosys@gmail.com",
+        contactPoint: {
+          "@type": "ContactPoint",
+          contactType: "customer support",
+          email: "barbersinfosys@gmail.com",
+          areaServed: "MY",
+        },
         areaServed: "MY",
       },
       {

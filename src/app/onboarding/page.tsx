@@ -566,6 +566,16 @@ export default function OnboardingPage() {
             </button>
           </form>
         </div>
+
+        <p className="text-center text-xs text-stone-500">
+          Need help setting up? Email{" "}
+          <a
+            href="mailto:barbersinfosys@gmail.com"
+            className="font-semibold text-[#113C2D] hover:underline"
+          >
+            barbersinfosys@gmail.com
+          </a>
+        </p>
       </div>
     </div>
   );

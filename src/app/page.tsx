@@ -598,10 +598,16 @@ export default function SaasLandingPage() {
       </main>
 
       <footer className="border-t border-stone-200 bg-white py-6">
-        <div className="mx-auto flex max-w-6xl items-center justify-center px-4 text-xs text-stone-500 sm:justify-start sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs text-stone-500 sm:flex-row sm:px-6">
           <span>
             © {new Date().getFullYear()} www.barbers.com.my. All rights reserved.
           </span>
+          <a
+            href="mailto:barbersinfosys@gmail.com"
+            className="font-medium text-stone-600 transition hover:text-[#113C2D]"
+          >
+            Support: barbersinfosys@gmail.com
+          </a>
         </div>
       </footer>
     </div>

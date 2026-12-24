@@ -36,6 +36,7 @@ async function sendSingleEmail(params: {
       body: JSON.stringify({
         from,
         to: [params.to],
+        reply_to: "barbersinfosys@gmail.com",
         subject: params.subject,
         html: params.html,
       }),
@@ -121,6 +122,7 @@ function wrapEmailLayout(params: {
             <td style="padding:18px 28px;background-color:#F7F6F2;border-top:1px solid #E7E5E4;font-size:11px;color:#78716C;line-height:1.5;">
               <div>&copy; ${year} www.barbers.com.my. All rights reserved.</div>
               <div style="margin-top:2px;">Cloud Queue, Booking &amp; Operations Platform for Barbershops</div>
+              <div style="margin-top:6px;">Support: <a href="mailto:barbersinfosys@gmail.com" style="color:#113C2D;text-decoration:none;font-weight:600;">barbersinfosys@gmail.com</a></div>
             </td>
           </tr>
         </table>
