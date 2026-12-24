@@ -864,10 +864,7 @@ export default function HomePage() {
           <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
             <div className="border-b border-stone-200 bg-stone-50 px-5 py-3.5">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-700">
-                {t(
-                  "Compare Packages — Exact Features Included",
-                  "Bandingkan Pakej — Ciri Tepat Mengikut Pelan"
-                )}
+                {t("Compare Packages", "Bandingkan Pakej")}
               </h3>
             </div>
             <div className="overflow-x-auto">
@@ -887,7 +884,7 @@ export default function HomePage() {
                   {[
                     [
                       t("Duration / Billing", "Tempoh / Bil"),
-                      t("7 Days (1x per SSM)", "7 Hari (1x setiap SSM)"),
+                      t("7 Days Free", "7 Hari Percuma"),
                       t("Monthly", "Bulanan"),
                       t("Monthly", "Bulanan"),
                       t("Monthly", "Bulanan"),
@@ -900,7 +897,7 @@ export default function HomePage() {
                       t("Unlimited", "Tanpa Had"),
                     ],
                     [
-                      t("Shop Branches (same SSM)", "Cawangan (SSM sama)"),
+                      t("Shop Branches", "Cawangan Kedai"),
                       t("1 Shop", "1 Kedai"),
                       t("1 Shop", "1 Kedai"),
                       t("1 Shop", "1 Kedai"),
@@ -908,8 +905,18 @@ export default function HomePage() {
                     ],
                     [
                       t(
-                        "Customer QR Walk-In & Busy Status",
-                        "QR Walk-In & Status Sibuk"
+                        "Dedicated Booking Link & Counter QR",
+                        "Pautan Tempahan & QR Kaunter"
+                      ),
+                      true,
+                      true,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "Live Available / Busy / Off Chair Status",
+                        "Status Kerusi Tersedia / Sibuk / Tutup"
                       ),
                       true,
                       true,
@@ -927,7 +934,10 @@ export default function HomePage() {
                       true,
                     ],
                     [
-                      t("Cash & DuitNow QR Checkout", "Bayaran Tunai & DuitNow QR"),
+                      t(
+                        "Cash & DuitNow QR Checkout (0% Commission)",
+                        "Bayaran Tunai & DuitNow QR (0% Komisen)"
+                      ),
                       true,
                       true,
                       true,
@@ -935,8 +945,28 @@ export default function HomePage() {
                     ],
                     [
                       t(
-                        "Advance Pre-Booking (Future Slots)",
-                        "Tempahan Awal (Slot Masa Hadapan)"
+                        "Staff & Owner PIN Access + Auto Google SEO",
+                        "Akses PIN Staf & Pemilik + SEO Google Automatik"
+                      ),
+                      true,
+                      true,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "English & Bahasa Melayu Toggle",
+                        "Tukar Bahasa Inggeris & Bahasa Melayu"
+                      ),
+                      true,
+                      true,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "Advance Pre-Booking & Slot Conflict Protection",
+                        "Tempahan Awal & Sekatan Pertindihan Slot"
                       ),
                       true,
                       false,
@@ -945,8 +975,8 @@ export default function HomePage() {
                     ],
                     [
                       t(
-                        "TV Queue Board + Voice & YouTube Music",
-                        "Papan TV + Suara & Muzik YouTube"
+                        "Lobby TV Queue Board + Voice Call-Out & YouTube Music",
+                        "Papan TV Lobi + Panggilan Suara & Muzik YouTube"
                       ),
                       true,
                       false,
@@ -965,8 +995,38 @@ export default function HomePage() {
                     ],
                     [
                       t(
-                        "AI Style Recommender & AI WhatsApp Drafts",
-                        "Cadangan Gaya AI & Draf WhatsApp AI"
+                        "AI Haircut & Beard Style Recommender",
+                        "Cadangan Gaya Rambut & Jambang AI"
+                      ),
+                      true,
+                      false,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "AI Smart Service Upsell (Owner Toggle & Pricing)",
+                        "Upsell Servis Pintar AI (Suis & Harga Pemilik)"
+                      ),
+                      true,
+                      false,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "AI WhatsApp Follow-Up & Promo Drafts",
+                        "Draf Follow-Up & Promo WhatsApp AI"
+                      ),
+                      true,
+                      false,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "AI Daily Owner Closing Summary (WhatsApp / Email)",
+                        "Ringkasan Penutupan Harian Pemilik AI (WhatsApp / Emel)"
                       ),
                       true,
                       false,
@@ -981,6 +1041,16 @@ export default function HomePage() {
                       true,
                       false,
                       true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "Multi-Branch Switcher & Combined Sales Dashboard",
+                        "Penukar Cawangan & Papan Jualan Gabungan"
+                      ),
+                      false,
+                      false,
+                      false,
                       true,
                     ],
                     [
