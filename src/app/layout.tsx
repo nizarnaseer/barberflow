@@ -3,7 +3,7 @@ import { LanguageProvider } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.barbers.com.my"),
+  metadataBase: new URL("https://barbers.com.my"),
   title: {
     default: "Barbers Malaysia | Online Booking & QR Queue System for Barbershops",
     template: "%s | Barbers Malaysia",
@@ -20,21 +20,23 @@ export const metadata: Metadata = {
     "duitnow qr barbershop",
   ],
   alternates: {
-    canonical: "https://www.barbers.com.my",
+    canonical: "https://barbers.com.my",
   },
   openGraph: {
     type: "website",
     locale: "en_MY",
-    url: "https://www.barbers.com.my",
+    url: "https://barbers.com.my",
     siteName: "Barbers Malaysia",
     title: "Barbers Malaysia | Online Booking & QR Queue System for Barbershops",
     description:
       "Give your barbershop its own booking link, door QR queue, Lobby TV screen, and daily sales tracking — runs on your own phone, iPad, or TV. Try free for 7 days.",
     images: [
       {
-        url: "/brand/barbers-logo-icon.png",
+        url: "https://barbers.com.my/brand/barbers-logo-icon.png",
+        secureUrl: "https://barbers.com.my/brand/barbers-logo-icon.png",
         width: 1080,
         height: 1080,
+        type: "image/png",
         alt: "Barbers Malaysia",
       },
     ],
@@ -44,14 +46,17 @@ export const metadata: Metadata = {
     title: "Barbers Malaysia | Online Booking & QR Queue System for Barbershops",
     description:
       "Online booking, QR walk-in queue, Lobby TV board & sales tracking for Malaysian barbershops. Try free for 7 days.",
-    images: ["/brand/barbers-logo-icon.png"],
+    images: ["https://barbers.com.my/brand/barbers-logo-icon.png"],
   },
   robots: {
     index: true,
     follow: true,
   },
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon", sizes: "64x64", type: "image/png" },
+    ],
     apple: [{ url: "/apple-icon", sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {

@@ -30,19 +30,29 @@ export async function generateMetadata({
       title,
       description,
       alternates: {
-        canonical: `https://www.barbers.com.my/s/${slug}`,
+        canonical: `https://barbers.com.my/s/${slug}`,
       },
       openGraph: {
         type: "website",
         locale: "en_MY",
-        url: `https://www.barbers.com.my/s/${slug}`,
+        url: `https://barbers.com.my/s/${slug}`,
         title,
         description,
+        images: [
+          {
+            url: "https://barbers.com.my/brand/barbers-logo-icon.png",
+            width: 1080,
+            height: 1080,
+            type: "image/png",
+            alt: title,
+          },
+        ],
       },
       twitter: {
         card: "summary",
         title,
         description,
+        images: ["https://barbers.com.my/brand/barbers-logo-icon.png"],
       },
     };
   } catch {
