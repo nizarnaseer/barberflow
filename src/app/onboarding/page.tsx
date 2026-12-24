@@ -145,7 +145,7 @@ export default function OnboardingPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Failed to create workspace.");
+        setError(data.error ?? "Failed to create barbershop account.");
         return;
       }
       if (plan === "trial") {
@@ -180,8 +180,8 @@ export default function OnboardingPage() {
                 </h1>
                 <p className="text-xs text-stone-500">
                   {emailsSent
-                    ? `We sent a Welcome email and a Workspace Details email to ${shop.email}.`
-                    : `Workspace created for ${shop.email}. Save your links & PINs below.`}
+                    ? `We sent a Welcome email and a Shop Links & PINs email to ${shop.email}.`
+                    : `Barbershop account created for ${shop.email}. Save your links & PINs below.`}
                 </p>
               </div>
             </div>
@@ -189,7 +189,7 @@ export default function OnboardingPage() {
             <div className="mt-5 space-y-4 text-xs">
               <div className="rounded-lg border border-stone-200 bg-stone-50 p-4 space-y-2">
                 <div className="font-semibold uppercase tracking-wider text-stone-600">
-                  Your Workspace Links
+                  Your Barbershop Links
                 </div>
                 <div>
                   <span className="text-stone-500">Customer QR Check-In:</span>{" "}
@@ -275,7 +275,7 @@ export default function OnboardingPage() {
             </div>
             <div>
               <h1 className="text-lg font-semibold text-stone-900">
-                Register Barbershop Workspace
+                Register Your Barbershop
               </h1>
               <p className="text-xs text-stone-500">
                 Submit your shop logo, SSM business registration, and branch
@@ -337,7 +337,7 @@ export default function OnboardingPage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-stone-700">
-                  Workspace URL *
+                  Your Shop Booking Link *
                 </label>
                 <div className="flex items-center rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm">
                   <span className="font-mono text-xs text-stone-400">/s/</span>
@@ -560,7 +560,7 @@ export default function OnboardingPage() {
               className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#113C2D] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
             >
               {submitting
-                ? "Creating Workspace..."
+                ? "Creating Your Shop..."
                 : "Create Barbershop Account"}
               <ArrowRight className="h-4 w-4" />
             </button>

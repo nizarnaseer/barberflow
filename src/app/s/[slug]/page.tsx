@@ -312,7 +312,7 @@ export default function TenantCustomerPage({
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F6F2] p-6 text-center text-stone-800">
         <h1 className="text-xl font-semibold text-stone-900">
-          Workspace Not Found
+          Shop Not Found
         </h1>
         <p className="mt-2 text-xs text-stone-500">
           No barbershop exists at <span className="font-mono">/s/{slug}</span>.

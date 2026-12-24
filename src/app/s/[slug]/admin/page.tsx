@@ -539,7 +539,7 @@ export default function TenantAdminPage({
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F6F2] p-6 text-center text-stone-800">
         <h1 className="text-xl font-semibold text-stone-900">
-          Workspace Not Found
+          Shop Not Found
         </h1>
         <Link
           href="/"
@@ -698,7 +698,7 @@ export default function TenantAdminPage({
                       : `Subscription renews in ${daysLeft ?? 0} day${daysLeft === 1 ? "" : "s"} (${dueStr}).`}
                   </strong>{" "}
                   — Renew via ToyyibPay FPX to avoid interruption to your{" "}
-                  {settings.plan.toUpperCase()} workspace.
+                  {settings.plan.toUpperCase()} shop.
                 </div>
                 <Link
                   href={`/s/${slug}/billing`}
@@ -2594,7 +2594,7 @@ export default function TenantAdminPage({
                     href={`/s/${slug}/billing`}
                     className="text-xs font-semibold text-[#113C2D] hover:underline"
                   >
-                    SaaS Billing ({settings.plan.toUpperCase()} •{" "}
+                    Billing &amp; Plan ({settings.plan.toUpperCase()} •{" "}
                     {settings.subscriptionStatus})
                   </Link>
                 </div>

@@ -137,14 +137,14 @@ export default function SaasBillingPage({
         <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8">
           <div className="border-b border-stone-200 pb-5">
             <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#113C2D]">
-              Barbers SaaS Checkout
+              Barbers Plan Checkout
             </div>
             <h1 className="mt-1 text-xl font-semibold text-stone-900">
               Activate {settings.shopName}
             </h1>
             <p className="mt-1 text-xs text-stone-500">
-              SSM: {settings.ssmName} ({settings.ssmNumber}) • Software-only
-              monthly subscription.
+              SSM: {settings.ssmName} ({settings.ssmNumber}) • Monthly plan —
+              cancel anytime.
             </p>
           </div>
 
@@ -268,7 +268,7 @@ export default function SaasBillingPage({
             <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
               <span className="flex items-center gap-2 font-medium">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
-                ToyyibPay payment confirmed! Workspace is now active.
+                ToyyibPay payment confirmed! Your barbershop is now active.
               </span>
               <Link
                 href={`/s/${slug}/admin`}
@@ -301,7 +301,7 @@ export default function SaasBillingPage({
                 : settings.subscriptionStatus === "active" &&
                     settings.plan === selectedPlan
                   ? `Renew ${selectedPlan.toUpperCase()} (${price})`
-                  : `Pay ${price} & Activate Workspace`}
+                  : `Pay ${price} & Activate Shop`}
             <ArrowRight className="h-4 w-4" />
           </button>
 

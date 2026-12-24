@@ -82,7 +82,7 @@ export default function SaasLandingPage() {
       period: "/mo",
       desc: "Multi-location management for barbershop groups.",
       features: [
-        "Up to 5 branch workspaces",
+        "Up to 5 shop branches",
         "Brand logo & DuitNow QR controls",
         "Centralized floor oversight",
         "Priority onboarding & support",
@@ -173,17 +173,17 @@ export default function SaasLandingPage() {
         {/* Hero */}
         <section className="max-w-3xl space-y-5">
           <div className="inline-flex items-center gap-2 rounded-md border border-stone-200 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#113C2D]">
-            Barbershop Queue &amp; Booking Platform
+            For Malaysian Barbershop Owners
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-stone-900 sm:text-5xl sm:leading-[1.12]">
-            Modern walk-in queue &amp; booking software for barbershops.
+            Online booking &amp; QR queue system for your barbershop.
           </h1>
           <p className="max-w-2xl text-base leading-relaxed text-stone-600">
-            Replace counter bottlenecks and static booking links. Customers scan
-            your QR on entry, view live{" "}
+            Get your own shop booking link and door QR code in 1 minute.
+            Customers scan to see which barber is{" "}
             <span className="font-semibold text-emerald-700">Available</span>{" "}
-            and <span className="font-semibold text-rose-700">Busy</span> barber
-            statuses, pick services with custom durations, and pay directly via
+            or <span className="font-semibold text-rose-700">Busy</span>, book
+            their cut without waiting at the counter, and pay you directly via
             Cash or DuitNow QR.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -288,7 +288,7 @@ export default function SaasLandingPage() {
           <div className="flex flex-col justify-between gap-2 border-b border-stone-200 pb-4 sm:flex-row sm:items-end">
             <div>
               <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
-                Multi-Tenant Directory
+                Shop Directory
               </div>
               <h2 className="mt-1 text-xl font-semibold text-stone-900">
                 Active Barbershops on Barbers
@@ -377,7 +377,7 @@ export default function SaasLandingPage() {
         <section id="pricing" className="space-y-8">
           <div className="border-b border-stone-200 pb-4">
             <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
-              Software-Only Subscriptions
+              Simple Monthly Plans
             </div>
             <h2 className="mt-1 text-xl font-semibold text-stone-900">
               Transparent Monthly Plans
@@ -470,7 +470,7 @@ export default function SaasLandingPage() {
                   {[
                     ["Duration / Billing", "7 Days Free", "Monthly", "Monthly", "Monthly"],
                     ["Active Barbers", "Unlimited", "Up to 3", "Unlimited", "Unlimited"],
-                    ["Branch Workspaces", "1 Shop", "1 Shop", "1 Shop", "Up to 5 Branches"],
+                    ["Shop Branches", "1 Shop", "1 Shop", "1 Shop", "Up to 5 Branches"],
                     ["Customer QR Walk-In & Busy Status", true, true, true, true],
                     ["Custom Service Durations & Working Hours", true, true, true, true],
                     ["Cash & DuitNow QR Checkout", true, true, true, true],
@@ -523,7 +523,7 @@ export default function SaasLandingPage() {
                     name: "What is Barbers (www.barbers.com.my)?",
                     acceptedAnswer: {
                       "@type": "Answer",
-                      text: "Barbers is a cloud walk-in QR queue, advance booking, TV Queue Board, and sales & commission management SaaS built specifically for Malaysian barbershops.",
+                      text: "Barbers is an online booking, walk-in QR queue, Lobby TV board, and sales tracking system built specifically for Malaysian barbershops.",
                     },
                   },
                   {
@@ -566,11 +566,11 @@ export default function SaasLandingPage() {
             {[
               {
                 q: "What is Barbers (www.barbers.com.my)?",
-                a: "A cloud walk-in QR queue, advance pre-booking, TV Queue Board, and barber commission platform built for Malaysian barbershops.",
+                a: "An online booking, walk-in QR queue, Lobby TV board, and sales tracking system built for Malaysian barbershops.",
               },
               {
                 q: "Do I need to buy an iPad or TV hardware?",
-                a: "No. Barbers is 100% software-only — run it on any smartphone, iPad, laptop, or Smart TV browser you already own.",
+                a: "No. You don't need to buy any special machine — just open Barbers on any smartphone, iPad, laptop, or Smart TV you already own.",
               },
               {
                 q: "How do customers pay for their haircut?",

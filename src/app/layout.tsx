@@ -4,15 +4,15 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.barbers.com.my"),
   title: {
-    default: "Barbers Malaysia | Walk-In QR Queue & Barbershop Booking SaaS",
+    default: "Barbers Malaysia | Online Booking & QR Queue System for Barbershops",
     template: "%s | Barbers Malaysia",
   },
   description:
-    "www.barbers.com.my — Cloud walk-in QR queue, advance pre-booking, live Busy/Available barber status, DuitNow QR checkout, and TV Queue Board for Malaysian barbershops.",
+    "Give your barbershop its own booking link and door QR queue. Customers see live Available & Busy barbers, book online, and pay Cash or DuitNow QR. 7-day free trial.",
   keywords: [
     "barbershop queue system malaysia",
     "sistem giliran kedai gunting rambut",
-    "barber booking software malaysia",
+    "barber booking system malaysia",
     "QR walk-in barbershop",
     "kedai gunting rambut online booking",
     "www.barbers.com.my",
@@ -26,15 +26,24 @@ export const metadata: Metadata = {
     locale: "en_MY",
     url: "https://www.barbers.com.my",
     siteName: "Barbers Malaysia",
-    title: "Barbers Malaysia | Walk-In QR Queue & Barbershop Booking SaaS",
+    title: "Barbers Malaysia | Online Booking & QR Queue System for Barbershops",
     description:
-      "Replace counter bottlenecks with QR walk-in queue, live barber chair status, TV Queue Board, AI style recommender, and WhatsApp reminders.",
+      "Give your barbershop its own booking link, door QR queue, Lobby TV screen, and daily sales tracking — runs on your own phone, iPad, or TV. Try free for 7 days.",
+    images: [
+      {
+        url: "/brand/barbers-logo-icon.png",
+        width: 1080,
+        height: 1080,
+        alt: "Barbers Malaysia",
+      },
+    ],
   },
   twitter: {
-    card: "summary_large_image",
-    title: "Barbers Malaysia | Walk-In QR Queue & Barbershop SaaS",
+    card: "summary",
+    title: "Barbers Malaysia | Online Booking & QR Queue System for Barbershops",
     description:
-      "Cloud queue & booking platform built for Malaysian barbershops. 7-day free trial.",
+      "Online booking, QR walk-in queue, Lobby TV board & sales tracking for Malaysian barbershops. Try free for 7 days.",
+    images: ["/brand/barbers-logo-icon.png"],
   },
   robots: {
     index: true,
@@ -70,7 +79,7 @@ export default function RootLayout({
         "@type": "Organization",
         name: "Barbers Malaysia",
         url: "https://www.barbers.com.my",
-        logo: "https://www.barbers.com.my/icon.svg",
+        logo: "https://www.barbers.com.my/brand/barbers-logo-icon.png",
         email: "barbersinfosys@gmail.com",
         contactPoint: {
           "@type": "ContactPoint",

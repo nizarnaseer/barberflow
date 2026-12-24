@@ -162,18 +162,18 @@ export async function sendOnboardingEmails(params: {
 
   // Email 1: Welcome Message
   const welcomeHtml = wrapEmailLayout({
-    eyebrow: "Workspace Active",
+    eyebrow: "Shop Active",
     title: `Welcome to Barbers, ${ownerName}`,
     ctaLabel: "Open Operations Console",
     ctaUrl: adminUrl,
     bodyHtml: `
       <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#44403C;">
-        Your barbershop workspace for <strong>${shopName}</strong> is now active on <strong>www.barbers.com.my</strong>.
+        Your barbershop page for <strong>${shopName}</strong> is now active on <strong>www.barbers.com.my</strong>.
       </p>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;margin:16px 0;">
         <tr>
           <td style="padding:14px 16px;font-size:13px;color:#44403C;">
-            <div style="margin-bottom:6px;"><span style="color:#78716C;">Workspace:</span> <strong style="color:#1C1917;font-family:monospace;">/s/${slug}</strong></div>
+            <div style="margin-bottom:6px;"><span style="color:#78716C;">Shop Link:</span> <strong style="color:#1C1917;font-family:monospace;">/s/${slug}</strong></div>
             <div><span style="color:#78716C;">Active Plan:</span> <strong style="color:#113C2D;">${planLabel}</strong></div>
           </td>
         </tr>
@@ -186,11 +186,11 @@ export async function sendOnboardingEmails(params: {
 
   const welcome = await sendSingleEmail({
     to: toEmail,
-    subject: `Welcome to Barbers — ${shopName} Workspace Activated`,
+    subject: `Welcome to Barbers — ${shopName} Account Activated`,
     html: welcomeHtml,
   });
 
-  // Email 2: Workspace Links, PINs & Password Details
+  // Email 2: Shop Links, PINs & Password Details
   const detailsHtml = wrapEmailLayout({
     eyebrow: "Access Details",
     title: `${shopName} — Links & Access PINs`,
@@ -198,7 +198,7 @@ export async function sendOnboardingEmails(params: {
     ctaUrl: adminUrl,
     bodyHtml: `
       <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#44403C;">
-        Below are the direct links and default security PINs for your barbershop workspace. Please keep your Owner PIN confidential.
+        Below are the direct links and default security PINs for your barbershop page. Please keep your Owner PIN confidential.
       </p>
 
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #E7E5E4;border-radius:8px;border-collapse:separate;overflow:hidden;margin-bottom:18px;">
@@ -247,7 +247,7 @@ export async function sendOnboardingEmails(params: {
 
   const details = await sendSingleEmail({
     to: toEmail,
-    subject: `${shopName} — Workspace Links, Console PIN & Owner Password`,
+    subject: `${shopName} — Shop Links, Staff PIN & Owner Password`,
     html: detailsHtml,
   });
 
@@ -330,7 +330,7 @@ export async function sendSubscriptionRenewalEmail(params: {
     ctaUrl: params.billingUrl,
     bodyHtml: `
       <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#44403C;">
-        Hi ${params.ownerName}, this is a quick reminder to keep your <strong>${params.shopName}</strong> workspace on <strong>www.barbers.com.my</strong> active without interruption.
+        Hi ${params.ownerName}, this is a quick reminder to keep your <strong>${params.shopName}</strong> barbershop on <strong>www.barbers.com.my</strong> active without interruption.
       </p>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;margin:16px 0;">
         <tr>

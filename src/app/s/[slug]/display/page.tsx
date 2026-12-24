@@ -295,7 +295,7 @@ export default function TenantDisplayPage({
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F6F2] p-6 text-center text-stone-800">
         <h1 className="text-xl font-semibold text-stone-900">
-          Workspace Not Found
+          Shop Not Found
         </h1>
         <Link
           href="/"
@@ -333,7 +333,7 @@ export default function TenantDisplayPage({
               TV Queue Board Requires Pro Plan
             </h1>
             <p className="mt-2 text-xs text-stone-500">
-              Your workspace is currently on the Starter plan. Upgrade to Pro to
+              Your shop is currently on the Starter plan. Upgrade to Pro to
               unlock the Lobby TV Queue Board &amp; YouTube Ambience player.
             </p>
             <Link
