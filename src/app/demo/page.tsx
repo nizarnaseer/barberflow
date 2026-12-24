@@ -16,6 +16,8 @@ import {
   Scissors,
   SlidersHorizontal,
   Sparkles,
+  Video,
+  Download,
 } from "lucide-react";
 
 interface DemoSlide {
@@ -167,6 +169,12 @@ export default function ClientDemoPage() {
   const [progress, setProgress] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  const [adAspect, setAdAspect] = useState<"9x16" | "16x9">("9x16");
+  const [recordingAd, setRecordingAd] = useState(false);
+  const [adProgress, setAdProgress] = useState(0);
+  const [adVideoUrl, setAdVideoUrl] = useState<string | null>(null);
+  const [adExt, setAdExt] = useState<"mp4" | "webm">("mp4");
+
   const slide = SLIDES[index];
 
   const nextSlide = useCallback(() => {
@@ -220,6 +228,214 @@ export default function ClientDemoPage() {
       }
     } catch {
       // Ignore
+    }
+  };
+
+  const handleGenerateAdVideo = async () => {
+    if (recordingAd) return;
+    setRecordingAd(true);
+    setAdProgress(0);
+    if (adVideoUrl) {
+      URL.revokeObjectURL(adVideoUrl);
+      setAdVideoUrl(null);
+    }
+
+    try {
+      const width = adAspect === "9x16" ? 1080 : 1920;
+      const height = adAspect === "9x16" ? 1920 : 1080;
+      const isPortrait = height > width;
+
+      const loaded = await Promise.all(
+        SLIDES.map(
+          (s) =>
+            new Promise<DemoSlide & { el: HTMLImageElement }>((res, rej) => {
+              const im = new Image();
+              im.onload = () => res({ ...s, el: im });
+              im.onerror = rej;
+              im.src = s.image;
+            })
+        )
+      );
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const mime = MediaRecorder.isTypeSupported("video/mp4;codecs=avc1")
+        ? "video/mp4;codecs=avc1"
+        : MediaRecorder.isTypeSupported("video/mp4")
+          ? "video/mp4"
+          : "video/webm";
+      setAdExt(mime.includes("mp4") ? "mp4" : "webm");
+
+      const stream = canvas.captureStream(30);
+      const recorder = new MediaRecorder(stream, {
+        mimeType: mime,
+        videoBitsPerSecond: 4_000_000,
+      });
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.push(e.data);
+      };
+      const done = new Promise<void>((res) => {
+        recorder.onstop = () => res();
+      });
+
+      const sceneMs = 2600;
+      const totalMs = loaded.length * sceneMs;
+      recorder.start(100);
+      const start = performance.now();
+
+      while (true) {
+        const elapsed = performance.now() - start;
+        if (elapsed >= totalMs) break;
+        setAdProgress(Math.min(99, Math.round((elapsed / totalMs) * 100)));
+
+        const idx = Math.min(loaded.length - 1, Math.floor(elapsed / sceneMs));
+        const localT = (elapsed % sceneMs) / sceneMs;
+        const sc = loaded[idx];
+
+        ctx.fillStyle = "#F7F6F2";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#113C2D";
+        ctx.fillRect(0, 0, canvas.width, isPortrait ? 130 : 88);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = isPortrait
+          ? "bold 40px system-ui, sans-serif"
+          : "bold 32px system-ui, sans-serif";
+        ctx.fillText(
+          "Barbers  •  barbers.com.my",
+          isPortrait ? 54 : 56,
+          isPortrait ? 78 : 56
+        );
+
+        ctx.fillStyle = "rgba(255,255,255,0.18)";
+        ctx.beginPath();
+        ctx.roundRect(
+          canvas.width - (isPortrait ? 230 : 210),
+          isPortrait ? 40 : 24,
+          160,
+          44,
+          22
+        );
+        ctx.fill();
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "bold 22px monospace";
+        ctx.fillText(
+          `STEP ${sc.step} / 0${loaded.length}`,
+          canvas.width - (isPortrait ? 210 : 190),
+          isPortrait ? 70 : 54
+        );
+
+        const textTop = isPortrait ? 215 : 155;
+        ctx.fillStyle = "#113C2D";
+        ctx.font = "bold 24px system-ui, sans-serif";
+        ctx.fillText(sc.hotspotLabel.toUpperCase(), 56, textTop);
+
+        ctx.fillStyle = "#1C1917";
+        ctx.font = isPortrait
+          ? "bold 48px system-ui, sans-serif"
+          : "bold 40px system-ui, sans-serif";
+        ctx.fillText(sc.title.slice(0, 42), 56, textTop + (isPortrait ? 64 : 50));
+
+        ctx.fillStyle = "#57534E";
+        ctx.font = isPortrait
+          ? "28px system-ui, sans-serif"
+          : "24px system-ui, sans-serif";
+        ctx.fillText(sc.bullets[0] ?? sc.subtitle, 56, textTop + (isPortrait ? 112 : 90));
+
+        const frameX = 56;
+        const frameY = isPortrait ? 390 : 275;
+        const frameW = canvas.width - 112;
+        const frameH = isPortrait ? 1170 : 670;
+
+        ctx.save();
+        ctx.shadowColor = "rgba(0,0,0,0.12)";
+        ctx.shadowBlur = 32;
+        ctx.shadowOffsetY = 12;
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath();
+        ctx.roundRect(frameX, frameY, frameW, frameH, 24);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(frameX, frameY, frameW, frameH, 24);
+        ctx.clip();
+
+        const zoom = 1 + 0.05 * Math.sin(localT * Math.PI);
+        const imgAspect = sc.el.width / sc.el.height;
+        const boxAspect = frameW / frameH;
+        let drawW = 0;
+        let drawH = 0;
+        if (imgAspect > boxAspect) {
+          drawW = frameW * zoom;
+          drawH = drawW / imgAspect;
+        } else {
+          drawH = frameH * zoom;
+          drawW = drawH * imgAspect;
+        }
+        const dx = frameX + (frameW - drawW) / 2;
+        const dy = frameY + (frameH - drawH) / 2;
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(frameX, frameY, frameW, frameH);
+        ctx.drawImage(sc.el, dx, dy, drawW, drawH);
+
+        const hxNum = parseFloat(sc.hotspotX) / 100;
+        const hyNum = parseFloat(sc.hotspotY) / 100;
+        const px = dx + drawW * hxNum;
+        const py = dy + drawH * hyNum;
+        const pulse = 18 + 14 * Math.abs(Math.sin(localT * Math.PI * 3));
+        ctx.beginPath();
+        ctx.arc(px, py, pulse, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(17, 60, 45, 0.25)";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(px, py, 12, 0, Math.PI * 2);
+        ctx.fillStyle = "#113C2D";
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.stroke();
+
+        ctx.restore();
+
+        const ctaY = canvas.height - (isPortrait ? 250 : 96);
+        ctx.fillStyle = "#113C2D";
+        ctx.beginPath();
+        ctx.roundRect(56, ctaY, canvas.width - 112, isPortrait ? 130 : 68, 18);
+        ctx.fill();
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = isPortrait
+          ? "bold 36px system-ui, sans-serif"
+          : "bold 26px system-ui, sans-serif";
+        ctx.fillText(
+          "Start 7-Day Free Trial  →  barbers.com.my",
+          isPortrait ? 145 : 88,
+          ctaY + (isPortrait ? 78 : 44)
+        );
+
+        ctx.fillStyle = "#E7E5E4";
+        ctx.fillRect(0, canvas.height - 10, canvas.width, 10);
+        ctx.fillStyle = "#113C2D";
+        ctx.fillRect(0, canvas.height - 10, canvas.width * (elapsed / totalMs), 10);
+
+        await new Promise((r) => setTimeout(r, 33));
+      }
+
+      recorder.stop();
+      await done;
+      const blob = new Blob(chunks, { type: mime });
+      const url = URL.createObjectURL(blob);
+      setAdVideoUrl(url);
+      setAdProgress(100);
+    } finally {
+      setRecordingAd(false);
     }
   };
 
@@ -483,6 +699,84 @@ export default function ClientDemoPage() {
             </button>
           ))}
         </div>
+
+        {/* Export Promo Ad Video (TikTok / Reels / YouTube / FB Ads) */}
+        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#113C2D] text-white">
+                <Video className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-stone-900">
+                  Export Promo Ad Video (For TikTok, Reels &amp; Facebook Ads)
+                </h2>
+                <p className="mt-0.5 text-xs text-stone-500">
+                  Generate an 18-second animated MP4 video using your real
+                  screenshots — ready to post as an ad to gain barbershop clients.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={adAspect}
+                onChange={(e) => setAdAspect(e.target.value as "9x16" | "16x9")}
+                disabled={recordingAd}
+                className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-800 focus:border-[#113C2D] focus:outline-none"
+              >
+                <option value="9x16">9:16 Vertical (TikTok / Reels / Shorts)</option>
+                <option value="16x9">16:9 Widescreen (FB Feed / YouTube)</option>
+              </select>
+              <button
+                type="button"
+                disabled={recordingAd}
+                onClick={handleGenerateAdVideo}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+              >
+                <Video className="h-3.5 w-3.5" />
+                {recordingAd ? `Rendering Video (${adProgress}%)...` : "Generate Ad Video"}
+              </button>
+            </div>
+          </div>
+
+          {recordingAd && (
+            <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-stone-100">
+              <div
+                className="h-full bg-[#113C2D] transition-all duration-200"
+                style={{ width: `${adProgress}%` }}
+              />
+            </div>
+          )}
+
+          {adVideoUrl && (
+            <div className="mt-5 flex flex-col items-start gap-4 border-t border-stone-200 pt-5 sm:flex-row sm:items-center">
+              <video
+                src={adVideoUrl}
+                controls
+                className="max-h-72 rounded-xl border border-stone-200 bg-black"
+              />
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-emerald-700">
+                  Your Ad Video is Ready!
+                </div>
+                <p className="text-xs text-stone-500">
+                  Download this {adAspect === "9x16" ? "1080×1920 vertical" : "1920×1080 widescreen"}{" "}
+                  video and upload it directly to TikTok Ads, Meta Ads Manager, or
+                  WhatsApp Status.
+                </p>
+                <a
+                  href={adVideoUrl}
+                  download={`barbers-ad-${adAspect}.${adExt}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download {adAspect.toUpperCase()} Video (.{adExt})
+                </a>
+              </div>
+            </div>
+          )}
+        </section>
 
         {/* Quick Live Sandbox Links */}
         <div className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-4">
