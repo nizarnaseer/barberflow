@@ -239,6 +239,38 @@ export interface EnterpriseBranchSummary {
   monthPaidCount: number;
 }
 
+export interface BarberDailyCutProgress {
+  dateKey: string;
+  label: string;
+  cuts: number;
+  avgMin: number;
+  plannedAvgMin: number;
+}
+
+export interface BarberProgressReport {
+  barberId: number;
+  barberName: string;
+  specialty: string;
+  avatarUrl: string;
+  dutyStatus: BarberDutyStatus;
+  avgCutMin: number | null;
+  recentAvgCutMin: number | null;
+  priorAvgCutMin: number | null;
+  trendDeltaMin: number | null;
+  trend: "improving" | "slower" | "steady" | "insufficient";
+  paceVsMenuPct: number | null;
+  timedCutsCount: number;
+  dailyProgress: BarberDailyCutProgress[];
+  todayBreakMin: number;
+  todayBreakCount: number;
+  monthBreakMin: number;
+  monthBreakCount: number;
+  avgBreakMin: number | null;
+  activeBreakMin: number | null;
+  monthLeaveDays: number;
+  totalLeaveDays: number;
+}
+
 export interface ShopState {
   settings: ShopSettings;
   services: Service[];
@@ -255,6 +287,7 @@ export interface ShopState {
   todayCashRevenue: number;
   learnedNewWalkInWaitMin?: number;
   learnedSamplesTotal?: number;
+  barberProgress?: BarberProgressReport[];
   todayQrRevenue: number;
   todayPaidCount: number;
   monthRevenue: number;

@@ -14,10 +14,12 @@ import {
 } from "./plans";
 import { DEMO_SHOP_SLUG } from "./demoGuard";
 import {
+  buildBarberProgressReports,
   buildPaceProfile,
   parseServiceIds,
   predictBookingDurationMin,
   simulateQueueWaitTimes,
+  type BarberStatusLogSample,
   type CompletedCutSample,
 } from "./paceLearning";
 import type {
@@ -70,7 +72,7 @@ function getClient(): Client {
   return globalForDb.__libsqlClient;
 }
 
-const SCHEMA_VERSION = "2026-12-26-v10";
+const SCHEMA_VERSION = "2026-12-26-v11";
 
 async function getDb(): Promise<Client> {
   const client = getClient();
@@ -204,6 +206,16 @@ async function initSchema(db: Client): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_bookings_shop_paid ON bookings(shop_id, payment_status, completed_at);
     CREATE INDEX IF NOT EXISTS idx_customers_shop ON customers(shop_id, last_visit_at);
     CREATE INDEX IF NOT EXISTS idx_notif_shop ON notifications_log(shop_id, created_at);
+
+    CREATE TABLE IF NOT EXISTS barber_status_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      shop_id INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+      barber_id INTEGER NOT NULL REFERENCES barbers(id) ON DELETE CASCADE,
+      status TEXT NOT NULL,
+      started_at INTEGER NOT NULL,
+      ended_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_barber_status_logs_shop ON barber_status_logs(shop_id, barber_id, started_at);
 
     CREATE TABLE IF NOT EXISTS saas_plans (
       id TEXT PRIMARY KEY,
@@ -1484,6 +1496,8 @@ export async function getShopState(slug: string): Promise<ShopState> {
   const startOfMonthMs =
     Date.UTC(mytNow.getUTCFullYear(), mytNow.getUTCMonth(), 1) - mytOffsetMs;
 
+  const ninetyDaysAgoMs = now - 90 * 86_400_000;
+
   const [
     serviceRes,
     upsellRes,
@@ -1491,6 +1505,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
     activeRes,
     completedRes,
     paceSamplesRes,
+    statusLogsRes,
     revSummaryRes,
     barberRevRes,
     custRes,
@@ -1531,6 +1546,13 @@ export async function getShopState(slug: string): Promise<ShopState> {
             ORDER BY completed_at DESC
             LIMIT 250`,
       args: [shopId],
+    }),
+    db.execute({
+      sql: `SELECT barber_id, status, started_at, ended_at
+            FROM barber_status_logs
+            WHERE shop_id = ? AND (ended_at IS NULL OR started_at >= ?)
+            ORDER BY started_at ASC`,
+      args: [shopId, ninetyDaysAgoMs],
     }),
     db.execute({
       sql: `SELECT
@@ -1715,6 +1737,21 @@ export async function getShopState(slug: string): Promise<ShopState> {
       simResult.barberWaitMap.get(barber.id) ?? barber.estimatedWaitMin,
   }));
 
+  const statusLogs: BarberStatusLogSample[] = statusLogsRes.rows.map((r) => ({
+    barberId: Number(r.barber_id),
+    status: normalizeBarberDutyStatus(r.status),
+    startedAt: Number(r.started_at),
+    endedAt: r.ended_at != null ? Number(r.ended_at) : null,
+  }));
+
+  const barberProgress = buildBarberProgressReports({
+    barbers,
+    samples: paceSamples,
+    statusLogs,
+    now,
+    startOfDayMs,
+  });
+
   const revSummaryRow = revSummaryRes.rows[0];
   const barberRevMap = new Map<number, Record<string, unknown>>();
   for (const row of barberRevRes.rows) {
@@ -1795,6 +1832,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
     todayCashRevenue: Number(revSummaryRow?.today_cash ?? 0),
     learnedNewWalkInWaitMin: simResult.newWalkInWaitMin,
     learnedSamplesTotal: paceProfile.totalSamples,
+    barberProgress,
     todayQrRevenue: Number(revSummaryRow?.today_qr ?? 0),
     todayPaidCount: Number(revSummaryRow?.today_cnt ?? 0),
     monthRevenue: Number(revSummaryRow?.month_rev ?? 0),
@@ -2186,6 +2224,7 @@ export async function updateBookingAction(
             WHERE id = ? AND shop_id = ?`,
       args: [targetBarberId, shopId],
     });
+    await recordBarberStatusChange(db, shopId, targetBarberId, "available", now);
   } else if (input.action === "complete" || input.action === "checkout") {
     const method = input.paymentMethod ?? "cash";
     await db.execute({
@@ -2624,6 +2663,37 @@ export async function markDailySummarySent(
   });
 }
 
+async function recordBarberStatusChange(
+  db: Client,
+  shopId: number,
+  barberId: number,
+  status: BarberDutyStatus,
+  now: number
+): Promise<void> {
+  const openRes = await db.execute({
+    sql: `SELECT id, status FROM barber_status_logs
+          WHERE shop_id = ? AND barber_id = ? AND ended_at IS NULL
+          ORDER BY id DESC
+          LIMIT 1`,
+    args: [shopId, barberId],
+  });
+  const openRow = openRes.rows[0];
+  if (openRow && String(openRow.status) === status) {
+    return;
+  }
+  await db.execute({
+    sql: `UPDATE barber_status_logs
+          SET ended_at = ?
+          WHERE shop_id = ? AND barber_id = ? AND ended_at IS NULL`,
+    args: [now, shopId, barberId],
+  });
+  await db.execute({
+    sql: `INSERT INTO barber_status_logs (shop_id, barber_id, status, started_at, ended_at)
+          VALUES (?, ?, ?, ?, NULL)`,
+    args: [shopId, barberId, status, now],
+  });
+}
+
 export async function upsertBarber(
   slug: string,
   input: {
@@ -2684,6 +2754,13 @@ export async function upsertBarber(
         ],
       });
     }
+    await recordBarberStatusChange(
+      db,
+      shopId,
+      input.id,
+      resolvedStatus,
+      Date.now()
+    );
   } else {
     const isStarterPlan = String(shopRow.plan) === "starter";
   if (isStarterPlan) {
@@ -2697,7 +2774,7 @@ export async function upsertBarber(
         );
       }
     }
-    await db.execute({
+    const insertRes = await db.execute({
       sql: `INSERT INTO barbers (shop_id, name, specialty, avatar_color, avatar_url, is_on_duty, duty_status)
             VALUES (?, ?, ?, ?, ?, ?, ?)`,
       args: [
@@ -2710,6 +2787,16 @@ export async function upsertBarber(
         resolvedStatus,
       ],
     });
+    const newBarberId = Number(insertRes.lastInsertRowid ?? 0);
+    if (newBarberId > 0) {
+      await recordBarberStatusChange(
+        db,
+        shopId,
+        newBarberId,
+        resolvedStatus,
+        Date.now()
+      );
+    }
   }
 }
 
@@ -2729,6 +2816,7 @@ export async function updateBarberDutyStatus(
           WHERE id = ? AND shop_id = ?`,
     args: [status, status === "on_leave" ? 0 : 1, id, shopId],
   });
+  await recordBarberStatusChange(db, shopId, id, status, Date.now());
 }
 
 export async function deleteBarber(slug: string, id: number): Promise<void> {

@@ -38,6 +38,9 @@ import {
   Mail,
   HelpCircle,
   Volume2,
+  TrendingDown,
+  TrendingUp,
+  Activity,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { compressImageFile } from "@/lib/imageCompress";
@@ -4859,6 +4862,353 @@ export default function TenantAdminPage({
                 </form>
               </div>
             )}
+
+            {/* Barber Progress, Cutting Time & Attendance (Owner Control) */}
+            {(() => {
+              const progressList = state.barberProgress ?? [];
+              const formatMins = (mins: number): string => {
+                const safe = Math.max(0, Math.round(mins));
+                if (safe >= 60) {
+                  const h = Math.floor(safe / 60);
+                  const m = safe % 60;
+                  return m > 0 ? `${h}h ${m}m` : `${h}h`;
+                }
+                return `${safe}m`;
+              };
+              const barbersWithAvg = progressList.filter(
+                (p) => p.avgCutMin !== null && p.timedCutsCount > 0
+              );
+              const shopAvgCutMin =
+                barbersWithAvg.length > 0
+                  ? Math.round(
+                      barbersWithAvg.reduce(
+                        (sum, p) => sum + (p.avgCutMin ?? 0),
+                        0
+                      ) / barbersWithAvg.length
+                    )
+                  : null;
+              const totalBreaksTodayMin = progressList.reduce(
+                (sum, p) => sum + p.todayBreakMin,
+                0
+              );
+              const totalBreaksTodayCount = progressList.reduce(
+                (sum, p) => sum + p.todayBreakCount,
+                0
+              );
+              const totalBreaks30dMin = progressList.reduce(
+                (sum, p) => sum + p.monthBreakMin,
+                0
+              );
+              const totalLeave30dDays = progressList.reduce(
+                (sum, p) => sum + p.monthLeaveDays,
+                0
+              );
+
+              return (
+                <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-xs lg:col-span-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-200 pb-3.5">
+                    <div>
+                      <h2 className="text-sm font-semibold text-stone-900">
+                        Barber Progress, Cutting Time &amp; Attendance (Owner Control)
+                      </h2>
+                      <p className="mt-0.5 text-xs text-stone-500">
+                        Automatically tracks day-by-day cutting speed trends (improving vs getting slower), break durations, and leave days from real chair activity.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Shop Summary Strip */}
+                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-3.5">
+                      <div className="text-[11px] font-medium uppercase tracking-wider text-stone-500">
+                        Shop Avg Cut / Person
+                      </div>
+                      <div className="mt-1 text-xl font-bold tabular-nums text-stone-900">
+                        {shopAvgCutMin !== null ? `~${shopAvgCutMin}m` : "—"}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-stone-500">
+                        {barbersWithAvg.length > 0
+                          ? `Across ${barbersWithAvg.length} barber(s)`
+                          : "Logs start after first cut"}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-3.5">
+                      <div className="text-[11px] font-medium uppercase tracking-wider text-stone-500">
+                        Breaks Today
+                      </div>
+                      <div className="mt-1 text-xl font-bold tabular-nums text-amber-800">
+                        {formatMins(totalBreaksTodayMin)}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-stone-500">
+                        {totalBreaksTodayCount} break(s) logged
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-3.5">
+                      <div className="text-[11px] font-medium uppercase tracking-wider text-stone-500">
+                        Breaks (30d)
+                      </div>
+                      <div className="mt-1 text-xl font-bold tabular-nums text-stone-900">
+                        {formatMins(totalBreaks30dMin)}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-stone-500">
+                        Rolling 30-day total
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-3.5">
+                      <div className="text-[11px] font-medium uppercase tracking-wider text-stone-500">
+                        Leave Days (30d)
+                      </div>
+                      <div className="mt-1 text-xl font-bold tabular-nums text-stone-900">
+                        {totalLeave30dDays}{" "}
+                        <span className="text-xs font-medium text-stone-500">
+                          {totalLeave30dDays === 1 ? "day" : "days"}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-stone-500">
+                        Across all barbers
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Per-Barber Progress Cards */}
+                  {progressList.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-stone-200 bg-stone-50 px-4 py-6 text-center text-xs text-stone-500">
+                      No barbers added yet.
+                    </div>
+                  ) : (
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {progressList.map((p) => {
+                        const maxBarMin = Math.max(
+                          ...p.dailyProgress.map((d) =>
+                            Math.max(d.avgMin, d.plannedAvgMin)
+                          ),
+                          30
+                        );
+                        const trendBadge =
+                          p.trend === "improving"
+                            ? {
+                                label: `Improving (${p.trendDeltaMin ?? 0}m/cut)`,
+                                cls: "border-emerald-200 bg-emerald-50 text-emerald-800",
+                                icon: (
+                                  <TrendingDown className="h-3 w-3 shrink-0" />
+                                ),
+                              }
+                            : p.trend === "slower"
+                              ? {
+                                  label: `Getting Slower (+${p.trendDeltaMin ?? 0}m/cut)`,
+                                  cls: "border-rose-200 bg-rose-50 text-rose-700",
+                                  icon: (
+                                    <TrendingUp className="h-3 w-3 shrink-0" />
+                                  ),
+                                }
+                              : p.trend === "steady"
+                                ? {
+                                    label: "Steady Pace",
+                                    cls: "border-stone-200 bg-stone-100 text-stone-700",
+                                    icon: (
+                                      <Activity className="h-3 w-3 shrink-0" />
+                                    ),
+                                  }
+                                : {
+                                    label: "Collecting Data",
+                                    cls: "border-stone-200 bg-stone-50 text-stone-500",
+                                    icon: <Clock className="h-3 w-3 shrink-0" />,
+                                  };
+
+                        return (
+                          <div
+                            key={p.barberId}
+                            className="flex flex-col justify-between gap-4 rounded-xl border border-stone-200 bg-stone-50/40 p-4"
+                          >
+                            {/* Header */}
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-3">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-white text-xs font-semibold text-stone-700">
+                                  {p.avatarUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={p.avatarUrl}
+                                      alt={p.barberName}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    p.barberName.slice(0, 2).toUpperCase()
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="truncate text-sm font-semibold text-stone-900">
+                                      {p.barberName}
+                                    </span>
+                                    <span
+                                      className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                                        p.dutyStatus === "on_leave"
+                                          ? "border-stone-200 bg-stone-100 text-stone-600"
+                                          : p.dutyStatus === "break"
+                                            ? "border-amber-200 bg-amber-50 text-amber-800"
+                                            : p.dutyStatus === "busy"
+                                              ? "border-rose-200 bg-rose-50 text-rose-700"
+                                              : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                      }`}
+                                    >
+                                      {p.dutyStatus === "on_leave"
+                                        ? "On Leave"
+                                        : p.dutyStatus === "break"
+                                          ? p.activeBreakMin
+                                            ? `On Break (${p.activeBreakMin}m)`
+                                            : "On Break"
+                                          : p.dutyStatus === "busy"
+                                            ? "Busy"
+                                            : "Available"}
+                                    </span>
+                                  </div>
+                                  <div className="truncate text-[11px] text-stone-500">
+                                    {p.specialty}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${trendBadge.cls}`}
+                              >
+                                {trendBadge.icon}
+                                {trendBadge.label}
+                              </span>
+                            </div>
+
+                            {/* 4-Column Metric Row */}
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                              <div className="rounded-lg border border-stone-200 bg-white p-2.5">
+                                <div className="text-[10px] font-medium uppercase tracking-wider text-stone-500">
+                                  Avg Cut
+                                </div>
+                                <div className="mt-0.5 text-sm font-bold tabular-nums text-stone-900">
+                                  {p.avgCutMin !== null
+                                    ? `~${p.avgCutMin}m`
+                                    : "—"}
+                                </div>
+                                <div className="text-[10px] tabular-nums text-stone-500">
+                                  {p.paceVsMenuPct !== null
+                                    ? `${p.paceVsMenuPct > 0 ? "+" : ""}${p.paceVsMenuPct}% vs menu`
+                                    : `${p.timedCutsCount} cuts`}
+                                </div>
+                              </div>
+
+                              <div className="rounded-lg border border-stone-200 bg-white p-2.5">
+                                <div className="text-[10px] font-medium uppercase tracking-wider text-stone-500">
+                                  Breaks Today
+                                </div>
+                                <div className="mt-0.5 text-sm font-bold tabular-nums text-amber-800">
+                                  {formatMins(p.todayBreakMin)}
+                                </div>
+                                <div className="text-[10px] tabular-nums text-stone-500">
+                                  {p.activeBreakMin !== null
+                                    ? `Live: ${p.activeBreakMin}m`
+                                    : `${p.todayBreakCount} break(s)`}
+                                </div>
+                              </div>
+
+                              <div className="rounded-lg border border-stone-200 bg-white p-2.5">
+                                <div className="text-[10px] font-medium uppercase tracking-wider text-stone-500">
+                                  Breaks (30d)
+                                </div>
+                                <div className="mt-0.5 text-sm font-bold tabular-nums text-stone-900">
+                                  {formatMins(p.monthBreakMin)}
+                                </div>
+                                <div className="text-[10px] tabular-nums text-stone-500">
+                                  {p.avgBreakMin !== null
+                                    ? `avg ${p.avgBreakMin}m`
+                                    : "0 logged"}
+                                </div>
+                              </div>
+
+                              <div className="rounded-lg border border-stone-200 bg-white p-2.5">
+                                <div className="text-[10px] font-medium uppercase tracking-wider text-stone-500">
+                                  Leave (30d)
+                                </div>
+                                <div className="mt-0.5 text-sm font-bold tabular-nums text-stone-900">
+                                  {p.monthLeaveDays}d
+                                </div>
+                                <div className="text-[10px] tabular-nums text-stone-500">
+                                  {p.totalLeaveDays}d total
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Day-by-Day Cutting Time Chart */}
+                            <div className="rounded-lg border border-stone-200 bg-white p-3">
+                              <div className="mb-2 flex items-center justify-between text-[11px]">
+                                <span className="font-semibold text-stone-800">
+                                  Day-by-Day Cutting Time (Last 7 Active Days)
+                                </span>
+                                <span className="tabular-nums text-stone-500">
+                                  {p.timedCutsCount} timed cut(s)
+                                </span>
+                              </div>
+                              {p.dailyProgress.length === 0 ? (
+                                <p className="text-[11px] text-stone-500">
+                                  Day-by-day cutting trends populate automatically once real completed cuts (3 min or longer) are logged.
+                                </p>
+                              ) : (
+                                <div className="space-y-1.5">
+                                  {p.dailyProgress.map((day) => {
+                                    const widthPct = Math.max(
+                                      6,
+                                      Math.min(
+                                        100,
+                                        Math.round(
+                                          (day.avgMin / maxBarMin) * 100
+                                        )
+                                      )
+                                    );
+                                    const isSlow =
+                                      day.avgMin > day.plannedAvgMin * 1.1;
+                                    const isVerySlow =
+                                      day.avgMin > day.plannedAvgMin * 1.3;
+                                    return (
+                                      <div
+                                        key={day.dateKey}
+                                        className="flex items-center gap-2 text-[11px]"
+                                      >
+                                        <span className="w-12 shrink-0 font-mono text-[10px] text-stone-600">
+                                          {day.label}
+                                        </span>
+                                        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-stone-100">
+                                          <div
+                                            style={{ width: `${widthPct}%` }}
+                                            className={`h-full rounded-full transition-all ${
+                                              isVerySlow
+                                                ? "bg-rose-500"
+                                                : isSlow
+                                                  ? "bg-amber-500"
+                                                  : "bg-[#113C2D]"
+                                            }`}
+                                          />
+                                        </div>
+                                        <span className="w-10 shrink-0 text-right font-mono text-[11px] font-semibold tabular-nums text-stone-900">
+                                          {day.avgMin}m
+                                        </span>
+                                        <span className="w-14 shrink-0 text-right text-[10px] tabular-nums text-stone-500">
+                                          {day.cuts}{" "}
+                                          {day.cuts === 1 ? "cut" : "cuts"}
+                                        </span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
           </div>
         )}
       </main>

@@ -2,6 +2,7 @@ import { DEMO_SHOP_SLUG } from "./demoGuard";
 import { formatOpenHoursRange, isWithinWorkingHours } from "./hours";
 import { getMaxBarbers, hasProFeatures } from "./plans";
 import {
+  buildBarberProgressReports,
   buildPaceProfile,
   predictBookingDurationMin,
   simulateQueueWaitTimes,
@@ -184,6 +185,19 @@ export function recomputeShopState(raw: ShopState): ShopState {
       simResult.barberWaitMap.get(barber.id) ?? barber.estimatedWaitMin,
   }));
 
+  const mytOffsetMs = 8 * 60 * 60 * 1000;
+  const mytNow = new Date(now + mytOffsetMs);
+  const startOfDayMs =
+    Date.UTC(mytNow.getUTCFullYear(), mytNow.getUTCMonth(), mytNow.getUTCDate()) -
+    mytOffsetMs;
+  const barberProgress = buildBarberProgressReports({
+    barbers,
+    samples: paceSamples,
+    statusLogs: [],
+    now,
+    startOfDayMs,
+  });
+
   const existingStatsMap = new Map(
     (raw.barberStats ?? []).map((s) => [s.barberId, s])
   );
@@ -269,6 +283,7 @@ export function recomputeShopState(raw: ShopState): ShopState {
     barberStats,
     learnedNewWalkInWaitMin: simResult.newWalkInWaitMin,
     learnedSamplesTotal: paceProfile.totalSamples,
+    barberProgress,
     serverTime: now,
   };
 }
