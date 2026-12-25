@@ -76,7 +76,9 @@ export async function POST(
       const assignedBarber =
         barberId !== null
           ? state.barbers.find((b) => b.id === barberId) ?? null
-          : state.barbers.find((b) => b.isOnDuty) ?? null;
+          : bookingType === "pre_book"
+            ? state.barbers.find((b) => b.isOnDuty) ?? null
+            : null;
       const now = Date.now();
       return NextResponse.json(
         {

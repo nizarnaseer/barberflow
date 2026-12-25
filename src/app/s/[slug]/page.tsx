@@ -356,10 +356,30 @@ export default function TenantCustomerPage({
       return (assignedBarber?.remainingMin ?? 0) + aheadDur;
     }
     const idx = state.queue.findIndex((b) => b.id === liveTicket.id);
-    if (idx <= 0) return 0;
-    return state.queue
+    if (idx < 0) return 0;
+    const freeBarbers = state.barbers.filter(
+      (b) => b.isOnDuty && b.dutyStatus === "available" && !b.isBusy
+    ).length;
+    const sharedAhead = state.queue
       .slice(0, idx)
-      .reduce((sum, b) => sum + b.totalDurationMin, 0);
+      .filter((b) => b.barberId === null);
+    if (sharedAhead.length < freeBarbers) return 0;
+    const workingBarbers = state.barbers.filter(
+      (b) => b.isOnDuty && b.dutyStatus !== "break"
+    );
+    const busyRemaining = workingBarbers
+      .filter((b) => b.isBusy)
+      .map((b) => b.remainingMin);
+    const minBusyRemaining =
+      freeBarbers > 0
+        ? 0
+        : busyRemaining.length > 0
+          ? Math.min(...busyRemaining)
+          : 0;
+    const aheadDur = sharedAhead.reduce((sum, b) => sum + b.totalDurationMin, 0);
+    return (
+      minBusyRemaining + Math.round(aheadDur / Math.max(1, workingBarbers.length))
+    );
   }, [liveTicket, state]);
 
   const handleDismissTicket = () => {

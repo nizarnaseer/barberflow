@@ -1576,7 +1576,7 @@ export default function TenantAdminPage({
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {barbers.map((barber) => {
                   const nextForBarber = queue.find(
-                    (q) => q.barberId === barber.id
+                    (q) => q.barberId === barber.id || q.barberId === null
                   );
                   const effectiveStatus: BarberDutyStatus = barber.currentJob
                     ? "busy"
@@ -1753,8 +1753,11 @@ export default function TenantAdminPage({
                             }
                             className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-900 transition hover:bg-stone-50"
                           >
-                            <Play className="h-3.5 w-3.5" />
-                            Start #{nextForBarber.ticketCode}
+                            <Play className="h-3.5 w-3.5 shrink-0" />
+                            <span className="truncate">
+                              Start #{nextForBarber.ticketCode} •{" "}
+                              {nextForBarber.customerName}
+                            </span>
                           </button>
                         ) : null}
                       </div>

@@ -1872,25 +1872,9 @@ export async function createBooking(
         assignedBarberId = freeBarbers[0].id;
       }
     }
-  } else if (assignedBarberId === null) {
-    const availableNow = state.barbers.filter(
-      (b) => b.dutyStatus === "available" && !b.isBusy
-    );
-    const workingNotBreak = state.barbers.filter(
-      (b) => b.isOnDuty && b.dutyStatus !== "break"
-    );
-    const onDuty = state.barbers.filter((b) => b.isOnDuty);
-    const candidates =
-      availableNow.length > 0
-        ? availableNow
-        : workingNotBreak.length > 0
-          ? workingNotBreak
-          : onDuty;
-    if (candidates.length > 0) {
-      candidates.sort((a, b) => a.estimatedWaitMin - b.estimatedWaitMin);
-      assignedBarberId = candidates[0].id;
-    }
   }
+  // For walk-in "First Available" (assignedBarberId === null), keep barber_id NULL
+  // so the ticket sits in the shared pool and clears strictly by queue order to whichever barber frees up first.
 
   const countRes = await db.execute({
     sql: "SELECT COUNT(*) as cnt FROM bookings WHERE shop_id = ?",
@@ -2029,7 +2013,7 @@ export async function updateBookingAction(
   }
 
   if (input.action === "start") {
-    const targetBarberId =
+    let targetBarberId =
       input.barberId !== undefined
         ? input.barberId
         : booking.barber_id != null
@@ -2037,7 +2021,31 @@ export async function updateBookingAction(
           : null;
 
     if (!targetBarberId) {
-      throw new Error("Please assign a barber before starting the job.");
+      const freeBarberRes = await db.execute({
+        sql: `SELECT b.id
+              FROM barbers b
+              WHERE b.shop_id = ?
+                AND b.is_on_duty = 1
+                AND b.duty_status = 'available'
+                AND NOT EXISTS (
+                  SELECT 1 FROM bookings bk
+                  WHERE bk.shop_id = b.shop_id
+                    AND bk.barber_id = b.id
+                    AND bk.status = 'in_progress'
+                )
+              ORDER BY b.id ASC
+              LIMIT 1`,
+        args: [shopId],
+      });
+      if (freeBarberRes.rows[0]?.id != null) {
+        targetBarberId = Number(freeBarberRes.rows[0].id);
+      }
+    }
+
+    if (!targetBarberId) {
+      throw new Error(
+        "No free available barber right now. Finish an active cut or select a barber first."
+      );
     }
 
     const busyRes = await db.execute({

@@ -639,26 +639,9 @@ export async function handleDemoApiRequest(
             assignedBarberId = freeBarbers[0].id;
           }
         }
-      } else if (assignedBarberId === null) {
-        const availableNow = state.barbers.filter(
-          (b) => b.dutyStatus === "available" && !b.isBusy
-        );
-        const workingNotBreak = state.barbers.filter(
-          (b) => b.isOnDuty && b.dutyStatus !== "break"
-        );
-        const onDuty = state.barbers.filter((b) => b.isOnDuty);
-        const candidates = [
-          ...(availableNow.length > 0
-            ? availableNow
-            : workingNotBreak.length > 0
-              ? workingNotBreak
-              : onDuty),
-        ];
-        if (candidates.length > 0) {
-          candidates.sort((a, b) => a.estimatedWaitMin - b.estimatedWaitMin);
-          assignedBarberId = candidates[0].id;
-        }
       }
+      // For walk-in "First Available" (assignedBarberId === null), keep barberId null
+      // so the ticket sits in the shared pool and clears strictly by queue order.
 
       const assignedBarber =
         assignedBarberId !== null
@@ -842,12 +825,28 @@ export async function handleDemoApiRequest(
       const now = Date.now();
 
       if (action === "start") {
-        const assignedId =
+        let assignedId =
           barberId !== undefined ? barberId : target.barberId;
+        if (assignedId == null) {
+          const freeBarber = state.barbers.find(
+            (b) =>
+              b.isOnDuty &&
+              b.dutyStatus === "available" &&
+              !activeJobs.some((j) => j.barberId === b.id)
+          );
+          if (!freeBarber) {
+            return jsonResponse(
+              {
+                error:
+                  "No free available barber right now. Finish an active cut or select a barber first.",
+              },
+              400
+            );
+          }
+          assignedId = freeBarber.id;
+        }
         const barber =
-          assignedId != null
-            ? state.barbers.find((b) => b.id === assignedId) ?? null
-            : null;
+          state.barbers.find((b) => b.id === assignedId) ?? null;
         target = {
           ...target,
           barberId: barber?.id ?? assignedId ?? null,
