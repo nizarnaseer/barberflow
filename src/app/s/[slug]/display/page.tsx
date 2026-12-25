@@ -14,12 +14,14 @@ import {
   Maximize2,
   Minimize2,
   SkipForward,
+  ArrowRight,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { getShopBlockReason, hasProFeatures } from "@/lib/plans";
 import { TopNav } from "@/components/TopNav";
 import { extractYouTubeVideoId } from "@/lib/youtube";
 import { isWithinWorkingHours } from "@/lib/hours";
+import { useLanguage } from "@/lib/i18n";
 import {
   TV_VOICE_STORAGE_KEY,
   buildCalloutPhrase,
@@ -65,7 +67,11 @@ export default function TenantDisplayPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
+  const { t } = useLanguage();
   const { state, loading, notFound, connected } = useLiveShopState(slug);
+  const [isCustomerView, setIsCustomerView] = useState(false);
+  const [myTicketId, setMyTicketId] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState(0);
   const [origin, setOrigin] = useState("https://www.barbers.com.my");
   const [muted, setMuted] = useState(true);
   const [voiceMuted, setVoiceMuted] = useState(false);
@@ -468,14 +474,14 @@ export default function TenantDisplayPage({
         }
       });
 
-      if (!voiceMuted) {
+      if (!voiceMuted && !isCustomerView) {
         announceCallouts(
           newlyStarted,
           Boolean(state.settings.voiceCalloutEnabled)
         );
       }
     }
-  }, [state, voiceMuted, announceCallouts]);
+  }, [state, voiceMuted, isCustomerView, announceCallouts]);
 
   useEffect(() => {
     if (calledQueue.length === 0) return;
@@ -569,10 +575,34 @@ export default function TenantDisplayPage({
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      queueMicrotask(() => setOrigin(window.location.origin));
+      queueMicrotask(() => {
+        setOrigin(window.location.origin);
+        try {
+          const urlParams = new URLSearchParams(window.location.search);
+          const customerFromUrl =
+            urlParams.get("mode") === "customer" ||
+            urlParams.get("qr") === "1";
+          const customerFromSession =
+            sessionStorage.getItem(`barbers_qr_mode_${slug}`) === "1";
+          if (customerFromUrl || customerFromSession) {
+            sessionStorage.setItem(`barbers_qr_mode_${slug}`, "1");
+            setIsCustomerView(true);
+          }
+          const savedTicket = localStorage.getItem(`barbers_ticket_${slug}`);
+          if (savedTicket) {
+            const parsed = Number(savedTicket);
+            if (Number.isFinite(parsed) && parsed > 0) {
+              setMyTicketId(parsed);
+            }
+          }
+        } catch {
+          // Ignore storage errors
+        }
+      });
     }
     const updateClock = () => {
       const now = new Date();
+      setNowMs(now.getTime());
       setClockText(
         now.toLocaleTimeString("en-MY", {
           hour: "2-digit",
@@ -600,7 +630,7 @@ export default function TenantDisplayPage({
       clearInterval(t);
       document.removeEventListener("fullscreenchange", onFsChange);
     };
-  }, []);
+  }, [slug]);
 
   const configuredVideoId = state
     ? extractYouTubeVideoId(state.settings.youtubeUrl)
@@ -608,7 +638,8 @@ export default function TenantDisplayPage({
 
   // Initialize YouTube IFrame API & react to song changes from Admin
   useEffect(() => {
-    if (!configuredVideoId || !playerContainerRef.current) return;
+    if (isCustomerView || !configuredVideoId || !playerContainerRef.current)
+      return;
 
     const initOrLoad = () => {
       if (!window.YT?.Player || !playerContainerRef.current) return;
@@ -667,7 +698,7 @@ export default function TenantDisplayPage({
       tag.src = "https://www.youtube.com/iframe_api";
       document.head.appendChild(tag);
     }
-  }, [configuredVideoId, fetchRelatedFor, playNextRelated]);
+  }, [isCustomerView, configuredVideoId, fetchRelatedFor, playNextRelated]);
 
   const handleToggleMute = () => {
     const nextMuted = !muted;
@@ -720,9 +751,13 @@ export default function TenantDisplayPage({
   if (loading || !state) {
     return (
       <div className="min-h-screen bg-[#F7F6F2] text-stone-800">
-        <TopNav slug={slug} />
+        <TopNav slug={slug} customerMode={isCustomerView} />
         <div className="mx-auto max-w-6xl px-4 py-16 text-center text-xs text-stone-500">
-          Loading Queue Board...
+          {t(
+            "Loading Queue Board...",
+            "Memuatkan Papan Giliran...",
+            "வரிசை பலகை ஏற்றப்படுகிறது..."
+          )}
         </div>
       </div>
     );
@@ -739,6 +774,7 @@ export default function TenantDisplayPage({
           plan={state.settings.plan}
           trialEndsAt={state.settings.trialEndsAt}
           connected={connected}
+          customerMode={isCustomerView}
         />
         <div className="mx-auto max-w-md px-4 py-20 text-center">
           <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs">
@@ -776,6 +812,7 @@ export default function TenantDisplayPage({
           plan={state.settings.plan}
           trialEndsAt={state.settings.trialEndsAt}
           connected={connected}
+          customerMode={isCustomerView}
         />
         <div className="mx-auto max-w-md px-4 py-20 text-center">
           <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs">
@@ -837,6 +874,350 @@ export default function TenantDisplayPage({
       : null;
   const calledJob = currentCalledEntry?.job ?? null;
   const activeCalledIds = new Set(calledQueue.map((c) => c.job.id));
+
+  if (isCustomerView) {
+    const freeBarbersList = barbers.filter(
+      (b) => b.isOnDuty && b.dutyStatus === "available" && !b.isBusy
+    );
+    const freeBarbersCount = freeBarbersList.length;
+    const workingBarbers = barbers.filter(
+      (b) =>
+        b.isOnDuty &&
+        b.dutyStatus !== "break" &&
+        b.dutyStatus !== "on_leave"
+    );
+    const busyRemaining = workingBarbers
+      .filter((b) => b.isBusy)
+      .map((b) => b.remainingMin);
+    const minBusyRemaining =
+      freeBarbersCount > 0
+        ? 0
+        : busyRemaining.length > 0
+          ? Math.min(...busyRemaining)
+          : 0;
+
+    const getAnyBarberWaitMin = (sharedAhead: typeof queue): number => {
+      if (sharedAhead.length < freeBarbersCount) return 0;
+      const aheadDur = sharedAhead.reduce(
+        (sum, b) => sum + b.totalDurationMin,
+        0
+      );
+      return (
+        minBusyRemaining +
+        Math.round(aheadDur / Math.max(1, workingBarbers.length))
+      );
+    };
+
+    const getTicketEstWaitMin = (idx: number): number => {
+      const ticket = queue[idx];
+      if (!ticket) return 0;
+      if (ticket.barberId) {
+        const assignedBarber = barbers.find((b) => b.id === ticket.barberId);
+        const aheadSameBarber = queue
+          .slice(0, idx)
+          .filter((b) => b.barberId === ticket.barberId);
+        const aheadDur = aheadSameBarber.reduce(
+          (sum, b) => sum + b.totalDurationMin,
+          0
+        );
+        return (
+          (assignedBarber?.isBusy ? assignedBarber.remainingMin : 0) + aheadDur
+        );
+      }
+      const sharedAhead = queue
+        .slice(0, idx)
+        .filter((b) => b.barberId === null);
+      return getAnyBarberWaitMin(sharedAhead);
+    };
+
+    const newWalkInWaitMin = getAnyBarberWaitMin(
+      queue.filter((b) => b.barberId === null)
+    );
+
+    const formatEstTime = (waitMin: number): string | null => {
+      if (!nowMs || waitMin <= 0) return null;
+      return new Date(nowMs + waitMin * 60_000).toLocaleTimeString("en-MY", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      });
+    };
+
+    return (
+      <div className="min-h-screen bg-[#F7F6F2] text-stone-900">
+        <TopNav
+          slug={slug}
+          shopName={settings.shopName}
+          logoUrl={settings.logoUrl}
+          plan={settings.plan}
+          trialEndsAt={settings.trialEndsAt}
+          connected={connected}
+          customerMode
+        />
+
+        <main className="mx-auto max-w-2xl space-y-5 px-4 pt-6 pb-16 sm:px-6">
+          {/* Live Queue Summary Card */}
+          <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 p-4 sm:p-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-[#113C2D] text-white">
+                  {settings.logoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={settings.logoUrl}
+                      alt={settings.shopName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Scissors className="h-5 w-5" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="truncate text-base font-bold text-stone-900 sm:text-lg">
+                      {settings.shopName}
+                    </h1>
+                    <span
+                      className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                        isShopOpen
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : "border-rose-200 bg-rose-50 text-rose-700"
+                      }`}
+                    >
+                      {isShopOpen
+                        ? t("Open Now", "Dibuka", "திறந்துள்ளது")
+                        : t("Closed", "Tutup", "மூடப்பட்டுள்ளது")}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-500">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                    <span>
+                      {t("Live Sync", "Segerak Langsung", "நேரடி ஒத்திசைவு")}
+                    </span>
+                    {clockText && (
+                      <>
+                        <span>•</span>
+                        <span className="font-mono tabular-nums">{clockText}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 divide-x divide-stone-100">
+              <div className="p-4 text-center">
+                <div className="text-xl font-bold tabular-nums text-stone-900">
+                  {queue.length}
+                </div>
+                <div className="mt-0.5 text-[11px] text-stone-500">
+                  {t("In Queue", "Dalam Giliran", "வரிசையில்")}
+                </div>
+              </div>
+              <div className="p-4 text-center">
+                <div
+                  className={`text-xl font-bold tabular-nums ${
+                    isShopOpen && freeBarbersCount > 0
+                      ? "text-emerald-700"
+                      : "text-stone-700"
+                  }`}
+                >
+                  {isShopOpen ? freeBarbersCount : 0}
+                  <span className="text-xs font-medium text-stone-400">
+                    /{onDuty.length}
+                  </span>
+                </div>
+                <div className="mt-0.5 text-[11px] text-stone-500">
+                  {t("Available", "Tersedia", "காலி")}
+                </div>
+              </div>
+              <div className="p-4 text-center">
+                <div
+                  className={`text-base font-bold tabular-nums sm:text-xl ${
+                    !isShopOpen
+                      ? "text-stone-400"
+                      : newWalkInWaitMin <= 0
+                        ? "text-emerald-700"
+                        : "text-[#113C2D]"
+                  }`}
+                >
+                  {!isShopOpen
+                    ? t("Closed", "Tutup", "மூடல்")
+                    : newWalkInWaitMin <= 0
+                      ? t("Ready now", "Sedia", "இப்போது தயார்")
+                      : `~${newWalkInWaitMin}m`}
+                </div>
+                <div className="mt-0.5 text-[11px] text-stone-500">
+                  {t("Est. Wait", "Angg. Tunggu", "சுமார் நேரம்")}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Up Next Queue (Full Waiting List with Wait & ETA) */}
+          <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs sm:p-5">
+            <div className="mb-4 border-b border-stone-100 pb-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-stone-900">
+                  {t("Up Next", "Giliran Seterusnya", "அடுத்த வரிசை")} (
+                  {queue.length})
+                </h2>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
+                  <Clock className="h-3.5 w-3.5" />
+                  {t("Live ETA", "Anggaran Masa", "நேரடி கணிப்பு")}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-stone-500">
+                {t(
+                  "Estimated wait times update live so you can plan when to arrive at the shop.",
+                  "Anggaran masa menunggu dikemas kini secara langsung supaya anda boleh rancang masa tiba ke kedai.",
+                  "நீங்கள் எப்போது கடைக்கு வரலாம் என திட்டமிட காத்திருப்பு நேரம் நேரடியாக புதுப்பிக்கப்படும்."
+                )}
+              </p>
+            </div>
+
+            {queue.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-stone-200 bg-stone-50 px-4 py-8 text-center">
+                <div className="text-sm font-semibold text-stone-800">
+                  {t(
+                    "No waiting queue right now",
+                    "Tiada giliran menunggu buat masa ini",
+                    "தற்போது வரிசை எதுவும் இல்லை"
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-stone-500">
+                  {t(
+                    "Walk right in or grab your ticket online now.",
+                    "Terus masuk atau ambil tiket giliran anda sekarang.",
+                    "நேரடியாக வரலாம் அல்லது இப்போதே டிக்கெட் எடுக்கலாம்."
+                  )}
+                </p>
+                <Link
+                  href={`/s/${slug}?scroll=book`}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
+                >
+                  {t(
+                    "Check In Now",
+                    "Daftar Masuk Sekarang",
+                    "இப்போது பதிவு செய்யவும்"
+                  )}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {queue.map((ticket, idx) => {
+                  const estMin = getTicketEstWaitMin(idx);
+                  const estTime = isShopOpen ? formatEstTime(estMin) : null;
+                  const isMine = myTicketId !== null && ticket.id === myTicketId;
+                  return (
+                    <div
+                      key={ticket.id}
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition ${
+                        isMine
+                          ? "border-emerald-400 bg-emerald-50/70 ring-1 ring-emerald-400/40"
+                          : idx === 0
+                            ? "border-[#113C2D]/30 bg-[#113C2D]/[0.04]"
+                            : "border-stone-200/80 bg-stone-50/50"
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div
+                          className={`flex h-10 min-w-[3.25rem] shrink-0 items-center justify-center rounded-lg px-2 font-mono text-sm font-bold tabular-nums sm:text-base ${
+                            isMine || idx === 0
+                              ? "bg-[#113C2D] text-white"
+                              : "border border-stone-200 bg-white text-[#113C2D]"
+                          }`}
+                        >
+                          #{ticket.ticketCode}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-sm font-bold text-stone-900 sm:text-base">
+                              {ticket.customerName}
+                            </span>
+                            {isMine && (
+                              <span className="shrink-0 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                                {t("Your Ticket", "Tiket Anda", "உங்கள் டிக்கெட்")}
+                              </span>
+                            )}
+                            {!isMine && idx === 0 && (
+                              <span className="shrink-0 rounded-full bg-[#113C2D] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                                {t("Next Up", "Seterusnya", "அடுத்தது")}
+                              </span>
+                            )}
+                          </div>
+                          <div className="truncate text-xs text-stone-500">
+                            {ticket.serviceNames} • {ticket.totalDurationMin}m
+                          </div>
+                          <div className="mt-0.5 text-[11px] font-medium text-stone-600">
+                            {ticket.barberId
+                              ? ticket.barberName
+                              : t(
+                                  "Any Barber",
+                                  "Mana-mana Barber",
+                                  "எந்த சிகை அலங்காரரும்"
+                                )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        <div
+                          className={`text-xs font-bold tabular-nums sm:text-sm ${
+                            estMin <= 0 ? "text-emerald-700" : "text-[#113C2D]"
+                          }`}
+                        >
+                          {estMin <= 0
+                            ? t("Up Next", "Seterusnya", "அடுத்தது")
+                            : `~${estMin} ${t("min", "min", "நிமிடம்")}`}
+                        </div>
+                        {estTime && (
+                          <div className="font-mono text-[11px] font-medium tabular-nums text-stone-600">
+                            ~{estTime}
+                          </div>
+                        )}
+                        <div className="font-mono text-[10px] text-stone-400">
+                          #{idx + 1}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Bottom Check-In CTA */}
+          <section className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:p-5">
+            <div>
+              <div className="text-sm font-semibold text-stone-900">
+                {t(
+                  "Ready to get in line?",
+                  "Sedia untuk masuk giliran?",
+                  "வரிசையில் சேர தயாரா?"
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-stone-500">
+                {t(
+                  "Pick your service and preferred barber to receive a live queue ticket.",
+                  "Pilih servis dan barber pilihan anda untuk terima tiket giliran langsung.",
+                  "சேவை மற்றும் சிகை அலங்காரரைத் தேர்ந்தெடுத்து நேரடி டிக்கெட் பெறுங்கள்."
+                )}
+              </p>
+            </div>
+            <Link
+              href={`/s/${slug}?scroll=book`}
+              className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] sm:w-auto"
+            >
+              {t("Check In Now", "Daftar Masuk Sekarang", "இப்போது பதிவு செய்யவும்")}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </section>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex min-h-screen flex-col bg-[#F7F6F2] text-stone-900 lg:h-screen lg:overflow-hidden">

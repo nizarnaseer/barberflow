@@ -39,6 +39,7 @@ export default function TenantCustomerPage({
     useLiveShopState(slug);
   const [qrOpen, setQrOpen] = useState(false);
   const [langPopupOpen, setLangPopupOpen] = useState(false);
+  const [qrCustomerMode, setQrCustomerMode] = useState(false);
 
   const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>([]);
   const [selectedUpsellIds, setSelectedUpsellIds] = useState<number[]>([]);
@@ -125,9 +126,18 @@ export default function TenantCustomerPage({
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        const paramTicket = new URLSearchParams(window.location.search).get(
-          "ticket"
-        );
+        const urlParams = new URLSearchParams(window.location.search);
+        const qrFromUrl =
+          urlParams.get("qr") === "1" ||
+          urlParams.get("checkin") === "1" ||
+          window.location.hash === "#book-now";
+        const qrFromSession =
+          sessionStorage.getItem(`barbers_qr_mode_${slug}`) === "1";
+        if (qrFromUrl || qrFromSession) {
+          sessionStorage.setItem(`barbers_qr_mode_${slug}`, "1");
+          setQrCustomerMode(true);
+        }
+        const paramTicket = urlParams.get("ticket");
         const savedTicket =
           paramTicket ?? localStorage.getItem(`barbers_ticket_${slug}`);
         if (savedTicket) {
@@ -309,12 +319,22 @@ export default function TenantCustomerPage({
       params.get("qr") === "1" ||
       params.get("checkin") === "1" ||
       window.location.hash === "#book-now";
-    if (!isQrEntry) return;
+    const wantsScrollOnly = params.get("scroll") === "book";
+    if (!isQrEntry && !wantsScrollOnly) return;
 
     hasAutoScrolledToBookRef.current = true;
-    const openTimer = window.setTimeout(() => {
-      setLangPopupOpen(true);
-    }, 0);
+    const openTimer = isQrEntry
+      ? window.setTimeout(() => {
+          setLangPopupOpen(true);
+        }, 0)
+      : null;
+    if (wantsScrollOnly) {
+      try {
+        window.history.replaceState(null, "", `/s/${slug}`);
+      } catch {
+        // Ignore history errors
+      }
+    }
     let raf1 = 0;
     let raf2 = 0;
     raf1 = requestAnimationFrame(() => {
@@ -333,12 +353,12 @@ export default function TenantCustomerPage({
     }, 120);
 
     return () => {
-      window.clearTimeout(openTimer);
+      if (openTimer !== null) window.clearTimeout(openTimer);
       window.clearTimeout(scrollFallbackTimer);
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
     };
-  }, [loading, hasState]);
+  }, [loading, hasState, slug]);
 
   const liveTicketId = liveTicket?.id ?? null;
   const liveTicketStatus = liveTicket?.status ?? null;
@@ -669,7 +689,7 @@ export default function TenantCustomerPage({
   if (loading || !state) {
     return (
       <div className="min-h-screen bg-[#F7F6F2] text-stone-800">
-        <TopNav slug={slug} />
+        <TopNav slug={slug} customerMode={qrCustomerMode} />
         <div className="mx-auto max-w-6xl px-4 py-16 text-center text-xs text-stone-500">
           {t(
             "Loading floor status...",
@@ -759,6 +779,7 @@ export default function TenantCustomerPage({
         plan={settings.plan}
         trialEndsAt={settings.trialEndsAt}
         connected={connected}
+        customerMode={qrCustomerMode}
         onOpenQr={() => setQrOpen(true)}
       />
 
@@ -838,14 +859,16 @@ export default function TenantCustomerPage({
                 {t("Check In Now", "Daftar Masuk Sekarang", "இப்போது பதிவு செய்யவும்")}
                 <ArrowRight className="h-3.5 w-3.5" />
               </a>
-              <button
-                type="button"
-                onClick={() => setQrOpen(true)}
-                className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
-              >
-                <QrCode className="h-3.5 w-3.5 text-[#113C2D]" />
-                {t("Counter QR", "QR Kaunter", "கவுண்டர் QR")}
-              </button>
+              {!qrCustomerMode && (
+                <button
+                  type="button"
+                  onClick={() => setQrOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
+                >
+                  <QrCode className="h-3.5 w-3.5 text-[#113C2D]" />
+                  {t("Counter QR", "QR Kaunter", "கவுண்டர் QR")}
+                </button>
+              )}
             </div>
           </div>
 

@@ -259,6 +259,15 @@ export default function TenantAdminPage({
       }
     };
   }, [stopVoiceTest]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(`barbers_qr_mode_${slug}`);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [slug]);
+
   const [youtubeUrlInput, setYoutubeUrlInput] = useState<string | null>(null);
   const [ytQuery, setYtQuery] = useState("");
   const [ytSearching, setYtSearching] = useState(false);
