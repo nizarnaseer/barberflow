@@ -32,6 +32,8 @@ import type { Booking } from "@/lib/types";
 
 interface YTPlayer {
   loadVideoById: (videoId: string) => void;
+  playVideo?: () => void;
+  getPlayerState?: () => number;
   mute: () => void;
   unMute: () => void;
   isMuted?: () => boolean;
@@ -73,7 +75,7 @@ export default function TenantDisplayPage({
   const [myTicketId, setMyTicketId] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(0);
   const [origin, setOrigin] = useState("https://www.barbers.com.my");
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [voiceMuted, setVoiceMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [clockText, setClockText] = useState("");
@@ -104,6 +106,10 @@ export default function TenantDisplayPage({
   const repeatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const preDuckVolumeRef = useRef<number | null>(null);
   const announcementGenRef = useRef(0);
+  const autoUnmutePendingRef = useRef(false);
+  const autoplayCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
 
   useEffect(() => {
     mutedRef.current = muted;
@@ -508,12 +514,22 @@ export default function TenantDisplayPage({
   }, [calledQueue.length]);
 
   useEffect(() => {
-    const onFirstGesture = () => {
+    const onUserGesture = () => {
       unlockBrowserAudio();
+      if (autoUnmutePendingRef.current && playerRef.current) {
+        autoUnmutePendingRef.current = false;
+        mutedRef.current = false;
+        setMuted(false);
+        playerRef.current.unMute();
+        if (preDuckVolumeRef.current === null) {
+          playerRef.current.setVolume?.(100);
+        }
+        playerRef.current.playVideo?.();
+      }
     };
-    window.addEventListener("click", onFirstGesture, { once: true });
-    window.addEventListener("touchstart", onFirstGesture, { once: true });
-    window.addEventListener("keydown", onFirstGesture, { once: true });
+    window.addEventListener("click", onUserGesture);
+    window.addEventListener("touchstart", onUserGesture);
+    window.addEventListener("keydown", onUserGesture);
     const rotTimer = setInterval(() => {
       setServiceSlide((s) => s + 1);
       setChairPage((p) => p + 1);
@@ -522,11 +538,13 @@ export default function TenantDisplayPage({
       setQueuePage((p) => p + 1);
     }, 6_000);
     return () => {
-      window.removeEventListener("click", onFirstGesture);
-      window.removeEventListener("touchstart", onFirstGesture);
-      window.removeEventListener("keydown", onFirstGesture);
+      window.removeEventListener("click", onUserGesture);
+      window.removeEventListener("touchstart", onUserGesture);
+      window.removeEventListener("keydown", onUserGesture);
       clearInterval(rotTimer);
       clearInterval(queueRotTimer);
+      if (autoplayCheckTimerRef.current)
+        clearTimeout(autoplayCheckTimerRef.current);
       if (duckFadeTimerRef.current) clearInterval(duckFadeTimerRef.current);
       if (duckRestoreTimerRef.current)
         clearTimeout(duckRestoreTimerRef.current);
@@ -662,16 +680,34 @@ export default function TenantDisplayPage({
         videoId: configuredVideoId,
         playerVars: {
           autoplay: 1,
-          mute: 1,
+          mute: 0,
           rel: 0,
           playsinline: 1,
         },
         events: {
           onReady: (e) => {
-            if (mutedRef.current) e.target.mute();
-            else {
+            if (mutedRef.current) {
+              e.target.mute();
+            } else {
               e.target.unMute();
               e.target.setVolume?.(100);
+              e.target.playVideo?.();
+              if (autoplayCheckTimerRef.current) {
+                clearTimeout(autoplayCheckTimerRef.current);
+              }
+              autoplayCheckTimerRef.current = setTimeout(() => {
+                autoplayCheckTimerRef.current = null;
+                if (mutedRef.current) return;
+                const playerState = e.target.getPlayerState?.();
+                // 1 = PLAYING, 3 = BUFFERING; if browser blocked unmuted autoplay, play muted and auto-unmute on first tap/click
+                if (playerState !== 1 && playerState !== 3) {
+                  e.target.mute();
+                  e.target.playVideo?.();
+                  autoUnmutePendingRef.current = true;
+                  mutedRef.current = true;
+                  setMuted(true);
+                }
+              }, 900);
             }
           },
           onStateChange: (e) => {
@@ -701,6 +737,7 @@ export default function TenantDisplayPage({
   }, [isCustomerView, configuredVideoId, fetchRelatedFor, playNextRelated]);
 
   const handleToggleMute = () => {
+    autoUnmutePendingRef.current = false;
     const nextMuted = !muted;
     setMuted(nextMuted);
     mutedRef.current = nextMuted;
@@ -715,6 +752,7 @@ export default function TenantDisplayPage({
         if (preDuckVolumeRef.current === null) {
           playerRef.current.setVolume?.(100);
         }
+        playerRef.current.playVideo?.();
       }
     }
   };
