@@ -6,6 +6,8 @@ import {
   getSaasPlans,
   getShowActiveShops,
   getToyyibPayConfig,
+  getTrafficAnalytics,
+  listPlatformAlerts,
   listShops,
   saveEmailConfig,
   saveToyyibPayConfig,
@@ -13,7 +15,10 @@ import {
   updateShopByPlatformAdmin,
   upsertSaasPlan,
 } from "@/lib/db";
-import { dispatchRenewalReminderForShop } from "@/lib/email";
+import {
+  dispatchRenewalReminderForShop,
+  sendTestOwnerAlertEmail,
+} from "@/lib/email";
 import { getSubscriptionHealth } from "@/lib/plans";
 import type { SaasPlanConfig } from "@/lib/types";
 
@@ -24,23 +29,33 @@ function isAuthorizedPin(pin: string): boolean {
   return pin === expected;
 }
 
-export async function GET() {
-  const [plans, shops, tp, showActiveShops, emailCfg] = await Promise.all([
-    getSaasPlans(),
-    listShops(),
-    getToyyibPayConfig(),
-    getShowActiveShops(),
-    getEmailConfig(),
-  ]);
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const rawDays = Number(url.searchParams.get("days") ?? "30");
+  const days = rawDays === 1 ? 1 : rawDays === 7 ? 7 : 30;
+
+  const [plans, shops, tp, showActiveShops, emailCfg, analytics, alerts] =
+    await Promise.all([
+      getSaasPlans(),
+      listShops(),
+      getToyyibPayConfig(),
+      getShowActiveShops(),
+      getEmailConfig(),
+      getTrafficAnalytics(days),
+      listPlatformAlerts(25),
+    ]);
   return NextResponse.json(
     {
       plans,
       shops,
       showActiveShops,
+      analytics,
+      alerts,
       email: {
         configured: Boolean(emailCfg.apiKey),
         apiKeyHint: emailCfg.apiKey ? `••••${emailCfg.apiKey.slice(-4)}` : "",
         emailFrom: emailCfg.emailFrom,
+        notifyEmail: emailCfg.notifyEmail,
       },
       toyyibpay: {
         configured: Boolean(tp.secretKey && tp.categoryCode),
@@ -181,6 +196,8 @@ export async function POST(request: Request) {
       const saved = await saveEmailConfig({
         apiKey: typeof body.apiKey === "string" ? body.apiKey : undefined,
         emailFrom: String(body.emailFrom ?? ""),
+        notifyEmail:
+          typeof body.notifyEmail === "string" ? body.notifyEmail : undefined,
       });
       return NextResponse.json({
         ok: true,
@@ -188,8 +205,15 @@ export async function POST(request: Request) {
           configured: Boolean(saved.apiKey),
           apiKeyHint: saved.apiKey ? `••••${saved.apiKey.slice(-4)}` : "",
           emailFrom: saved.emailFrom,
+          notifyEmail: saved.notifyEmail,
         },
       });
+    }
+
+    if (action === "send_test_owner_alert") {
+      const origin = new URL(request.url).origin;
+      const result = await sendTestOwnerAlertEmail(origin);
+      return NextResponse.json({ ok: true, result });
     }
 
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });

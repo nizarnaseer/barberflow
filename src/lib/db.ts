@@ -23,12 +23,16 @@ import type {
   EnterpriseBranchSummary,
   LoyaltyStatus,
   NotificationLog,
+  PlatformAlertRecord,
+  RecentVisitItem,
   SaasPlanConfig,
   Service,
   ServiceUpsell,
   ShopSettings,
   ShopState,
   ShopSummary,
+  TrafficAnalytics,
+  TrafficBreakdownItem,
 } from "./types";
 
 const globalForDb = globalThis as unknown as {
@@ -58,7 +62,7 @@ function getClient(): Client {
   return globalForDb.__libsqlClient;
 }
 
-const SCHEMA_VERSION = "2026-12-25-v7";
+const SCHEMA_VERSION = "2026-12-26-v8";
 
 async function getDb(): Promise<Client> {
   const client = getClient();
@@ -221,6 +225,40 @@ async function initSchema(db: Client): Promise<void> {
     );
 
     CREATE INDEX IF NOT EXISTS idx_upsells_shop ON service_upsells(shop_id);
+
+    CREATE TABLE IF NOT EXISTS page_visits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      path TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'Direct',
+      referrer TEXT NOT NULL DEFAULT '',
+      utm_source TEXT NOT NULL DEFAULT '',
+      utm_medium TEXT NOT NULL DEFAULT '',
+      utm_campaign TEXT NOT NULL DEFAULT '',
+      country TEXT NOT NULL DEFAULT 'Unknown',
+      city TEXT NOT NULL DEFAULT '',
+      device TEXT NOT NULL DEFAULT 'Desktop',
+      visitor_id TEXT NOT NULL DEFAULT 'anon',
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_visits_created ON page_visits(created_at);
+
+    CREATE TABLE IF NOT EXISTS platform_alerts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL,
+      shop_slug TEXT NOT NULL,
+      shop_name TEXT NOT NULL,
+      plan TEXT NOT NULL,
+      billing_cycle TEXT NOT NULL DEFAULT '',
+      amount_myr REAL NOT NULL DEFAULT 0,
+      owner_name TEXT NOT NULL DEFAULT '',
+      owner_email TEXT NOT NULL DEFAULT '',
+      owner_phone TEXT NOT NULL DEFAULT '',
+      email_sent INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_platform_alerts_created ON platform_alerts(created_at);
   `);
 
   // Safe migrations for existing local DBs
@@ -3220,12 +3258,13 @@ export async function setShowActiveShops(show: boolean): Promise<boolean> {
 export interface EmailGatewayConfig {
   apiKey: string;
   emailFrom: string;
+  notifyEmail: string;
 }
 
 export async function getEmailConfig(): Promise<EmailGatewayConfig> {
   const db = await getDb();
   const res = await db.execute(
-    "SELECT key, value FROM platform_config WHERE key IN ('resend_api_key', 'email_from')"
+    "SELECT key, value FROM platform_config WHERE key IN ('resend_api_key', 'email_from', 'platform_notify_email')"
   );
   const map = new Map<string, string>();
   for (const r of res.rows) {
@@ -3237,12 +3276,17 @@ export async function getEmailConfig(): Promise<EmailGatewayConfig> {
       map.get("email_from") ||
       process.env.EMAIL_FROM ||
       "Barbers <onboarding@resend.dev>",
+    notifyEmail:
+      map.get("platform_notify_email") ||
+      process.env.PLATFORM_NOTIFY_EMAIL ||
+      "barbersinfosys@gmail.com",
   };
 }
 
 export async function saveEmailConfig(input: {
   apiKey?: string;
   emailFrom: string;
+  notifyEmail?: string;
 }): Promise<EmailGatewayConfig> {
   const db = await getDb();
   const current = await getEmailConfig();
@@ -3252,10 +3296,15 @@ export async function saveEmailConfig(input: {
       : current.apiKey;
   const nextFrom =
     input.emailFrom.trim() || "Barbers <onboarding@resend.dev>";
+  const nextNotify =
+    input.notifyEmail && input.notifyEmail.trim()
+      ? input.notifyEmail.trim()
+      : current.notifyEmail;
 
   for (const [k, v] of [
     ["resend_api_key", nextKey],
     ["email_from", nextFrom],
+    ["platform_notify_email", nextNotify],
   ] as const) {
     await db.execute({
       sql: `INSERT INTO platform_config (key, value) VALUES (?, ?)
@@ -3273,4 +3322,227 @@ export async function claimWelcomeEmailsSlot(slug: string): Promise<boolean> {
     args: [slug],
   });
   return (res.rowsAffected ?? 0) > 0;
+}
+
+export async function recordPageVisit(input: {
+  path: string;
+  source: string;
+  referrer: string;
+  utmSource: string;
+  utmMedium: string;
+  utmCampaign: string;
+  country: string;
+  city: string;
+  device: string;
+  visitorId: string;
+}): Promise<void> {
+  const db = await getDb();
+  await db.execute({
+    sql: `INSERT INTO page_visits (
+            path, source, referrer, utm_source, utm_medium, utm_campaign,
+            country, city, device, visitor_id, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [
+      input.path,
+      input.source,
+      input.referrer,
+      input.utmSource,
+      input.utmMedium,
+      input.utmCampaign,
+      input.country,
+      input.city,
+      input.device,
+      input.visitorId,
+      Date.now(),
+    ],
+  });
+}
+
+function buildBreakdown(
+  map: Map<string, { views: number; visitors: Set<string> }>,
+  limit = 10
+): TrafficBreakdownItem[] {
+  return Array.from(map.entries())
+    .map(([label, stat]) => ({
+      label,
+      views: stat.views,
+      uniques: stat.visitors.size,
+    }))
+    .sort((a, b) => b.views - a.views || b.uniques - a.uniques)
+    .slice(0, limit);
+}
+
+export async function getTrafficAnalytics(days = 30): Promise<TrafficAnalytics> {
+  const db = await getDb();
+  const clampedDays = Math.min(90, Math.max(1, Math.round(days) || 30));
+  const now = Date.now();
+  const mytOffsetMs = 8 * 60 * 60 * 1000;
+  const mytNow = new Date(now + mytOffsetMs);
+  const startOfTodayMs =
+    Date.UTC(mytNow.getUTCFullYear(), mytNow.getUTCMonth(), mytNow.getUTCDate()) -
+    mytOffsetMs;
+  const sinceMs =
+    clampedDays === 1 ? startOfTodayMs : now - clampedDays * 86_400_000;
+  const queryStart = Math.min(startOfTodayMs, sinceMs);
+
+  const res = await db.execute({
+    sql: `SELECT id, path, source, referrer, country, city, device, visitor_id, created_at
+          FROM page_visits
+          WHERE created_at >= ?
+          ORDER BY created_at DESC
+          LIMIT 5000`,
+    args: [queryStart],
+  });
+
+  let todayViews = 0;
+  const todayVisitors = new Set<string>();
+  let periodViews = 0;
+  const periodVisitors = new Set<string>();
+
+  const sourceMap = new Map<string, { views: number; visitors: Set<string> }>();
+  const locationMap = new Map<string, { views: number; visitors: Set<string> }>();
+  const pageMap = new Map<string, { views: number; visitors: Set<string> }>();
+  const deviceMap = new Map<string, { views: number; visitors: Set<string> }>();
+  const recent: RecentVisitItem[] = [];
+
+  const bump = (
+    map: Map<string, { views: number; visitors: Set<string> }>,
+    key: string,
+    vid: string
+  ) => {
+    let entry = map.get(key);
+    if (!entry) {
+      entry = { views: 0, visitors: new Set<string>() };
+      map.set(key, entry);
+    }
+    entry.views += 1;
+    entry.visitors.add(vid);
+  };
+
+  for (const r of res.rows) {
+    const createdAt = Number(r.created_at);
+    const vid = String(r.visitor_id ?? "anon");
+    const pathVal = String(r.path ?? "/");
+    const sourceVal = String(r.source ?? "Direct") || "Direct";
+    const countryVal = String(r.country ?? "Unknown") || "Unknown";
+    const cityVal = String(r.city ?? "").trim();
+    const deviceVal = String(r.device ?? "Desktop") || "Desktop";
+    const locLabel = cityVal ? `${cityVal}, ${countryVal}` : countryVal;
+
+    if (createdAt >= startOfTodayMs) {
+      todayViews += 1;
+      todayVisitors.add(vid);
+    }
+    if (createdAt >= sinceMs) {
+      periodViews += 1;
+      periodVisitors.add(vid);
+      bump(sourceMap, sourceVal, vid);
+      bump(locationMap, locLabel, vid);
+      bump(pageMap, pathVal, vid);
+      bump(deviceMap, deviceVal, vid);
+      if (recent.length < 20) {
+        recent.push({
+          id: Number(r.id),
+          path: pathVal,
+          source: sourceVal,
+          referrer: String(r.referrer ?? ""),
+          country: countryVal,
+          city: cityVal,
+          device: deviceVal,
+          createdAt,
+        });
+      }
+    }
+  }
+
+  return {
+    days: clampedDays,
+    todayViews,
+    todayUniques: todayVisitors.size,
+    periodViews,
+    periodUniques: periodVisitors.size,
+    sources: buildBreakdown(sourceMap, 10),
+    locations: buildBreakdown(locationMap, 10),
+    pages: buildBreakdown(pageMap, 10),
+    devices: buildBreakdown(deviceMap, 5),
+    recent,
+  };
+}
+
+export async function hasRecentPlatformAlert(
+  shopSlug: string,
+  eventType: string,
+  plan: string,
+  windowMs = 60_000
+): Promise<boolean> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: `SELECT id FROM platform_alerts
+          WHERE shop_slug = ? AND event_type = ? AND plan = ? AND created_at >= ?
+          LIMIT 1`,
+    args: [shopSlug, eventType, plan, Date.now() - windowMs],
+  });
+  return res.rows.length > 0;
+}
+
+export async function recordPlatformAlert(input: {
+  eventType: string;
+  shopSlug: string;
+  shopName: string;
+  plan: string;
+  billingCycle?: string;
+  amountMyr?: number;
+  ownerName?: string;
+  ownerEmail?: string;
+  ownerPhone?: string;
+  emailSent: boolean;
+}): Promise<void> {
+  const db = await getDb();
+  await db.execute({
+    sql: `INSERT INTO platform_alerts (
+            event_type, shop_slug, shop_name, plan, billing_cycle, amount_myr,
+            owner_name, owner_email, owner_phone, email_sent, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [
+      input.eventType,
+      input.shopSlug,
+      input.shopName,
+      input.plan,
+      input.billingCycle ?? "",
+      Number(input.amountMyr ?? 0) || 0,
+      input.ownerName ?? "",
+      input.ownerEmail ?? "",
+      input.ownerPhone ?? "",
+      input.emailSent ? 1 : 0,
+      Date.now(),
+    ],
+  });
+}
+
+export async function listPlatformAlerts(
+  limit = 25
+): Promise<PlatformAlertRecord[]> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: `SELECT id, event_type, shop_slug, shop_name, plan, billing_cycle,
+                 amount_myr, owner_name, owner_email, owner_phone, email_sent, created_at
+          FROM platform_alerts
+          ORDER BY created_at DESC
+          LIMIT ?`,
+    args: [Math.min(100, Math.max(1, limit))],
+  });
+  return res.rows.map((r) => ({
+    id: Number(r.id),
+    eventType: String(r.event_type),
+    shopSlug: String(r.shop_slug),
+    shopName: String(r.shop_name),
+    plan: String(r.plan),
+    billingCycle: String(r.billing_cycle ?? ""),
+    amountMyr: Number(r.amount_myr ?? 0),
+    ownerName: String(r.owner_name ?? ""),
+    ownerEmail: String(r.owner_email ?? ""),
+    ownerPhone: String(r.owner_phone ?? ""),
+    emailSent: Boolean(r.email_sent),
+    createdAt: Number(r.created_at),
+  }));
 }

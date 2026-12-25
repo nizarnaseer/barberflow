@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createEnterpriseBranch, getShopState } from "@/lib/db";
-import { dispatchWelcomeEmailsForShop } from "@/lib/email";
+import {
+  dispatchWelcomeEmailsForShop,
+  notifyPlatformOwnerPlanEvent,
+} from "@/lib/email";
 import { isDemoSlug } from "@/lib/demoGuard";
 
 export const dynamic = "force-dynamic";
@@ -71,6 +74,18 @@ export async function POST(
 
     const origin = new URL(request.url).origin;
     void dispatchWelcomeEmailsForShop(branch.slug, origin).catch(() => {});
+    void notifyPlatformOwnerPlanEvent({
+      eventType: "enterprise_branch",
+      shopSlug: branch.slug,
+      shopName: branch.shopName,
+      plan: "enterprise",
+      amountMyr: 0,
+      ownerName: branch.ownerName,
+      ownerEmail: branch.email,
+      ownerPhone: branch.phone,
+      ssmNumber: branch.ssmNumber,
+      origin,
+    }).catch(() => {});
 
     const state = await getShopState(slug);
     return NextResponse.json({ ok: true, branch, state }, { status: 201 });

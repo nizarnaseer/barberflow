@@ -263,3 +263,48 @@ export interface SaasPlanConfig {
   features: string[];
   highlight: boolean;
 }
+
+export interface TrafficBreakdownItem {
+  label: string;
+  views: number;
+  uniques: number;
+}
+
+export interface RecentVisitItem {
+  id: number;
+  path: string;
+  source: string;
+  referrer: string;
+  country: string;
+  city: string;
+  device: string;
+  createdAt: number;
+}
+
+export interface TrafficAnalytics {
+  days: number;
+  todayViews: number;
+  todayUniques: number;
+  periodViews: number;
+  periodUniques: number;
+  sources: TrafficBreakdownItem[];
+  locations: TrafficBreakdownItem[];
+  pages: TrafficBreakdownItem[];
+  devices: TrafficBreakdownItem[];
+  recent: RecentVisitItem[];
+}
+
+export interface PlatformAlertRecord {
+  id: number;
+  eventType: string;
+  shopSlug: string;
+  shopName: string;
+  plan: string;
+  billingCycle: string;
+  amountMyr: number;
+  ownerName: string;
+  ownerEmail: string;
+  ownerPhone: string;
+  emailSent: boolean;
+  createdAt: number;
+}

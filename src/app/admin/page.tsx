@@ -16,6 +16,12 @@ import {
   AlertCircle,
   Bell,
   CalendarClock,
+  Globe,
+  MapPin,
+  RefreshCw,
+  Send,
+  Smartphone,
+  TrendingUp,
 } from "lucide-react";
 import {
   computeYearlySavings,
@@ -23,7 +29,12 @@ import {
   getRenewalDueAt,
   getSubscriptionHealth,
 } from "@/lib/plans";
-import type { SaasPlanConfig, ShopSummary } from "@/lib/types";
+import type {
+  PlatformAlertRecord,
+  SaasPlanConfig,
+  ShopSummary,
+  TrafficAnalytics,
+} from "@/lib/types";
 
 export default function PlatformAdminPage() {
   const [pin, setPin] = useState("");
@@ -47,9 +58,15 @@ export default function PlatformAdminPage() {
   const [togglingShowShops, setTogglingShowShops] = useState(false);
   const [emailApiKey, setEmailApiKey] = useState("");
   const [emailFrom, setEmailFrom] = useState("Barbers <noreply@barbers.com.my>");
+  const [notifyEmail, setNotifyEmail] = useState("barbersinfosys@gmail.com");
   const [emailConfigured, setEmailConfigured] = useState(false);
   const [emailKeyHint, setEmailKeyHint] = useState("");
   const [savingEmail, setSavingEmail] = useState(false);
+  const [testingAlert, setTestingAlert] = useState(false);
+  const [analytics, setAnalytics] = useState<TrafficAnalytics | null>(null);
+  const [alerts, setAlerts] = useState<PlatformAlertRecord[]>([]);
+  const [analyticsDays, setAnalyticsDays] = useState<1 | 7 | 30>(30);
+  const [refreshingAnalytics, setRefreshingAnalytics] = useState(false);
   const [remindingSlug, setRemindingSlug] = useState<string | null>(null);
   const [sendingBulkReminders, setSendingBulkReminders] = useState(false);
   const [extendingSlug, setExtendingSlug] = useState<string | null>(null);
@@ -64,7 +81,14 @@ export default function PlatformAdminPage() {
       plans?: SaasPlanConfig[];
       shops?: ShopSummary[];
       showActiveShops?: boolean;
-      email?: { configured?: boolean; apiKeyHint?: string; emailFrom?: string };
+      analytics?: TrafficAnalytics;
+      alerts?: PlatformAlertRecord[];
+      email?: {
+        configured?: boolean;
+        apiKeyHint?: string;
+        emailFrom?: string;
+        notifyEmail?: string;
+      };
       toyyibpay?: {
         configured?: boolean;
         secretKeyHint?: string;
@@ -75,11 +99,16 @@ export default function PlatformAdminPage() {
       setPlans(data.plans ?? []);
       setShops(data.shops ?? []);
       setShowActiveShops(Boolean(data.showActiveShops));
+      if (data.analytics) setAnalytics(data.analytics);
+      if (Array.isArray(data.alerts)) setAlerts(data.alerts);
       if (data.email) {
         setEmailConfigured(Boolean(data.email.configured));
         setEmailKeyHint(String(data.email.apiKeyHint ?? ""));
         if (data.email.emailFrom) {
           setEmailFrom(String(data.email.emailFrom));
+        }
+        if (data.email.notifyEmail) {
+          setNotifyEmail(String(data.email.notifyEmail));
         }
       }
       if (data.toyyibpay) {
@@ -92,22 +121,32 @@ export default function PlatformAdminPage() {
     []
   );
 
-  const loadData = useCallback(async () => {
-    try {
-      const res = await fetch("/api/platform", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        applyPlatformData(data);
-        try {
-          sessionStorage.setItem("barbers_platform_cache", JSON.stringify(data));
-        } catch {
-          // Ignore quota exceeded
+  const loadData = useCallback(
+    async (daysOverride?: 1 | 7 | 30) => {
+      const targetDays = daysOverride ?? 30;
+      try {
+        const res = await fetch(`/api/platform?days=${targetDays}`, {
+          cache: "no-store",
+        });
+        if (res.ok) {
+          const data = await res.json();
+          applyPlatformData(data);
+          try {
+            sessionStorage.setItem(
+              "barbers_platform_cache",
+              JSON.stringify(data)
+            );
+          } catch {
+            // Ignore quota exceeded
+          }
         }
+      } finally {
+        setLoading(false);
+        setRefreshingAnalytics(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [applyPlatformData]);
+    },
+    [applyPlatformData]
+  );
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -290,6 +329,7 @@ export default function PlatformAdminPage() {
           pin: unlockedPin,
           apiKey: emailApiKey,
           emailFrom,
+          notifyEmail,
         }),
       });
       const data = await res.json();
@@ -299,11 +339,48 @@ export default function PlatformAdminPage() {
       }
       setEmailConfigured(Boolean(data.email?.configured));
       setEmailKeyHint(String(data.email?.apiKeyHint ?? ""));
+      if (data.email?.notifyEmail) {
+        setNotifyEmail(String(data.email.notifyEmail));
+      }
       setEmailApiKey("");
-      showToast("Resend email settings saved! Live onboarding emails active.");
+      showToast("Email & owner alert settings saved!");
     } finally {
       setSavingEmail(false);
     }
+  };
+
+  const handleSendTestOwnerAlert = async () => {
+    if (!unlockedPin) return;
+    setTestingAlert(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/platform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_test_owner_alert",
+          pin: unlockedPin,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Failed to send test alert.");
+        return;
+      }
+      showToast(
+        data.result?.sent
+          ? `Test alert sent to ${data.result.notifyEmail}!`
+          : `Resend API key not configured — alert simulated for ${data.result?.notifyEmail ?? notifyEmail}`
+      );
+    } finally {
+      setTestingAlert(false);
+    }
+  };
+
+  const handleSwitchAnalyticsDays = (d: 1 | 7 | 30) => {
+    setAnalyticsDays(d);
+    setRefreshingAnalytics(true);
+    void loadData(d);
   };
 
   const handleToggleShowActiveShops = async () => {
@@ -583,6 +660,407 @@ export default function PlatformAdminPage() {
           </div>
         </section>
 
+        {/* Website Traffic & Sources Analytics */}
+        <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+          <div className="flex flex-col justify-between gap-3 border-b border-stone-100 pb-4 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-2.5">
+              <TrendingUp className="h-4 w-4 text-[#113C2D]" />
+              <div>
+                <h2 className="text-sm font-semibold text-stone-900">
+                  Website Traffic &amp; Sources
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Track how many visitors enter www.barbers.com.my, where they
+                  came from, city/country, and device. Tip: add{" "}
+                  <code className="rounded bg-stone-100 px-1 py-0.5 font-mono text-[10px] text-stone-700">
+                    ?utm_source=tiktok
+                  </code>{" "}
+                  or{" "}
+                  <code className="rounded bg-stone-100 px-1 py-0.5 font-mono text-[10px] text-stone-700">
+                    ?utm_source=instagram
+                  </code>{" "}
+                  to bio/ad links.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <div className="inline-flex items-center rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-[11px] font-semibold">
+                {([1, 7, 30] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => handleSwitchAnalyticsDays(d)}
+                    className={`rounded-md px-2.5 py-1 transition ${
+                      analyticsDays === d
+                        ? "bg-[#113C2D] text-white"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    {d === 1 ? "Today" : `${d} Days`}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={refreshingAnalytics}
+                onClick={() => {
+                  setRefreshingAnalytics(true);
+                  void loadData(analyticsDays);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                title="Refresh traffic data"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${refreshingAnalytics ? "animate-spin" : ""}`}
+                />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-3.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                Today&apos;s Visitors
+              </div>
+              <div className="mt-1 font-mono text-xl font-bold text-[#113C2D]">
+                {analytics?.todayUniques ?? 0}
+              </div>
+              <div className="text-[11px] text-stone-500">
+                {analytics?.todayViews ?? 0} page views
+              </div>
+            </div>
+            <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-3.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                {analyticsDays === 1 ? "Today" : `${analyticsDays}-Day`} Uniques
+              </div>
+              <div className="mt-1 font-mono text-xl font-bold text-stone-900">
+                {analytics?.periodUniques ?? 0}
+              </div>
+              <div className="text-[11px] text-stone-500">unique browsers</div>
+            </div>
+            <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-3.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                {analyticsDays === 1 ? "Today" : `${analyticsDays}-Day`} Views
+              </div>
+              <div className="mt-1 font-mono text-xl font-bold text-stone-900">
+                {analytics?.periodViews ?? 0}
+              </div>
+              <div className="text-[11px] text-stone-500">total visits</div>
+            </div>
+            <div className="rounded-lg border border-stone-200 bg-stone-50/70 p-3.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                Top Source
+              </div>
+              <div className="mt-1 truncate text-lg font-bold text-emerald-700">
+                {analytics?.sources[0]?.label ?? "—"}
+              </div>
+              <div className="text-[11px] text-stone-500">
+                {analytics?.sources[0]
+                  ? `${analytics.sources[0].views} visit(s)`
+                  : "waiting for traffic"}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            {/* Sources */}
+            <div className="rounded-lg border border-stone-200 bg-white p-4">
+              <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-stone-800">
+                <Globe className="h-3.5 w-3.5 text-[#113C2D]" />
+                Where Visitors Came From
+              </div>
+              {(analytics?.sources ?? []).length === 0 ? (
+                <div className="py-4 text-center text-xs text-stone-400">
+                  No visits recorded yet.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {(analytics?.sources ?? []).slice(0, 6).map((item) => {
+                    const pct = Math.max(
+                      4,
+                      Math.round(
+                        (item.views /
+                          Math.max(1, analytics?.periodViews ?? 1)) *
+                          100
+                      )
+                    );
+                    return (
+                      <div key={item.label} className="space-y-1 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-medium text-stone-800">
+                            {item.label}
+                          </span>
+                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-stone-600">
+                            {item.views} ({item.uniques}u)
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
+                          <div
+                            style={{ width: `${pct}%` }}
+                            className="h-full rounded-full bg-[#113C2D]"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Locations */}
+            <div className="rounded-lg border border-stone-200 bg-white p-4">
+              <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-stone-800">
+                <MapPin className="h-3.5 w-3.5 text-[#113C2D]" />
+                Locations (City / Country)
+              </div>
+              {(analytics?.locations ?? []).length === 0 ? (
+                <div className="py-4 text-center text-xs text-stone-400">
+                  No location data yet.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {(analytics?.locations ?? []).slice(0, 6).map((item) => {
+                    const pct = Math.max(
+                      4,
+                      Math.round(
+                        (item.views /
+                          Math.max(1, analytics?.periodViews ?? 1)) *
+                          100
+                      )
+                    );
+                    return (
+                      <div key={item.label} className="space-y-1 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-medium text-stone-800">
+                            {item.label}
+                          </span>
+                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-stone-600">
+                            {item.views}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
+                          <div
+                            style={{ width: `${pct}%` }}
+                            className="h-full rounded-full bg-emerald-600"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Top Pages & Devices */}
+            <div className="space-y-4 rounded-lg border border-stone-200 bg-white p-4">
+              <div>
+                <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-stone-800">
+                  <Smartphone className="h-3.5 w-3.5 text-[#113C2D]" />
+                  Devices
+                </div>
+                {(analytics?.devices ?? []).length === 0 ? (
+                  <div className="text-xs text-stone-400">No data yet.</div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {(analytics?.devices ?? []).map((d) => (
+                      <span
+                        key={d.label}
+                        className="rounded-md border border-stone-200 bg-stone-50 px-2.5 py-1 text-[11px] font-medium text-stone-700"
+                      >
+                        {d.label}: <strong className="font-mono">{d.views}</strong>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t border-stone-100 pt-3">
+                <div className="mb-2 text-xs font-semibold text-stone-800">
+                  Top Pages
+                </div>
+                {(analytics?.pages ?? []).length === 0 ? (
+                  <div className="text-xs text-stone-400">No data yet.</div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {(analytics?.pages ?? []).slice(0, 4).map((p) => (
+                      <div
+                        key={p.label}
+                        className="flex items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="truncate font-mono text-[11px] text-stone-700">
+                          {p.label}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] text-stone-500">
+                          {p.views}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {(analytics?.recent ?? []).length > 0 && (
+            <div className="overflow-x-auto rounded-lg border border-stone-200">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-stone-200 bg-stone-50 text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                  <tr>
+                    <th className="px-3 py-2">Time</th>
+                    <th className="px-3 py-2">Source</th>
+                    <th className="px-3 py-2">Location</th>
+                    <th className="px-3 py-2">Page</th>
+                    <th className="px-3 py-2">Device</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100 text-stone-700">
+                  {(analytics?.recent ?? []).slice(0, 10).map((v) => (
+                    <tr key={v.id} className="bg-white">
+                      <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-stone-500">
+                        {new Date(v.createdAt).toLocaleString("en-MY", {
+                          day: "numeric",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </td>
+                      <td className="px-3 py-2">
+                        <span className="rounded bg-[#113C2D]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#113C2D]">
+                          {v.source}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-[11px]">
+                        {v.city ? `${v.city}, ${v.country}` : v.country}
+                      </td>
+                      <td className="max-w-[180px] truncate px-3 py-2 font-mono text-[11px] text-stone-600">
+                        {v.path}
+                      </td>
+                      <td className="px-3 py-2 text-[11px] text-stone-500">
+                        {v.device}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        {/* Recent Signups & Plan Purchases Feed */}
+        <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Bell className="h-4 w-4 text-[#113C2D]" />
+              <div>
+                <h2 className="text-sm font-semibold text-stone-900">
+                  Recent Signups &amp; Plan Purchases ({alerts.length})
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Instant alerts emailed to{" "}
+                  <strong className="text-stone-700">{notifyEmail}</strong> on
+                  every 7-day trial, paid plan activation, pending checkout, or
+                  new Enterprise branch.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {alerts.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-stone-200 bg-stone-50 px-4 py-5 text-center text-xs text-stone-500">
+              No signup or payment alerts recorded yet. They will appear here
+              automatically when a shop registers or pays.
+            </div>
+          ) : (
+            <div className="divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200">
+              {alerts.slice(0, 15).map((a) => {
+                const badgeClass =
+                  a.eventType === "paid_activated"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : a.eventType === "free_trial"
+                      ? "border-sky-200 bg-sky-50 text-sky-800"
+                      : a.eventType === "enterprise_branch"
+                        ? "border-indigo-200 bg-indigo-50 text-indigo-800"
+                        : "border-amber-200 bg-amber-50 text-amber-800";
+                const label =
+                  a.eventType === "paid_activated"
+                    ? "Paid Activated"
+                    : a.eventType === "free_trial"
+                      ? "7-Day Free Trial"
+                      : a.eventType === "enterprise_branch"
+                        ? "New Branch"
+                        : "Pending Payment";
+                const waDigits = a.ownerPhone.replace(/[^0-9]/g, "");
+                const waNum = waDigits.startsWith("0")
+                  ? `6${waDigits}`
+                  : waDigits;
+                return (
+                  <div
+                    key={a.id}
+                    className="flex flex-col justify-between gap-2 bg-stone-50/60 px-4 py-3 text-xs sm:flex-row sm:items-center"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${badgeClass}`}
+                        >
+                          {label}
+                        </span>
+                        <span className="font-semibold text-stone-900">
+                          {a.shopName}
+                        </span>
+                        <span className="font-mono text-[11px] text-stone-500">
+                          /s/{a.shopSlug}
+                        </span>
+                        <span className="rounded bg-stone-200 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-stone-700">
+                          {a.plan}
+                          {a.billingCycle ? ` • ${a.billingCycle}` : ""}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-stone-500">
+                        {a.ownerName || "Owner"}
+                        {a.ownerEmail ? ` • ${a.ownerEmail}` : ""}
+                        {waNum && (
+                          <>
+                            {" "}
+                            •{" "}
+                            <a
+                              href={`https://wa.me/${waNum}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-medium text-emerald-700 hover:underline"
+                            >
+                              WhatsApp {a.ownerPhone}
+                            </a>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 text-right">
+                      <div>
+                        <div className="font-mono text-xs font-bold text-[#113C2D]">
+                          {a.amountMyr > 0
+                            ? `RM ${a.amountMyr.toFixed(2)}`
+                            : "RM 0"}
+                        </div>
+                        <div className="text-[10px] text-stone-500">
+                          {new Date(a.createdAt).toLocaleString("en-MY", {
+                            day: "numeric",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                          {a.emailSent ? " • emailed" : " • logged"}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
         {/* Subscription Expiry & ToyyibPay Renewal Alerts */}
         <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -779,45 +1257,68 @@ export default function PlatformAdminPage() {
             </span>
           </div>
 
-          <form
-            onSubmit={handleSaveEmail}
-            className="grid gap-3 sm:grid-cols-3 sm:items-end"
-          >
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-stone-600">
-                Resend API Key {emailKeyHint ? `(Saved: ${emailKeyHint})` : ""}
-              </label>
-              <input
-                type="password"
-                value={emailApiKey}
-                onChange={(e) => setEmailApiKey(e.target.value)}
-                placeholder={
-                  emailKeyHint ? "Leave blank to keep saved key" : "re_xxxxxxxxx"
-                }
-                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
-              />
+          <form onSubmit={handleSaveEmail} className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                  Resend API Key {emailKeyHint ? `(Saved: ${emailKeyHint})` : ""}
+                </label>
+                <input
+                  type="password"
+                  value={emailApiKey}
+                  onChange={(e) => setEmailApiKey(e.target.value)}
+                  placeholder={
+                    emailKeyHint ? "Leave blank to keep saved key" : "re_xxxxxxxxx"
+                  }
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                  Sender (From)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={emailFrom}
+                  onChange={(e) => setEmailFrom(e.target.value)}
+                  placeholder="Barbers <noreply@barbers.com.my>"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                  Owner Alert Email (New Signups &amp; Payments)
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={notifyEmail}
+                  onChange={(e) => setNotifyEmail(e.target.value)}
+                  placeholder="barbersinfosys@gmail.com"
+                  className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
+                />
+              </div>
             </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-stone-600">
-                Sender (From)
-              </label>
-              <input
-                type="text"
-                required
-                value={emailFrom}
-                onChange={(e) => setEmailFrom(e.target.value)}
-                placeholder="Barbers <noreply@barbers.com.my>"
-                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
-              />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="submit"
+                disabled={savingEmail}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {savingEmail ? "Saving..." : "Save Email Settings"}
+              </button>
+              <button
+                type="button"
+                disabled={testingAlert}
+                onClick={handleSendTestOwnerAlert}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50 disabled:opacity-50"
+              >
+                <Send className="h-3.5 w-3.5" />
+                {testingAlert ? "Sending..." : "Send Test Alert"}
+              </button>
             </div>
-            <button
-              type="submit"
-              disabled={savingEmail}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
-            >
-              <Save className="h-3.5 w-3.5" />
-              {savingEmail ? "Saving..." : "Save Email Settings"}
-            </button>
           </form>
         </section>
 

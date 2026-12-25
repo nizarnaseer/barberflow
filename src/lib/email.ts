@@ -3,8 +3,10 @@ import {
   getEmailConfig,
   getSaasPlans,
   getShopState,
+  hasRecentPlatformAlert,
   markRenewalReminded,
   recordNotificationLog,
+  recordPlatformAlert,
 } from "./db";
 import { dispatchCustomerNotification } from "./notifications";
 import { getDaysUntilExpiry, getRenewalDueAt } from "./plans";
@@ -496,4 +498,164 @@ export async function sendDailySummaryEmail(params: {
     subject: `${shopName} Daily Closing Summary — ${dateLabel}`,
     html,
   });
+}
+
+export type OwnerPlanEventType =
+  | "free_trial"
+  | "paid_activated"
+  | "paid_pending"
+  | "enterprise_branch";
+
+export async function notifyPlatformOwnerPlanEvent(params: {
+  eventType: OwnerPlanEventType;
+  shopSlug: string;
+  shopName: string;
+  plan: string;
+  billingCycle?: "monthly" | "yearly";
+  amountMyr?: number;
+  ownerName?: string;
+  ownerEmail?: string;
+  ownerPhone?: string;
+  ssmNumber?: string;
+  origin: string;
+}): Promise<EmailDispatchResult> {
+  const duplicate = await hasRecentPlatformAlert(
+    params.shopSlug,
+    params.eventType,
+    params.plan,
+    60_000
+  );
+  if (duplicate) {
+    return { sent: false, provider: "simulated" };
+  }
+
+  const { notifyEmail } = await getEmailConfig();
+  const planUpper = params.plan.toUpperCase();
+  const cycleLabel =
+    params.billingCycle === "yearly"
+      ? "Yearly (365 days)"
+      : params.billingCycle === "monthly"
+        ? "Monthly (30 days)"
+        : params.plan === "trial"
+          ? "7-Day Free Trial"
+          : "";
+  const amountNum = Number(params.amountMyr ?? 0) || 0;
+  const amountText =
+    params.eventType === "free_trial"
+      ? "RM 0.00 (Free Trial)"
+      : params.eventType === "enterprise_branch"
+        ? "RM 0.00 (Included in Enterprise)"
+        : `RM ${amountNum.toFixed(2)}`;
+
+  const meta =
+    params.eventType === "free_trial"
+      ? {
+          eyebrow: "New 7-Day Trial",
+          subject: `New Free Trial: ${params.shopName} (/s/${params.shopSlug})`,
+          title: `New 7-Day Free Trial Signup`,
+          statusColor: "#047857",
+        }
+      : params.eventType === "paid_activated"
+        ? {
+            eyebrow: "Paid Plan Activated",
+            subject: `New Payment: ${params.shopName} — ${planUpper} (${amountText})`,
+            title: `Plan Activated — ${planUpper}`,
+            statusColor: "#113C2D",
+          }
+        : params.eventType === "enterprise_branch"
+          ? {
+              eyebrow: "New Branch Added",
+              subject: `New Enterprise Branch: ${params.shopName} (/s/${params.shopSlug})`,
+              title: `New Enterprise Branch Created`,
+              statusColor: "#0369A1",
+            }
+          : {
+              eyebrow: "Pending Checkout",
+              subject: `New Pending Signup: ${params.shopName} — ${planUpper}`,
+              title: `New Barbershop Pending Payment`,
+              statusColor: "#B45309",
+            };
+
+  const waDigits = (params.ownerPhone ?? "").replace(/[^0-9]/g, "");
+  const waNumber = waDigits.startsWith("0") ? `6${waDigits}` : waDigits;
+  const waLink = waNumber
+    ? `https://wa.me/${waNumber}`
+    : "";
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#44403C;">
+      A barbershop just completed a plan action on <strong>www.barbers.com.my</strong>.
+    </p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;margin:14px 0;">
+      <tr>
+        <td style="padding:16px;font-size:13px;line-height:1.7;color:#1C1917;">
+          <div><span style="color:#78716C;">Shop:</span> <strong>${params.shopName}</strong> (<span style="font-family:monospace;">/s/${params.shopSlug}</span>)</div>
+          <div><span style="color:#78716C;">Plan:</span> <strong style="color:${meta.statusColor};">${planUpper}</strong>${cycleLabel ? ` &middot; ${cycleLabel}` : ""}</div>
+          <div><span style="color:#78716C;">Amount:</span> <strong>${amountText}</strong></div>
+          ${params.ssmNumber ? `<div><span style="color:#78716C;">SSM:</span> <span style="font-family:monospace;">${params.ssmNumber}</span></div>` : ""}
+          ${params.ownerName ? `<div><span style="color:#78716C;">Owner:</span> ${params.ownerName}</div>` : ""}
+          ${params.ownerEmail ? `<div><span style="color:#78716C;">Email:</span> <a href="mailto:${params.ownerEmail}" style="color:#113C2D;">${params.ownerEmail}</a></div>` : ""}
+          ${
+            params.ownerPhone
+              ? `<div><span style="color:#78716C;">Phone:</span> ${params.ownerPhone}${waLink ? ` &middot; <a href="${waLink}" style="color:#047857;font-weight:600;">Chat on WhatsApp</a>` : ""}</div>`
+              : ""
+          }
+        </td>
+      </tr>
+    </table>
+  `;
+
+  const html = wrapEmailLayout({
+    eyebrow: meta.eyebrow,
+    title: meta.title,
+    bodyHtml,
+    ctaLabel: "Open Platform Admin",
+    ctaUrl: `${params.origin}/admin`,
+  });
+
+  const result = notifyEmail
+    ? await sendSingleEmail({ to: notifyEmail, subject: meta.subject, html })
+    : { sent: false, provider: "simulated" as const };
+
+  await recordPlatformAlert({
+    eventType: params.eventType,
+    shopSlug: params.shopSlug,
+    shopName: params.shopName,
+    plan: params.plan,
+    billingCycle: params.billingCycle ?? "",
+    amountMyr: amountNum,
+    ownerName: params.ownerName ?? "",
+    ownerEmail: params.ownerEmail ?? "",
+    ownerPhone: params.ownerPhone ?? "",
+    emailSent: result.sent,
+  });
+
+  return result;
+}
+
+export async function sendTestOwnerAlertEmail(
+  origin: string
+): Promise<EmailDispatchResult & { notifyEmail: string }> {
+  const { notifyEmail } = await getEmailConfig();
+  const html = wrapEmailLayout({
+    eyebrow: "Test Notification",
+    title: "Owner Alerts Are Working",
+    bodyHtml: `
+      <p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#44403C;">
+        This is a test notification from <strong>www.barbers.com.my/admin</strong>.
+      </p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#57534E;">
+        You will receive an email at <strong>${notifyEmail}</strong> whenever a barbershop starts a 7-day free trial, submits a pending plan signup, adds an Enterprise branch, or completes a ToyyibPay payment.
+      </p>
+    `,
+    ctaLabel: "Open Platform Admin",
+    ctaUrl: `${origin}/admin`,
+  });
+
+  const res = await sendSingleEmail({
+    to: notifyEmail,
+    subject: "Barbers Test Alert — Owner Notifications Active",
+    html,
+  });
+  return { ...res, notifyEmail };
 }

@@ -6,7 +6,10 @@ import {
   getToyyibPayConfig,
 } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
-import { dispatchWelcomeEmailsForShop } from "@/lib/email";
+import {
+  dispatchWelcomeEmailsForShop,
+  notifyPlatformOwnerPlanEvent,
+} from "@/lib/email";
 import { isDemoSlug } from "@/lib/demoGuard";
 
 function getDefaultPlanAmountCents(plan: string): number {
@@ -70,6 +73,37 @@ export async function GET(
     broadcastShopUpdate(slug, "subscription_activated");
     const origin = new URL(request.url).origin;
     await dispatchWelcomeEmailsForShop(slug, origin);
+    void (async () => {
+      try {
+        const [shopState, allPlans] = await Promise.all([
+          getShopState(slug),
+          getSaasPlans(),
+        ]);
+        const targetId = validPlan ?? shopState.settings.plan;
+        const matched = allPlans.find((p) => p.id === targetId);
+        const amt =
+          billingCycle === "yearly"
+            ? matched && matched.yearlyPriceMyr > 0
+              ? matched.yearlyPriceMyr
+              : (matched?.priceMyr ?? 0) * 12
+            : (matched?.priceMyr ?? 0);
+        await notifyPlatformOwnerPlanEvent({
+          eventType: "paid_activated",
+          shopSlug: slug,
+          shopName: shopState.settings.shopName,
+          plan: targetId,
+          billingCycle,
+          amountMyr: amt,
+          ownerName: shopState.settings.ownerName,
+          ownerEmail: shopState.settings.email,
+          ownerPhone: shopState.settings.phone,
+          ssmNumber: shopState.settings.ssmNumber,
+          origin,
+        });
+      } catch {
+        // Non-blocking alert
+      }
+    })();
     return NextResponse.json({
       ok: true,
       activated: true,
@@ -182,6 +216,19 @@ export async function POST(
     await activateShopSubscription(slug, effectivePlan, billingCycle);
     broadcastShopUpdate(slug, "subscription_activated");
     await dispatchWelcomeEmailsForShop(slug, origin);
+    void notifyPlatformOwnerPlanEvent({
+      eventType: "paid_activated",
+      shopSlug: slug,
+      shopName: state.settings.shopName,
+      plan: effectivePlan,
+      billingCycle,
+      amountMyr: amountCents / 100,
+      ownerName: state.settings.ownerName,
+      ownerEmail: state.settings.email,
+      ownerPhone: state.settings.phone,
+      ssmNumber: state.settings.ssmNumber,
+      origin,
+    }).catch(() => {});
     return NextResponse.json({
       ok: true,
       method: "toyyibpay",
