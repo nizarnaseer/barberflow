@@ -1575,9 +1575,34 @@ export default function TenantAdminPage({
               </h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {barbers.map((barber) => {
-                  const nextForBarber = queue.find(
-                    (q) => q.barberId === barber.id || q.barberId === null
+                  const requestedIdx = queue.findIndex(
+                    (q) => q.barberId === barber.id
                   );
+                  const sharedBeforeRequested =
+                    requestedIdx >= 0
+                      ? queue
+                          .slice(0, requestedIdx)
+                          .filter((q) => q.barberId === null).length
+                      : Infinity;
+                  const otherFreeBarbersCount = barbers.filter(
+                    (b) =>
+                      b.id !== barber.id &&
+                      b.isOnDuty &&
+                      b.dutyStatus === "available" &&
+                      !b.isBusy &&
+                      !b.currentJob
+                  ).length;
+                  const prioritizeRequested =
+                    requestedIdx >= 0 &&
+                    sharedBeforeRequested <= otherFreeBarbersCount;
+                  const nextForBarber = prioritizeRequested
+                    ? queue[requestedIdx]
+                    : queue.find(
+                        (q) => q.barberId === barber.id || q.barberId === null
+                      );
+                  const isRequestedClient =
+                    nextForBarber !== undefined &&
+                    nextForBarber.barberId === barber.id;
                   const effectiveStatus: BarberDutyStatus = barber.currentJob
                     ? "busy"
                     : (barber.dutyStatus ??
@@ -1751,12 +1776,22 @@ export default function TenantAdminPage({
                                 barber.id
                               )
                             }
-                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-900 transition hover:bg-stone-50"
+                            title={
+                              isRequestedClient
+                                ? `Prioritized because this customer specifically requested ${barber.name}`
+                                : undefined
+                            }
+                            className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                              isRequestedClient
+                                ? "border-[#113C2D]/40 bg-[#113C2D]/5 text-[#113C2D] hover:bg-[#113C2D]/10"
+                                : "border-stone-300 bg-white text-stone-900 hover:bg-stone-50"
+                            }`}
                           >
                             <Play className="h-3.5 w-3.5 shrink-0" />
                             <span className="truncate">
                               Start #{nextForBarber.ticketCode} •{" "}
                               {nextForBarber.customerName}
+                              {isRequestedClient ? " (Requested)" : ""}
                             </span>
                           </button>
                         ) : null}

@@ -2033,7 +2033,15 @@ export async function updateBookingAction(
                     AND bk.barber_id = b.id
                     AND bk.status = 'in_progress'
                 )
-              ORDER BY b.id ASC
+              ORDER BY
+                CASE WHEN EXISTS (
+                  SELECT 1 FROM bookings w
+                  WHERE w.shop_id = b.shop_id
+                    AND w.barber_id = b.id
+                    AND w.booking_type = 'walk_in'
+                    AND w.status = 'waiting'
+                ) THEN 1 ELSE 0 END ASC,
+                b.id ASC
               LIMIT 1`,
         args: [shopId],
       });

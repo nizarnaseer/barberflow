@@ -828,12 +828,20 @@ export async function handleDemoApiRequest(
         let assignedId =
           barberId !== undefined ? barberId : target.barberId;
         if (assignedId == null) {
-          const freeBarber = state.barbers.find(
-            (b) =>
-              b.isOnDuty &&
-              b.dutyStatus === "available" &&
-              !activeJobs.some((j) => j.barberId === b.id)
-          );
+          const freeBarbers = state.barbers
+            .filter(
+              (b) =>
+                b.isOnDuty &&
+                b.dutyStatus === "available" &&
+                !activeJobs.some((j) => j.barberId === b.id)
+            )
+            .sort((a, b) => {
+              const aHasRequest = queue.some((q) => q.barberId === a.id) ? 1 : 0;
+              const bHasRequest = queue.some((q) => q.barberId === b.id) ? 1 : 0;
+              if (aHasRequest !== bHasRequest) return aHasRequest - bHasRequest;
+              return a.id - b.id;
+            });
+          const freeBarber = freeBarbers[0];
           if (!freeBarber) {
             return jsonResponse(
               {
