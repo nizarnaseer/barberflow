@@ -2315,6 +2315,9 @@ export default function TenantCustomerPage({
         onClose={() => setQrOpen(false)}
         shopName={settings.shopName}
         slug={slug}
+        logoUrl={settings.logoUrl}
+        openHours={settings.openHours}
+        address={settings.address}
       />
     </div>
   );

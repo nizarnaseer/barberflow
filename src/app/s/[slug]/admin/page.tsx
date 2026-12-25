@@ -4868,6 +4868,9 @@ export default function TenantAdminPage({
         onClose={() => setQrOpen(false)}
         shopName={settings.shopName}
         slug={slug}
+        logoUrl={settings.logoUrl}
+        openHours={settings.openHours}
+        address={settings.address}
       />
 
       {checkoutBooking && (
