@@ -498,11 +498,12 @@ export async function handleDemoApiRequest(
       const body = await parseJsonBody(init);
       const customerName = String(body.customerName ?? "").trim();
       const customerPhone = String(body.customerPhone ?? "").trim();
+      const staffAssisted = Boolean(body.staffAssisted);
 
       if (!customerName) {
         return jsonResponse({ error: "Customer name is required." }, 400);
       }
-      if (!customerPhone) {
+      if (!customerPhone && !staffAssisted) {
         return jsonResponse(
           {
             error:
@@ -725,11 +726,14 @@ export async function handleDemoApiRequest(
         completedAt: null,
       };
 
-      const existingCustIdx = state.customers.findIndex(
-        (c) => c.phone.replace(/[^0-9]/g, "") === phoneDigits
-      );
-      const customers =
-        existingCustIdx >= 0
+      const existingCustIdx = phoneDigits
+        ? state.customers.findIndex(
+            (c) => c.phone.replace(/[^0-9]/g, "") === phoneDigits
+          )
+        : -1;
+      const customers = !phoneDigits
+        ? state.customers
+        : existingCustIdx >= 0
           ? state.customers.map((c, idx) =>
               idx === existingCustIdx
                 ? {

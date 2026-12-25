@@ -13,6 +13,7 @@ export async function POST(
     const body = await request.json();
     const customerName = String(body.customerName ?? "").trim();
     const customerPhone = String(body.customerPhone ?? "").trim();
+    const staffAssisted = Boolean(body.staffAssisted);
 
     if (!customerName) {
       return NextResponse.json(
@@ -20,7 +21,7 @@ export async function POST(
         { status: 400 }
       );
     }
-    if (!customerPhone) {
+    if (!customerPhone && !staffAssisted) {
       return NextResponse.json(
         {
           error:
@@ -124,6 +125,7 @@ export async function POST(
       depositRef,
       styleNote,
       redeemLoyalty,
+      staffAssisted,
     });
 
     if (bookingType === "pre_book" && scheduledAt) {

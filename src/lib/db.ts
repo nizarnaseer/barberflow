@@ -1744,6 +1744,7 @@ export async function createBooking(
     depositRef?: string;
     styleNote?: string;
     redeemLoyalty?: boolean;
+    staffAssisted?: boolean;
   }
 ): Promise<Booking> {
   const db = await getDb();
@@ -1780,7 +1781,10 @@ export async function createBooking(
       );
     }
   } else {
-    if (!isWithinWorkingHours(state.settings.openTime, state.settings.closeTime, Date.now())) {
+    if (
+      !input.staffAssisted &&
+      !isWithinWorkingHours(state.settings.openTime, state.settings.closeTime, Date.now())
+    ) {
       throw new Error(
         `Shop is currently closed (${state.settings.openHours}). Walk-in check-in is closed; you can pre-book a future slot.`
       );

@@ -140,6 +140,14 @@ export default function TenantAdminPage({
   const [newBarberName, setNewBarberName] = useState("");
   const [newBarberSpecialty, setNewBarberSpecialty] = useState("");
   const [newBarberAvatarUrl, setNewBarberAvatarUrl] = useState("");
+  const [addWalkInOpen, setAddWalkInOpen] = useState(false);
+  const [walkInName, setWalkInName] = useState("");
+  const [walkInPhone, setWalkInPhone] = useState("");
+  const [walkInServiceIds, setWalkInServiceIds] = useState<number[]>([]);
+  const [walkInBarberId, setWalkInBarberId] = useState("");
+  const [walkInStyleNote, setWalkInStyleNote] = useState("");
+  const [walkInError, setWalkInError] = useState<string | null>(null);
+  const [walkInSubmitting, setWalkInSubmitting] = useState(false);
   const [rankingPeriod, setRankingPeriod] = useState<"month" | "today" | "all">("month");
   const [commissionRate, setCommissionRate] = useState("50");
   const [aiWaLang, setAiWaLang] = useState<"manglish" | "bm" | "en">("manglish");
@@ -608,6 +616,66 @@ export default function TenantAdminPage({
       else await refresh();
     } else {
       setError(d.error ?? "Failed to remove staff");
+    }
+  };
+
+  const openAddWalkInModal = () => {
+    setWalkInName("");
+    setWalkInPhone("");
+    setWalkInBarberId("");
+    setWalkInStyleNote("");
+    setWalkInError(null);
+    const firstActive = (state?.services ?? []).find((s) => s.isActive);
+    setWalkInServiceIds(firstActive ? [firstActive.id] : []);
+    setAddWalkInOpen(true);
+  };
+
+  const handleCreateWalkIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWalkInError(null);
+    if (!walkInName.trim()) {
+      setWalkInError("Please enter the customer's name.");
+      return;
+    }
+    if (walkInServiceIds.length === 0) {
+      setWalkInError("Please select at least one service.");
+      return;
+    }
+    setWalkInSubmitting(true);
+    try {
+      const res = await fetch(`/api/s/${slug}/bookings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: walkInName.trim(),
+          customerPhone: walkInPhone.trim(),
+          marketingOptIn: Boolean(walkInPhone.trim()),
+          barberId: walkInBarberId ? Number(walkInBarberId) : null,
+          serviceIds: walkInServiceIds,
+          bookingType: "walk_in",
+          styleNote: walkInStyleNote.trim(),
+          staffAssisted: true,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setWalkInError(data.error ?? "Failed to add walk-in customer.");
+        return;
+      }
+      setAddWalkInOpen(false);
+      setWalkInName("");
+      setWalkInPhone("");
+      setWalkInServiceIds([]);
+      setWalkInBarberId("");
+      setWalkInStyleNote("");
+      showToast(
+        `Added #${data.booking?.ticketCode ?? ""} (${walkInName.trim()}) to queue`
+      );
+      await refresh();
+    } catch {
+      setWalkInError("Network error. Please try again.");
+    } finally {
+      setWalkInSubmitting(false);
     }
   };
 
@@ -1697,9 +1765,19 @@ export default function TenantAdminPage({
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                Walk-In Queue ({queue.length})
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                  Walk-In Queue ({queue.length})
+                </h2>
+                <button
+                  type="button"
+                  onClick={openAddWalkInModal}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0C2C21]"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Add Walk-In Queue
+                </button>
+              </div>
               {queue.length === 0 ? (
                 <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
                   No customers currently waiting.
@@ -4818,6 +4896,204 @@ export default function TenantAdminPage({
           </div>
         </div>
       )}
+
+      {addWalkInOpen && (() => {
+        const activeSvcList = services.filter((s) => s.isActive);
+        const pickedServices = activeSvcList.filter((s) =>
+          walkInServiceIds.includes(s.id)
+        );
+        const pickedMinutes = pickedServices.reduce(
+          (sum, s) => sum + s.durationMin,
+          0
+        );
+        const pickedPrice = pickedServices.reduce((sum, s) => sum + s.price, 0);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/50 p-4 backdrop-blur-sm">
+            <form
+              onSubmit={handleCreateWalkIn}
+              className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-stone-200 bg-white p-6 shadow-xl"
+            >
+              <button
+                type="button"
+                onClick={() => setAddWalkInOpen(false)}
+                className="absolute right-4 top-4 rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                aria-label="Close add walk-in modal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#113C2D]">
+                Staff-Assisted Check-In
+              </div>
+              <h3 className="mt-0.5 text-lg font-semibold text-stone-900">
+                Add Walk-In Customer
+              </h3>
+              <p className="mt-0.5 text-xs text-stone-500">
+                Key in customer details for guests who need help joining the
+                queue.
+              </p>
+
+              <div className="mt-5 space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-stone-700">
+                      Customer Name *
+                    </label>
+                    <input
+                      type="text"
+                      autoFocus
+                      required
+                      value={walkInName}
+                      onChange={(e) => setWalkInName(e.target.value)}
+                      placeholder="e.g. Ahmad"
+                      className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-stone-700">
+                      Phone / WhatsApp{" "}
+                      <span className="font-normal text-stone-400">
+                        (Optional)
+                      </span>
+                    </label>
+                    <input
+                      type="tel"
+                      value={walkInPhone}
+                      onChange={(e) =>
+                        setWalkInPhone(
+                          e.target.value.replace(/[^0-9+\-\s]/g, "")
+                        )
+                      }
+                      placeholder="e.g. 0123456789"
+                      className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
+                    />
+                    <p className="mt-1 text-[10px] text-stone-400">
+                      Optional — add if customer wants loyalty stamps or alerts.
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-stone-700">
+                    Services *
+                  </label>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {activeSvcList.map((svc) => {
+                      const selected = walkInServiceIds.includes(svc.id);
+                      return (
+                        <button
+                          key={svc.id}
+                          type="button"
+                          onClick={() =>
+                            setWalkInServiceIds((prev) =>
+                              prev.includes(svc.id)
+                                ? prev.filter((id) => id !== svc.id)
+                                : [...prev, svc.id]
+                            )
+                          }
+                          className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition ${
+                            selected
+                              ? "border-[#113C2D] bg-[#113C2D]/5 text-stone-900 ring-1 ring-[#113C2D]"
+                              : "border-stone-200 bg-white text-stone-700 hover:border-stone-300"
+                          }`}
+                        >
+                          <div className="min-w-0 pr-2">
+                            <div className="truncate font-semibold">
+                              {svc.name}
+                            </div>
+                            <div className="text-[11px] text-stone-500">
+                              {svc.durationMin}m
+                            </div>
+                          </div>
+                          <span className="shrink-0 font-mono font-semibold text-[#113C2D]">
+                            {settings.currency} {svc.price}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-stone-700">
+                      Preferred Barber
+                    </label>
+                    <select
+                      value={walkInBarberId}
+                      onChange={(e) => setWalkInBarberId(e.target.value)}
+                      className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-800 focus:border-[#113C2D] focus:outline-none"
+                    >
+                      <option value="">Any Available Barber</option>
+                      {barbers
+                        .filter(
+                          (b) => b.isOnDuty && b.dutyStatus !== "on_leave"
+                        )
+                        .map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}{" "}
+                            {b.isBusy
+                              ? "(Busy)"
+                              : b.dutyStatus === "break"
+                                ? "(On Break)"
+                                : "(Available)"}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-stone-700">
+                      Style Note{" "}
+                      <span className="font-normal text-stone-400">
+                        (Optional)
+                      </span>
+                    </label>
+                    <input
+                      type="text"
+                      value={walkInStyleNote}
+                      onChange={(e) => setWalkInStyleNote(e.target.value)}
+                      placeholder="e.g. Low taper, trim beard"
+                      className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {walkInError && (
+                  <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    {walkInError}
+                  </div>
+                )}
+
+                <div className="flex flex-col-reverse items-stretch justify-between gap-3 border-t border-stone-100 pt-4 sm:flex-row sm:items-center">
+                  <div className="text-xs font-semibold tabular-nums text-stone-700">
+                    {pickedServices.length > 0
+                      ? `${pickedServices.length} service(s) • ${pickedMinutes}m • ${settings.currency} ${pickedPrice}`
+                      : "Select at least 1 service"}
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAddWalkInOpen(false)}
+                      className="rounded-lg border border-stone-200 px-3.5 py-2 text-xs font-medium text-stone-600 hover:bg-stone-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={walkInSubmitting || pickedServices.length === 0}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      {walkInSubmitting ? "Adding..." : "Add to Queue"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
 
       <AdminGuideModal
         open={guideOpen}
