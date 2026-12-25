@@ -76,6 +76,7 @@ export default function TenantDisplayPage({
   const [activeCallIndex, setActiveCallIndex] = useState(0);
   const [serviceSlide, setServiceSlide] = useState(0);
   const [queuePage, setQueuePage] = useState(0);
+  const [chairPage, setChairPage] = useState(0);
 
   const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayer | null>(null);
@@ -454,6 +455,17 @@ export default function TenantDisplayPage({
           return [...fresh, ...stillValid];
         });
         setActiveCallIndex(0);
+        const onDutyList = state.barbers.filter(
+          (b) => b.isOnDuty && b.dutyStatus !== "on_leave"
+        );
+        if (onDutyList.length > 6 && newlyStarted[0]?.barberId != null) {
+          const calledIdx = onDutyList.findIndex(
+            (b) => b.id === newlyStarted[0].barberId
+          );
+          if (calledIdx >= 0) {
+            setChairPage(Math.floor(calledIdx / 6));
+          }
+        }
       });
 
       if (!voiceMuted) {
@@ -498,6 +510,7 @@ export default function TenantDisplayPage({
     window.addEventListener("keydown", onFirstGesture, { once: true });
     const rotTimer = setInterval(() => {
       setServiceSlide((s) => s + 1);
+      setChairPage((p) => p + 1);
     }, 8_000);
     const queueRotTimer = setInterval(() => {
       setQueuePage((p) => p + 1);
@@ -799,7 +812,7 @@ export default function TenantDisplayPage({
     activeSlideIndex * 3 + 3
   );
 
-  const QUEUE_PAGE_SIZE = 3;
+  const QUEUE_PAGE_SIZE = 4;
   const totalQueuePages = Math.max(1, Math.ceil(queue.length / QUEUE_PAGE_SIZE));
   const activeQueuePage = queuePage % totalQueuePages;
   const queueStartIndex = activeQueuePage * QUEUE_PAGE_SIZE;
@@ -807,6 +820,16 @@ export default function TenantDisplayPage({
     queueStartIndex,
     queueStartIndex + QUEUE_PAGE_SIZE
   );
+
+  const CHAIRS_PER_PAGE = 6;
+  const totalChairPages = Math.max(1, Math.ceil(onDuty.length / CHAIRS_PER_PAGE));
+  const activeChairPage = chairPage % totalChairPages;
+  const chairStartIndex = activeChairPage * CHAIRS_PER_PAGE;
+  const visibleBarbers = onDuty.slice(
+    chairStartIndex,
+    chairStartIndex + CHAIRS_PER_PAGE
+  );
+  const isThreeColChairs = visibleBarbers.length > 4 || onDuty.length > 4;
 
   const currentCalledEntry =
     calledQueue.length > 0
@@ -969,6 +992,13 @@ export default function TenantDisplayPage({
                 )}
               </div>
               <div className="flex items-center gap-3">
+                {totalChairPages > 1 && (
+                  <span className="rounded-md bg-stone-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-stone-600">
+                    Chairs {chairStartIndex + 1}–
+                    {Math.min(chairStartIndex + CHAIRS_PER_PAGE, onDuty.length)}{" "}
+                    of {onDuty.length}
+                  </span>
+                )}
                 <span className="font-mono text-xs font-medium text-stone-600 xl:text-sm">
                   {isShopOpen
                     ? `${onDuty.filter((b) => !b.isBusy && b.dutyStatus !== "break").length}/${onDuty.length} Available`
@@ -996,11 +1026,11 @@ export default function TenantDisplayPage({
             </div>
 
             <div
-              className={`grid min-h-0 flex-1 auto-rows-fr gap-3.5 overflow-y-auto sm:grid-cols-2 ${
-                onDuty.length > 4 ? "xl:grid-cols-3" : ""
+              className={`grid min-h-0 flex-1 auto-rows-fr gap-3.5 overflow-hidden sm:grid-cols-2 ${
+                isThreeColChairs ? "lg:grid-cols-3" : ""
               } xl:gap-4`}
             >
-              {onDuty.map((barber, idx) => {
+              {visibleBarbers.map((barber, idx) => {
                 const isJustCalled =
                   barber.currentJob != null &&
                   activeCalledIds.has(barber.currentJob.id);
@@ -1024,17 +1054,25 @@ export default function TenantDisplayPage({
 
                 return (
                   <div
-                    key={barber.id}
+                    key={`${activeChairPage}-${barber.id}`}
                     style={{ animationDelay: `${idx * 65}ms` }}
-                    className={`tv-fade-up flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-xs transition-all duration-300 xl:p-5 ${
+                    className={`tv-fade-up flex flex-col justify-between rounded-2xl border bg-white shadow-xs transition-all duration-300 ${
+                      isThreeColChairs ? "p-3.5 xl:p-4" : "p-4 xl:p-5"
+                    } ${
                       isJustCalled
                         ? "tv-ring-glow border-emerald-500"
                         : "border-stone-200"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-stone-100 text-xs font-bold text-stone-700 xl:h-14 xl:w-14 xl:text-sm">
+                    <div className="flex items-center justify-between gap-2.5">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div
+                          className={`flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-stone-100 text-xs font-bold text-stone-700 ${
+                            isThreeColChairs
+                              ? "h-10 w-10 xl:h-11 xl:w-11"
+                              : "h-11 w-11 xl:h-14 xl:w-14 xl:text-sm"
+                          }`}
+                        >
                           {barber.avatarUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -1046,11 +1084,17 @@ export default function TenantDisplayPage({
                             barber.name.slice(0, 2).toUpperCase()
                           )}
                         </div>
-                        <div>
-                          <div className="text-base font-bold tracking-tight text-stone-900 xl:text-lg">
+                        <div className="min-w-0">
+                          <div
+                            className={`truncate font-bold tracking-tight text-stone-900 ${
+                              isThreeColChairs
+                                ? "text-sm xl:text-base"
+                                : "text-base xl:text-lg"
+                            }`}
+                          >
                             {barber.name}
                           </div>
-                          <div className="text-xs text-stone-500">
+                          <div className="truncate text-xs text-stone-500">
                             {barber.specialty}
                           </div>
                         </div>
@@ -1093,9 +1137,15 @@ export default function TenantDisplayPage({
                         Shop Closed ({settings.openHours})
                       </div>
                     ) : barber.isBusy && barber.currentJob ? (
-                      <div className="mt-3 flex min-h-[76px] flex-1 flex-col justify-between space-y-2 rounded-xl border border-stone-200 bg-stone-50 p-3.5 xl:min-h-[92px] xl:p-4">
+                      <div className="mt-3 flex min-h-[76px] flex-1 flex-col justify-center gap-2.5 rounded-xl border border-stone-200 bg-stone-50 p-3.5 xl:min-h-[92px] xl:p-4">
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-mono text-2xl font-bold tabular-nums text-[#113C2D] xl:text-3xl">
+                          <span
+                            className={`font-mono font-bold tabular-nums text-[#113C2D] ${
+                              isThreeColChairs
+                                ? "text-xl xl:text-2xl"
+                                : "text-2xl xl:text-3xl"
+                            }`}
+                          >
                             #{barber.currentJob.ticketCode}
                           </span>
                           <span className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-stone-600">
@@ -1104,7 +1154,7 @@ export default function TenantDisplayPage({
                           </span>
                         </div>
                         <div>
-                          <div className="text-sm font-semibold text-stone-900 xl:text-base">
+                          <div className="truncate text-sm font-semibold text-stone-900 xl:text-base">
                             {barber.currentJob.customerName}
                           </div>
                           <div className="truncate text-xs text-stone-500">
@@ -1207,10 +1257,10 @@ export default function TenantDisplayPage({
             )}
           </section>
 
-          {/* RIGHT: Up Next Queue (auto-paginated) + Walk-In QR + Shop Ambience */}
+          {/* RIGHT: Up Next Queue (auto-paginated) + Large Walk-In QR + Widescreen Shop Ambience */}
           <aside className="flex min-h-0 flex-col gap-3.5 lg:col-span-5 xl:col-span-4">
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white p-4 shadow-xs xl:p-5">
-              <div className="mb-3 flex shrink-0 items-center justify-between gap-2 border-b border-stone-200 pb-2.5">
+            <div className="flex shrink-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
+              <div className="mb-2.5 flex shrink-0 items-center justify-between gap-2 border-b border-stone-200 pb-2">
                 <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-stone-900">
                   Up Next ({queue.length})
                 </h2>
@@ -1230,18 +1280,18 @@ export default function TenantDisplayPage({
               </div>
 
               {queue.length === 0 ? (
-                <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50 p-5 text-center text-xs text-stone-500">
+                <div className="rounded-xl border border-dashed border-stone-200 bg-stone-50 px-4 py-6 text-center text-xs text-stone-500">
                   No waiting queue — scan QR below to check in.
                 </div>
               ) : (
-                <div className="min-h-0 flex-1 space-y-2 overflow-hidden">
+                <div className="min-h-[212px] space-y-1.5 overflow-hidden">
                   {visibleQueue.map((ticket, idx) => {
                     const globalIdx = queueStartIndex + idx;
                     return (
                       <div
                         key={`${activeQueuePage}-${ticket.id}`}
                         style={{ animationDelay: `${idx * 55}ms` }}
-                        className={`tv-fade-up flex items-center justify-between rounded-xl border px-3 py-2 transition ${
+                        className={`tv-fade-up flex items-center justify-between rounded-xl border px-3 py-1.5 transition ${
                           globalIdx === 0
                             ? "border-[#113C2D]/30 bg-[#113C2D]/[0.04]"
                             : "border-stone-200 bg-white"
@@ -1249,7 +1299,7 @@ export default function TenantDisplayPage({
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <div
-                            className={`flex h-8 w-11 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
+                            className={`flex h-7 w-10 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
                               globalIdx === 0
                                 ? "bg-[#113C2D] text-white"
                                 : "border border-stone-200 bg-stone-50 text-[#113C2D]"
@@ -1288,7 +1338,7 @@ export default function TenantDisplayPage({
               )}
 
               {totalQueuePages > 1 && (
-                <div className="mt-2.5 flex shrink-0 items-center justify-center gap-1.5 pt-1">
+                <div className="mt-2 flex shrink-0 items-center justify-center gap-1.5 pt-0.5">
                   {Array.from({ length: totalQueuePages }).map((_, pageIdx) => (
                     <span
                       key={pageIdx}
@@ -1303,19 +1353,19 @@ export default function TenantDisplayPage({
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-4 rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs xl:p-4">
-              <div className="relative shrink-0 rounded-xl border border-stone-200 bg-white p-2">
-                <span className="pointer-events-none absolute left-1 top-1 h-2 w-2 border-l-2 border-t-2 border-[#113C2D]" />
-                <span className="pointer-events-none absolute right-1 top-1 h-2 w-2 border-r-2 border-t-2 border-[#113C2D]" />
-                <span className="pointer-events-none absolute bottom-1 left-1 h-2 w-2 border-b-2 border-l-2 border-[#113C2D]" />
-                <span className="pointer-events-none absolute bottom-1 right-1 h-2 w-2 border-b-2 border-r-2 border-[#113C2D]" />
-                <QRCodeSVG value={qrUrl} size={84} level="M" />
+            <div className="flex shrink-0 items-center gap-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
+              <div className="relative shrink-0 rounded-xl border border-stone-200 bg-white p-2.5">
+                <span className="pointer-events-none absolute left-1 top-1 h-2.5 w-2.5 border-l-2 border-t-2 border-[#113C2D]" />
+                <span className="pointer-events-none absolute right-1 top-1 h-2.5 w-2.5 border-r-2 border-t-2 border-[#113C2D]" />
+                <span className="pointer-events-none absolute bottom-1 left-1 h-2.5 w-2.5 border-b-2 border-l-2 border-[#113C2D]" />
+                <span className="pointer-events-none absolute bottom-1 right-1 h-2.5 w-2.5 border-b-2 border-r-2 border-[#113C2D]" />
+                <QRCodeSVG value={qrUrl} size={112} level="M" />
               </div>
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#113C2D]">
                   Walk-In Check-In
                 </div>
-                <div className="text-sm font-bold text-stone-900 xl:text-base">
+                <div className="text-base font-bold text-stone-900">
                   Scan QR to Join Queue
                 </div>
                 <p className="text-xs leading-snug text-stone-500">
@@ -1325,9 +1375,9 @@ export default function TenantDisplayPage({
               </div>
             </div>
 
-            {/* Shop Ambience YouTube Player */}
-            <div className="shrink-0 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
-              <div className="flex items-center justify-between border-b border-stone-200 px-3.5 py-2">
+            {/* Shop Ambience YouTube Player (fills remaining height in widescreen) */}
+            <div className="flex min-h-[210px] flex-1 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
+              <div className="flex shrink-0 items-center justify-between border-b border-stone-200 px-3.5 py-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-stone-800">
                   <Music className="h-3.5 w-3.5 text-[#113C2D]" />
                   <span>Shop Ambience</span>
@@ -1377,7 +1427,7 @@ export default function TenantDisplayPage({
                   </button>
                 </div>
               </div>
-              <div className="h-40 w-full bg-stone-900 xl:h-48">
+              <div className="min-h-0 flex-1 w-full bg-stone-900">
                 <div ref={playerContainerRef} className="h-full w-full" />
               </div>
             </div>
