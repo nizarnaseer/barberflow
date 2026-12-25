@@ -1056,18 +1056,18 @@ export default function TenantDisplayPage({
                   <div
                     key={`${activeChairPage}-${barber.id}`}
                     style={{ animationDelay: `${idx * 65}ms` }}
-                    className={`tv-fade-up flex flex-col justify-between rounded-3xl border border-t-4 shadow-xs transition-all duration-300 ${
+                    className={`tv-fade-up flex flex-col justify-between rounded-3xl border shadow-xs transition-all duration-300 ${
                       isThreeColChairs ? "p-3.5 xl:p-4" : "p-4 xl:p-5"
                     } ${
                       isJustCalled
-                        ? "tv-ring-glow border-emerald-500 border-t-emerald-600 bg-gradient-to-b from-white to-emerald-50/70"
+                        ? "tv-ring-glow border-emerald-500 bg-gradient-to-b from-white to-emerald-50/70"
                         : !isShopOpen
-                          ? "border-stone-200 border-t-stone-400 bg-stone-50/70"
+                          ? "border-stone-200 bg-stone-50/70"
                           : barber.isBusy
-                            ? "border-rose-200/80 border-t-rose-600 bg-gradient-to-b from-white to-rose-50/50"
+                            ? "border-rose-200/80 bg-gradient-to-b from-white to-rose-50/50"
                             : barber.dutyStatus === "break"
-                              ? "border-amber-200/90 border-t-amber-500 bg-gradient-to-b from-white to-amber-50/60"
-                              : "border-emerald-200/90 border-t-emerald-600 bg-gradient-to-b from-white to-emerald-50/60"
+                              ? "border-amber-200/90 bg-gradient-to-b from-white to-amber-50/60"
+                              : "border-emerald-200/90 bg-gradient-to-b from-white to-emerald-50/60"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2.5">
