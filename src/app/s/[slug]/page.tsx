@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Check,
@@ -54,6 +54,10 @@ export default function TenantCustomerPage({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [myTicketId, setMyTicketId] = useState<number | null>(null);
+  const [submittedTicket, setSubmittedTicket] = useState<Booking | null>(null);
+  const [ticketHighlight, setTicketHighlight] = useState(false);
+  const activeTicketRef = useRef<HTMLElement | null>(null);
+  const shouldScrollToTicketRef = useRef(false);
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [copiedTicket, setCopiedTicket] = useState(false);
   const [cancellingTicket, setCancellingTicket] = useState(false);
@@ -230,15 +234,56 @@ export default function TenantCustomerPage({
     selectedUpsells.reduce((sum, u) => sum + u.price, 0);
 
   const liveTicket: Booking | null = useMemo(() => {
-    if (!myTicketId || !state) return null;
-    return (
-      state.activeJobs.find((b) => b.id === myTicketId) ??
-      state.queue.find((b) => b.id === myTicketId) ??
-      (state.preBookings ?? []).find((b) => b.id === myTicketId) ??
-      state.recentCompleted.find((b) => b.id === myTicketId) ??
-      null
+    if (!myTicketId) return null;
+    if (state) {
+      const found =
+        state.activeJobs.find((b) => b.id === myTicketId) ??
+        state.queue.find((b) => b.id === myTicketId) ??
+        (state.preBookings ?? []).find((b) => b.id === myTicketId) ??
+        state.recentCompleted.find((b) => b.id === myTicketId) ??
+        null;
+      if (found) return found;
+    }
+    if (submittedTicket && submittedTicket.id === myTicketId) {
+      return submittedTicket;
+    }
+    return null;
+  }, [myTicketId, state, submittedTicket]);
+
+  const liveTicketId = liveTicket?.id ?? null;
+
+  useEffect(() => {
+    if (!liveTicketId || !shouldScrollToTicketRef.current) return;
+    shouldScrollToTicketRef.current = false;
+
+    let raf1 = 0;
+    let raf2 = 0;
+    const highlightStartTimer = setTimeout(() => setTicketHighlight(true), 0);
+    const highlightClearTimer = setTimeout(
+      () => setTicketHighlight(false),
+      3_000
     );
-  }, [myTicketId, state]);
+
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        if (activeTicketRef.current) {
+          activeTicketRef.current.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      clearTimeout(highlightStartTimer);
+      clearTimeout(highlightClearTimer);
+    };
+  }, [liveTicketId]);
 
   const queuePosition = useMemo(() => {
     if (!liveTicket || !state || liveTicket.status !== "waiting") return null;
@@ -273,6 +318,8 @@ export default function TenantCustomerPage({
 
   const handleDismissTicket = () => {
     setMyTicketId(null);
+    setSubmittedTicket(null);
+    setTicketHighlight(false);
     try {
       localStorage.removeItem(`barbers_ticket_${slug}`);
       window.history.replaceState(null, "", `/s/${slug}`);
@@ -393,6 +440,8 @@ export default function TenantCustomerPage({
         setError(data.error ?? "Could not join queue.");
         return;
       }
+      shouldScrollToTicketRef.current = true;
+      setSubmittedTicket(data.booking as Booking);
       setMyTicketId(data.booking.id);
       try {
         localStorage.setItem(`barbers_ticket_${slug}`, String(data.booking.id));
@@ -419,7 +468,7 @@ export default function TenantCustomerPage({
       setAiOpen(false);
       setRedeemLoyalty(false);
       setLoyaltyLookup(null);
-      await refresh();
+      void refresh();
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -648,7 +697,15 @@ export default function TenantCustomerPage({
 
         {/* Live Ticket Tracker */}
         {liveTicket && (
-          <section className="rounded-xl border border-emerald-200 bg-white p-5 shadow-xs">
+          <section
+            id="active-queue-ticket"
+            ref={activeTicketRef}
+            className={`scroll-mt-24 rounded-xl border bg-white p-5 shadow-xs transition-all duration-500 ${
+              ticketHighlight
+                ? "border-emerald-400 ring-2 ring-emerald-400/50"
+                : "border-emerald-200"
+            }`}
+          >
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
