@@ -783,7 +783,7 @@ export default function TenantCustomerPage({
         onOpenQr={() => setQrOpen(true)}
       />
 
-      <main className="mx-auto max-w-6xl space-y-12 px-4 pt-8 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-7 px-4 pt-5 sm:space-y-11 sm:px-6 sm:pt-8">
         {blockReason !== null && (
           <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-xs text-amber-950 sm:flex-row sm:items-center">
             <div>
@@ -815,7 +815,7 @@ export default function TenantCustomerPage({
           </div>
         )}
         {/* Header Summary */}
-        <section className="flex flex-col justify-between gap-6 border-b border-stone-200 pb-8 lg:flex-row lg:items-end">
+        <section className="flex flex-col justify-between gap-5 border-b border-stone-200 pb-6 lg:flex-row lg:items-end lg:pb-8">
           <div className="max-w-2xl space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#113C2D]">
@@ -873,7 +873,7 @@ export default function TenantCustomerPage({
           </div>
 
           <div className="grid grid-cols-3 divide-x divide-stone-200 rounded-xl border border-stone-200 bg-white shadow-xs lg:w-80">
-            <div className="p-4 text-center">
+            <div className="p-3 text-center sm:p-4">
               <div
                 className={`text-xl font-bold tabular-nums ${
                   isShopOpen ? "text-emerald-700" : "text-stone-400"
@@ -881,23 +881,27 @@ export default function TenantCustomerPage({
               >
                 {isShopOpen ? availableCount : 0}
               </div>
-              <div className="mt-0.5 text-[11px] text-stone-500">
-                {t("Available", "Tersedia", "காலி")}
+              <div className="mt-0.5 text-[11px] leading-tight text-stone-500">
+                {t(
+                  "Available Barber",
+                  "Barber Tersedia",
+                  "காலி சிகை அலங்காரர்"
+                )}
               </div>
             </div>
-            <div className="p-4 text-center">
+            <div className="p-3 text-center sm:p-4">
               <div className="text-xl font-bold tabular-nums text-stone-900">
                 {queue.length}
               </div>
-              <div className="mt-0.5 text-[11px] text-stone-500">
+              <div className="mt-0.5 text-[11px] leading-tight text-stone-500">
                 {t("In Queue", "Dalam Giliran", "வரிசையில்")}
               </div>
             </div>
-            <div className="p-4 text-center">
+            <div className="p-3 text-center sm:p-4">
               <div className="text-xl font-bold tabular-nums text-stone-700">
                 {settings.defaultDurationMin}m
               </div>
-              <div className="mt-0.5 text-[11px] text-stone-500">
+              <div className="mt-0.5 text-[11px] leading-tight text-stone-500">
                 {t("Std Cut", "Masa Biasa", "சராசரி")}
               </div>
             </div>
@@ -923,7 +927,7 @@ export default function TenantCustomerPage({
           <section
             id="active-queue-ticket"
             ref={activeTicketRef}
-            className={`scroll-mt-24 rounded-xl border bg-white p-5 shadow-xs transition-all duration-500 ${
+            className={`scroll-mt-24 rounded-xl border bg-white p-4 shadow-xs transition-all duration-500 sm:p-5 ${
               isCompletedTicket
                 ? "border-stone-200"
                 : ticketHighlight
@@ -931,21 +935,21 @@ export default function TenantCustomerPage({
                   : "border-emerald-200"
             }`}
           >
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div className="space-y-1">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 space-y-1">
                 <div
                   className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider ${
                     isCompletedTicket ? "text-stone-600" : "text-emerald-700"
                   }`}
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {ticketHeaderLabel}
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>{ticketHeaderLabel}</span>
                 </div>
-                <div className="flex items-baseline gap-3">
+                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                   <span className="font-mono text-2xl font-bold tabular-nums text-stone-900">
                     #{liveTicket.ticketCode}
                   </span>
-                  <span className="text-sm text-stone-700">
+                  <span className="text-sm font-medium text-stone-700">
                     {liveTicket.customerName} — {liveTicket.serviceNames}
                   </span>
                 </div>
@@ -959,9 +963,9 @@ export default function TenantCustomerPage({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="shrink-0">
                 {liveTicket.status === "waiting" && (
-                  <div className="rounded-lg border border-stone-200 bg-stone-50 px-4 py-2 text-center">
+                  <div className="rounded-lg border border-stone-200 bg-stone-50 px-3.5 py-2 text-center">
                     <div className="text-[10px] uppercase tracking-wider text-stone-500">
                       {t("Position", "Kedudukan", "நிலை")}
                     </div>
@@ -969,7 +973,7 @@ export default function TenantCustomerPage({
                       #{queuePosition ?? "-"}
                     </div>
                     {ticketEstWaitMin !== null && (
-                      <div className="text-[10px] tabular-nums text-emerald-700">
+                      <div className="text-[10px] font-medium tabular-nums text-emerald-700">
                         {ticketEstWaitMin <= 0
                           ? t("Up next", "Seterusnya", "அடுத்தது")
                           : t(
@@ -982,7 +986,7 @@ export default function TenantCustomerPage({
                   </div>
                 )}
                 {isInChairTicket && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-center">
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-center">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
                       {t("In Chair", "Di Kerusi", "இருக்கையில்")}
                     </div>
@@ -992,7 +996,7 @@ export default function TenantCustomerPage({
                   </div>
                 )}
                 {isCompletedTicket && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-center">
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-center">
                     <div className="text-xs font-semibold text-emerald-800">
                       {liveTicket.paymentStatus === "paid"
                         ? t(
@@ -1004,41 +1008,44 @@ export default function TenantCustomerPage({
                     </div>
                   </div>
                 )}
-                {!isCompletedTicket && (
-                  <button
-                    type="button"
-                    onClick={handleCopyTicketLink}
-                    className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    {copiedTicket
-                      ? t("Copied", "Disalin", "நகலெடுக்கப்பட்டது")
-                      : t("Copy Link", "Salin Pautan", "இணைப்பை நகலெடு")}
-                  </button>
-                )}
-                {liveTicket.status === "waiting" && (
-                  <button
-                    type="button"
-                    disabled={cancellingTicket}
-                    onClick={handleCancelMyTicket}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    {cancellingTicket
-                      ? t("Cancelling...", "Membatalkan...", "ரத்து செய்கிறது...")
-                      : t("Cancel Turn", "Batal Giliran", "முறையை ரத்து செய்")}
-                  </button>
-                )}
+              </div>
+            </div>
+
+            <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3.5">
+              {!isCompletedTicket && (
                 <button
                   type="button"
-                  onClick={handleDismissTicket}
-                  className="rounded-lg border border-stone-200 px-3 py-2 text-xs text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
+                  onClick={handleCopyTicketLink}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium whitespace-nowrap text-stone-700 transition hover:bg-stone-50 sm:flex-none"
                 >
-                  {isCompletedTicket
-                    ? t("Close", "Tutup", "மூடு")
-                    : t("Dismiss", "Tutup", "மூடு")}
+                  <Copy className="h-3.5 w-3.5 shrink-0" />
+                  {copiedTicket
+                    ? t("Copied", "Disalin", "நகலெடுக்கப்பட்டது")
+                    : t("Copy Link", "Salin Pautan", "இணைப்பை நகலெடு")}
                 </button>
-              </div>
+              )}
+              {liveTicket.status === "waiting" && (
+                <button
+                  type="button"
+                  disabled={cancellingTicket}
+                  onClick={handleCancelMyTicket}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium whitespace-nowrap text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 sm:flex-none"
+                >
+                  <XCircle className="h-3.5 w-3.5 shrink-0" />
+                  {cancellingTicket
+                    ? t("Cancelling...", "Membatalkan...", "ரத்து செய்கிறது...")
+                    : t("Cancel Turn", "Batal Giliran", "முறையை ரத்து செய்")}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleDismissTicket}
+                className="inline-flex flex-1 items-center justify-center rounded-lg border border-stone-200 px-3 py-2 text-xs font-medium whitespace-nowrap text-stone-500 transition hover:bg-stone-100 hover:text-stone-800 sm:flex-none"
+              >
+                {isCompletedTicket
+                  ? t("Close", "Tutup", "மூடு")
+                  : t("Dismiss", "Tutup", "மூடு")}
+              </button>
             </div>
 
             {settings.duitnowQrUrl &&
@@ -1205,7 +1212,7 @@ export default function TenantCustomerPage({
         <section
           id="book-now"
           ref={bookNowRef}
-          className="scroll-mt-20 rounded-xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8"
+          className="scroll-mt-20 rounded-xl border border-stone-200 bg-white p-4 shadow-xs sm:p-8"
         >
           <form onSubmit={handleSubmitBooking} className="space-y-8">
             <div className="flex flex-col justify-between gap-4 border-b border-stone-200 pb-4 sm:flex-row sm:items-center">
@@ -1225,7 +1232,7 @@ export default function TenantCustomerPage({
               </div>
 
               {isProPlan && (
-                <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-1">
+                <div className="grid w-full grid-cols-2 rounded-lg border border-stone-200 bg-stone-100 p-1 sm:inline-flex sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setBookingType("walk_in")}

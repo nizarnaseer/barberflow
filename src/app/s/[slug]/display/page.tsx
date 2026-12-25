@@ -1006,15 +1006,15 @@ export default function TenantDisplayPage({
             </div>
 
             <div className="grid grid-cols-3 divide-x divide-stone-100">
-              <div className="p-4 text-center">
+              <div className="p-3 text-center sm:p-4">
                 <div className="text-xl font-bold tabular-nums text-stone-900">
                   {queue.length}
                 </div>
-                <div className="mt-0.5 text-[11px] text-stone-500">
+                <div className="mt-0.5 text-[11px] leading-tight text-stone-500">
                   {t("In Queue", "Dalam Giliran", "வரிசையில்")}
                 </div>
               </div>
-              <div className="p-4 text-center">
+              <div className="p-3 text-center sm:p-4">
                 <div
                   className={`text-xl font-bold tabular-nums ${
                     isShopOpen && freeBarbersCount > 0
@@ -1027,11 +1027,15 @@ export default function TenantDisplayPage({
                     /{onDuty.length}
                   </span>
                 </div>
-                <div className="mt-0.5 text-[11px] text-stone-500">
-                  {t("Available", "Tersedia", "காலி")}
+                <div className="mt-0.5 text-[11px] leading-tight text-stone-500">
+                  {t(
+                    "Available Barber",
+                    "Barber Tersedia",
+                    "காலி சிகை அலங்காரர்"
+                  )}
                 </div>
               </div>
-              <div className="p-4 text-center">
+              <div className="p-3 text-center sm:p-4">
                 <div
                   className={`text-base font-bold tabular-nums sm:text-xl ${
                     !isShopOpen
@@ -1047,7 +1051,7 @@ export default function TenantDisplayPage({
                       ? t("Ready now", "Sedia", "இப்போது தயார்")
                       : `~${newWalkInWaitMin}m`}
                 </div>
-                <div className="mt-0.5 text-[11px] text-stone-500">
+                <div className="mt-0.5 text-[11px] leading-tight text-stone-500">
                   {t("Est. Wait", "Angg. Tunggu", "சுமார் நேரம்")}
                 </div>
               </div>
