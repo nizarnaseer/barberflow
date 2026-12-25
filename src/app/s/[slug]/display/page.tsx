@@ -57,6 +57,8 @@ declare global {
   }
 }
 
+type ActiveCallEntry = { job: Booking; expiresAt: number };
+
 export default function TenantDisplayPage({
   params,
 }: {
@@ -70,7 +72,8 @@ export default function TenantDisplayPage({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [clockText, setClockText] = useState("");
   const [dateText, setDateText] = useState("");
-  const [calledJob, setCalledJob] = useState<Booking | null>(null);
+  const [calledQueue, setCalledQueue] = useState<ActiveCallEntry[]>([]);
+  const [activeCallIndex, setActiveCallIndex] = useState(0);
   const [serviceSlide, setServiceSlide] = useState(0);
   const [queuePage, setQueuePage] = useState(0);
 
@@ -80,7 +83,6 @@ export default function TenantDisplayPage({
   const playedIdsRef = useRef<Set<string>>(new Set());
   const currentVideoIdRef = useRef<string>("");
   const prevActiveIdsRef = useRef<Set<number> | null>(null);
-  const callTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const audioUnlockedRef = useRef(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const mutedRef = useRef(muted);
@@ -245,17 +247,25 @@ export default function TenantDisplayPage({
     }
 
     const player = playerRef.current;
-    if (!player || mutedRef.current) return false;
+    if (!player) return false;
     try {
-      if (typeof player.isMuted === "function" && player.isMuted()) {
+      const playerIsMuted =
+        typeof player.isMuted === "function"
+          ? player.isMuted()
+          : mutedRef.current;
+      if (playerIsMuted) {
         return false;
       }
       if (preDuckVolumeRef.current === null) {
         const cur =
           typeof player.getVolume === "function" ? player.getVolume() : 100;
-        preDuckVolumeRef.current = cur > 15 ? cur : 100;
+        preDuckVolumeRef.current = cur > 5 ? cur : 100;
       }
-      rampYouTubeVolume(10, 300);
+      const targetVol = Math.max(
+        5,
+        Math.round(preDuckVolumeRef.current * 0.5)
+      );
+      rampYouTubeVolume(targetVol, 500);
       return true;
     } catch {
       return false;
@@ -277,8 +287,19 @@ export default function TenantDisplayPage({
         if (gen !== announcementGenRef.current) return;
         const restoreTarget = preDuckVolumeRef.current ?? 100;
         preDuckVolumeRef.current = null;
-        if (!mutedRef.current && playerRef.current) {
-          rampYouTubeVolume(restoreTarget, 700);
+        const player = playerRef.current;
+        if (player) {
+          let playerIsMuted = mutedRef.current;
+          try {
+            if (typeof player.isMuted === "function") {
+              playerIsMuted = player.isMuted();
+            }
+          } catch {
+            // Fall back to mutedRef
+          }
+          if (!playerIsMuted) {
+            rampYouTubeVolume(restoreTarget, 700);
+          }
         }
       }, 350);
     },
@@ -316,7 +337,7 @@ export default function TenantDisplayPage({
       }
 
       const didDuck = duckMusicForAnnouncement();
-      const preChimeDelayMs = didDuck ? 340 : 0;
+      const preChimeDelayMs = didDuck ? 600 : 0;
 
       // Safety fallback: guarantee music volume restores even if speech onend never fires
       duckSafetyTimerRef.current = setTimeout(() => {
@@ -419,14 +440,21 @@ export default function TenantDisplayPage({
     );
     prevActiveIdsRef.current = currentIds;
     if (newlyStarted.length > 0) {
-      const latestCalled = newlyStarted[0];
       queueMicrotask(() => {
-        setCalledJob(latestCalled);
+        const now = Date.now();
+        const newIds = new Set(newlyStarted.map((j) => j.id));
+        setCalledQueue((prev) => {
+          const stillValid = prev.filter(
+            (entry) => entry.expiresAt > now && !newIds.has(entry.job.id)
+          );
+          const fresh: ActiveCallEntry[] = newlyStarted.map((job) => ({
+            job,
+            expiresAt: now + 60_000,
+          }));
+          return [...fresh, ...stillValid];
+        });
+        setActiveCallIndex(0);
       });
-      if (callTimerRef.current) clearTimeout(callTimerRef.current);
-      callTimerRef.current = setTimeout(() => {
-        setCalledJob((curr) => (curr?.id === latestCalled.id ? null : curr));
-      }, 15_000);
 
       if (!voiceMuted) {
         announceCallouts(
@@ -436,6 +464,30 @@ export default function TenantDisplayPage({
       }
     }
   }, [state, voiceMuted, announceCallouts]);
+
+  useEffect(() => {
+    if (calledQueue.length === 0) return;
+
+    const expiryTimer = setInterval(() => {
+      const now = Date.now();
+      setCalledQueue((prev) => {
+        const next = prev.filter((entry) => entry.expiresAt > now);
+        return next.length === prev.length ? prev : next;
+      });
+    }, 1_000);
+
+    const rotateTimer =
+      calledQueue.length > 1
+        ? setInterval(() => {
+            setActiveCallIndex((i) => i + 1);
+          }, 5_000)
+        : null;
+
+    return () => {
+      clearInterval(expiryTimer);
+      if (rotateTimer) clearInterval(rotateTimer);
+    };
+  }, [calledQueue.length]);
 
   useEffect(() => {
     const onFirstGesture = () => {
@@ -456,7 +508,6 @@ export default function TenantDisplayPage({
       window.removeEventListener("keydown", onFirstGesture);
       clearInterval(rotTimer);
       clearInterval(queueRotTimer);
-      if (callTimerRef.current) clearTimeout(callTimerRef.current);
       if (duckFadeTimerRef.current) clearInterval(duckFadeTimerRef.current);
       if (duckRestoreTimerRef.current)
         clearTimeout(duckRestoreTimerRef.current);
@@ -757,6 +808,13 @@ export default function TenantDisplayPage({
     queueStartIndex + QUEUE_PAGE_SIZE
   );
 
+  const currentCalledEntry =
+    calledQueue.length > 0
+      ? calledQueue[activeCallIndex % calledQueue.length]
+      : null;
+  const calledJob = currentCalledEntry?.job ?? null;
+  const activeCalledIds = new Set(calledQueue.map((c) => c.job.id));
+
   return (
     <div className="relative flex min-h-screen flex-col bg-[#F7F6F2] text-stone-900 lg:h-screen lg:overflow-hidden">
       {!isFullscreen && (
@@ -772,12 +830,25 @@ export default function TenantDisplayPage({
 
       {/* Animated Floating "Now Calling" Announcement Banner (zero layout shift) */}
       {calledJob && (
-        <div className="pointer-events-none fixed inset-x-4 top-4 z-40 mx-auto max-w-4xl">
-          <div className="tv-call-slide tv-sheen-layer flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#113C2D] px-6 py-4 text-white shadow-xl ring-1 ring-emerald-400/40">
+        <div
+          className={`pointer-events-none fixed inset-x-4 z-40 mx-auto max-w-4xl ${
+            isFullscreen ? "top-4" : "top-20"
+          }`}
+        >
+          <div
+            key={calledJob.id}
+            className="tv-call-slide tv-sheen-layer flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#113C2D] px-6 py-4 text-white shadow-xl ring-1 ring-emerald-400/40"
+          >
             <div className="flex flex-wrap items-center gap-4">
               <span className="rounded-md bg-emerald-400/20 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-300">
                 Now Calling
               </span>
+              {calledQueue.length > 1 && (
+                <span className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-white">
+                  {(activeCallIndex % calledQueue.length) + 1} /{" "}
+                  {calledQueue.length}
+                </span>
+              )}
               <span className="font-mono text-2xl font-bold tabular-nums sm:text-3xl">
                 #{calledJob.ticketCode}
               </span>
@@ -931,7 +1002,8 @@ export default function TenantDisplayPage({
             >
               {onDuty.map((barber, idx) => {
                 const isJustCalled =
-                  calledJob != null && barber.currentJob?.id === calledJob.id;
+                  barber.currentJob != null &&
+                  activeCalledIds.has(barber.currentJob.id);
                 const totalDur = Math.max(
                   1,
                   barber.currentJob?.totalDurationMin ??
