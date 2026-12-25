@@ -251,6 +251,16 @@ export default function TenantCustomerPage({
   }, [myTicketId, state, submittedTicket]);
 
   const liveTicketId = liveTicket?.id ?? null;
+  const liveTicketStatus = liveTicket?.status ?? null;
+
+  useEffect(() => {
+    if (!liveTicketId || liveTicketStatus !== "completed") return;
+    try {
+      localStorage.removeItem(`barbers_ticket_${slug}`);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [liveTicketId, liveTicketStatus, slug]);
 
   useEffect(() => {
     if (!liveTicketId || !shouldScrollToTicketRef.current) return;
@@ -696,21 +706,40 @@ export default function TenantCustomerPage({
         </section>
 
         {/* Live Ticket Tracker */}
-        {liveTicket && (
+        {liveTicket && (() => {
+          const isCompletedTicket = liveTicket.status === "completed";
+          const isInChairTicket = liveTicket.status === "in_progress";
+          const ticketHeaderLabel = isCompletedTicket
+            ? t(
+                "Visit Completed — Thank You",
+                "Lawatan Selesai — Terima Kasih"
+              )
+            : isInChairTicket
+              ? t("Now In Chair", "Sedang Digunting")
+              : liveTicket.bookingType === "pre_book"
+                ? t("Confirmed Pre-Booking", "Tempahan Disahkan")
+                : t("Active Queue Ticket", "Tiket Giliran Aktif");
+          return (
           <section
             id="active-queue-ticket"
             ref={activeTicketRef}
             className={`scroll-mt-24 rounded-xl border bg-white p-5 shadow-xs transition-all duration-500 ${
-              ticketHighlight
-                ? "border-emerald-400 ring-2 ring-emerald-400/50"
-                : "border-emerald-200"
+              isCompletedTicket
+                ? "border-stone-200"
+                : ticketHighlight
+                  ? "border-emerald-400 ring-2 ring-emerald-400/50"
+                  : "border-emerald-200"
             }`}
           >
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
+                <div
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider ${
+                    isCompletedTicket ? "text-stone-600" : "text-emerald-700"
+                  }`}
+                >
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  Active Queue Ticket
+                  {ticketHeaderLabel}
                 </div>
                 <div className="flex items-baseline gap-3">
                   <span className="font-mono text-2xl font-bold tabular-nums text-stone-900">
@@ -748,7 +777,7 @@ export default function TenantCustomerPage({
                     )}
                   </div>
                 )}
-                {liveTicket.status === "in_progress" && (
+                {isInChairTicket && (
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-center">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
                       In Chair
@@ -758,21 +787,25 @@ export default function TenantCustomerPage({
                     </div>
                   </div>
                 )}
-                {liveTicket.status === "completed" && (
-                  <div className="rounded-lg border border-stone-200 bg-stone-50 px-4 py-2.5 text-center">
-                    <div className="text-xs font-medium text-stone-700">
-                      Completed
+                {isCompletedTicket && (
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-center">
+                    <div className="text-xs font-semibold text-emerald-800">
+                      {liveTicket.paymentStatus === "paid"
+                        ? "Completed • Paid"
+                        : "Completed"}
                     </div>
                   </div>
                 )}
-                <button
-                  type="button"
-                  onClick={handleCopyTicketLink}
-                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  {copiedTicket ? "Copied" : "Copy Link"}
-                </button>
+                {!isCompletedTicket && (
+                  <button
+                    type="button"
+                    onClick={handleCopyTicketLink}
+                    className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    {copiedTicket ? "Copied" : "Copy Link"}
+                  </button>
+                )}
                 {liveTicket.status === "waiting" && (
                   <button
                     type="button"
@@ -789,12 +822,15 @@ export default function TenantCustomerPage({
                   onClick={handleDismissTicket}
                   className="rounded-lg border border-stone-200 px-3 py-2 text-xs text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
                 >
-                  Dismiss
+                  {isCompletedTicket
+                    ? t("Close", "Tutup")
+                    : t("Dismiss", "Tutup")}
                 </button>
               </div>
             </div>
 
-            {settings.duitnowQrUrl && (
+            {settings.duitnowQrUrl &&
+              !(isCompletedTicket && liveTicket.paymentStatus === "paid") && (
               <div className="mt-4 flex flex-col items-center justify-between gap-4 border-t border-stone-100 pt-4 sm:flex-row">
                 <div className="text-xs text-stone-600">
                   Paying via QR? Scan {settings.shopName}&apos;s DuitNow QR for{" "}
@@ -812,7 +848,8 @@ export default function TenantCustomerPage({
               </div>
             )}
           </section>
-        )}
+          );
+        })()}
 
         {/* Live Barber Floor Status */}
         <section className="space-y-4">
