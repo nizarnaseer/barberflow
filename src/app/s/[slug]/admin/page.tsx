@@ -55,6 +55,7 @@ import { TopNav } from "@/components/TopNav";
 import { QrModal } from "@/components/QrModal";
 import { AdminGuideModal } from "@/components/AdminGuideModal";
 import type {
+  BarberDutyStatus,
   Booking,
   DailySummaryMetrics,
   Service,
@@ -688,29 +689,31 @@ export default function TenantAdminPage({
     }
   };
 
-  const handleToggleBarberDuty = async (
-    id: number,
-    name: string,
-    specialty: string,
-    avatarColor: string,
-    isOnDuty: boolean
+  const handleSetBarberStatus = async (
+    barber: { id: number; name: string },
+    nextStatus: BarberDutyStatus
   ) => {
+    const labelMap: Record<BarberDutyStatus, string> = {
+      available: "Available",
+      busy: "Busy",
+      break: "On Break",
+      on_leave: "On Leave",
+    };
     const res = await fetch(`/api/s/${slug}/barbers`, {
-      method: "POST",
+      method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        id,
-        name,
-        specialty,
-        avatarColor,
-        isOnDuty: !isOnDuty,
+        id: barber.id,
+        dutyStatus: nextStatus,
       }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      showToast(`${name} is now ${!isOnDuty ? "On Duty" : "Off Duty"}`);
+      showToast(`${barber.name} is now ${labelMap[nextStatus]}`);
       if (data.state) applyState(data.state);
       else await refresh();
+    } else if (data.error) {
+      showToast(String(data.error));
     }
   };
 
@@ -738,6 +741,7 @@ export default function TenantAdminPage({
       specialty: string;
       avatarColor: string;
       isOnDuty: boolean;
+      dutyStatus?: BarberDutyStatus;
     },
     avatarUrl: string
   ) => {
@@ -751,6 +755,7 @@ export default function TenantAdminPage({
         avatarColor: b.avatarColor,
         avatarUrl,
         isOnDuty: b.isOnDuty,
+        dutyStatus: b.dutyStatus ?? (b.isOnDuty ? "available" : "on_leave"),
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -1345,36 +1350,73 @@ export default function TenantAdminPage({
                   const nextForBarber = queue.find(
                     (q) => q.barberId === barber.id
                   );
+                  const effectiveStatus: BarberDutyStatus = barber.currentJob
+                    ? "busy"
+                    : (barber.dutyStatus ??
+                        (barber.isOnDuty ? "available" : "on_leave"));
+                  const statusOptions: Array<{
+                    value: BarberDutyStatus;
+                    label: string;
+                    activeClass: string;
+                  }> = [
+                    {
+                      value: "available",
+                      label: "Available",
+                      activeClass:
+                        "border-emerald-300 bg-emerald-50 text-emerald-800",
+                    },
+                    {
+                      value: "busy",
+                      label: "Busy",
+                      activeClass: "border-rose-300 bg-rose-50 text-rose-800",
+                    },
+                    {
+                      value: "break",
+                      label: "Break",
+                      activeClass:
+                        "border-amber-300 bg-amber-50 text-amber-800",
+                    },
+                    {
+                      value: "on_leave",
+                      label: "On Leave",
+                      activeClass:
+                        "border-stone-700 bg-stone-800 text-white",
+                    },
+                  ];
                   return (
                     <div
                       key={barber.id}
-                      className={`flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-4 shadow-xs ${
-                        !barber.isOnDuty ? "opacity-50" : ""
+                      className={`flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-4 shadow-xs transition-opacity ${
+                        effectiveStatus === "on_leave" ? "opacity-60" : ""
                       }`}
                     >
                       <div>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <div className="text-sm font-semibold text-stone-900">
                             {barber.name}
                           </div>
                           <span
                             className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                              !barber.isOnDuty
+                              effectiveStatus === "on_leave"
                                 ? "border-stone-200 bg-stone-100 text-stone-500"
-                                : barber.isBusy
-                                  ? "border-rose-200 bg-rose-50 text-rose-700"
-                                  : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                : effectiveStatus === "break"
+                                  ? "border-amber-200 bg-amber-50 text-amber-800"
+                                  : effectiveStatus === "busy"
+                                    ? "border-rose-200 bg-rose-50 text-rose-700"
+                                    : "border-emerald-200 bg-emerald-50 text-emerald-700"
                             }`}
                           >
-                            {!barber.isOnDuty
-                              ? "Off Duty"
-                              : barber.isBusy
-                                ? "Busy"
-                                : "Available"}
+                            {effectiveStatus === "on_leave"
+                              ? "On Leave"
+                              : effectiveStatus === "break"
+                                ? "On Break"
+                                : effectiveStatus === "busy"
+                                  ? "Busy"
+                                  : "Available"}
                           </span>
                         </div>
 
-                        {barber.isBusy && barber.currentJob ? (
+                        {barber.currentJob ? (
                           <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs">
                             <div className="font-mono font-semibold text-[#113C2D]">
                               #{barber.currentJob.ticketCode} •{" "}
@@ -1403,16 +1445,64 @@ export default function TenantAdminPage({
                             </div>
                           </div>
                         ) : (
-                          <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-xs text-stone-500">
-                            {barber.isOnDuty
+                          <div
+                            className={`mt-3 rounded-lg border p-3 text-xs ${
+                              effectiveStatus === "break"
+                                ? "border-amber-200 bg-amber-50/60 text-amber-900"
+                                : effectiveStatus === "busy"
+                                  ? "border-rose-200 bg-rose-50/50 text-rose-800"
+                                  : "border-stone-200 bg-stone-50 text-stone-500"
+                            }`}
+                          >
+                            {effectiveStatus === "available"
                               ? "Chair open for next customer."
-                              : "Currently off duty."}
+                              : effectiveStatus === "busy"
+                                ? "Marked busy (offline / walk-in customer)."
+                                : effectiveStatus === "break"
+                                  ? "Currently on break."
+                                  : "Currently on leave."}
                           </div>
                         )}
+
+                        <div className="mt-3 grid grid-cols-2 gap-1.5">
+                          {statusOptions.map((opt) => {
+                            const isActive = effectiveStatus === opt.value;
+                            const lockedByJob =
+                              barber.currentJob !== null &&
+                              opt.value !== "busy";
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                disabled={lockedByJob}
+                                title={
+                                  lockedByJob
+                                    ? "Complete active ticket before changing status"
+                                    : `Set ${barber.name} to ${opt.label}`
+                                }
+                                onClick={() => {
+                                  if (!isActive && !lockedByJob) {
+                                    void handleSetBarberStatus(
+                                      barber,
+                                      opt.value
+                                    );
+                                  }
+                                }}
+                                className={`rounded-md border px-2 py-1 text-[10px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                                  isActive
+                                    ? opt.activeClass
+                                    : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
 
-                      <div className="mt-4">
-                        {barber.isBusy && barber.currentJob ? (
+                      <div className="mt-3">
+                        {barber.currentJob ? (
                           <button
                             type="button"
                             onClick={() =>
@@ -1423,7 +1513,7 @@ export default function TenantAdminPage({
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             Complete &amp; Checkout
                           </button>
-                        ) : nextForBarber && barber.isOnDuty ? (
+                        ) : nextForBarber && effectiveStatus !== "on_leave" ? (
                           <button
                             type="button"
                             onClick={() =>
@@ -1515,10 +1605,17 @@ export default function TenantAdminPage({
                         >
                           <option value="">Any Barber</option>
                           {barbers
-                            .filter((b) => b.isOnDuty)
+                            .filter(
+                              (b) => b.isOnDuty && b.dutyStatus !== "on_leave"
+                            )
                             .map((b) => (
                               <option key={b.id} value={b.id}>
-                                {b.name} {b.isBusy ? "(Busy)" : "(Available)"}
+                                {b.name}{" "}
+                                {b.isBusy
+                                  ? "(Busy)"
+                                  : b.dutyStatus === "break"
+                                    ? "(On Break)"
+                                    : "(Available)"}
                               </option>
                             ))}
                         </select>
@@ -3591,40 +3688,24 @@ export default function TenantAdminPage({
                           }}
                         />
                       </label>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={b.isOnDuty}
-                        onClick={() =>
-                          handleToggleBarberDuty(
-                            b.id,
-                            b.name,
-                            b.specialty,
-                            b.avatarColor,
-                            b.isOnDuty
+                      <select
+                        value={
+                          b.dutyStatus ?? (b.isOnDuty ? "available" : "on_leave")
+                        }
+                        onChange={(e) =>
+                          void handleSetBarberStatus(
+                            b,
+                            e.target.value as BarberDutyStatus
                           )
                         }
-                        className="flex items-center gap-2"
+                        aria-label={`Status for ${b.name}`}
+                        className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 focus:border-[#113C2D] focus:outline-none"
                       >
-                        <span
-                          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-                            b.isOnDuty ? "bg-[#113C2D]" : "bg-stone-300"
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                              b.isOnDuty ? "translate-x-4.5" : "translate-x-1"
-                            }`}
-                          />
-                        </span>
-                        <span
-                          className={`text-xs font-medium ${
-                            b.isOnDuty ? "text-emerald-700" : "text-stone-500"
-                          }`}
-                        >
-                          {b.isOnDuty ? "On" : "Off"}
-                        </span>
-                      </button>
+                        <option value="available">Available</option>
+                        <option value="busy">Busy</option>
+                        <option value="break">On Break</option>
+                        <option value="on_leave">On Leave</option>
+                      </select>
 
                       <button
                         type="button"

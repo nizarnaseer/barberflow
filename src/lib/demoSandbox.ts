@@ -2,6 +2,7 @@ import { DEMO_SHOP_SLUG } from "./demoGuard";
 import { formatOpenHoursRange, isWithinWorkingHours } from "./hours";
 import { getMaxBarbers, hasProFeatures } from "./plans";
 import type {
+  BarberDutyStatus,
   BarberRevenueStat,
   BarberWithStatus,
   Booking,
@@ -94,9 +95,21 @@ export function recomputeShopState(raw: ShopState): ShopState {
       0
     );
 
+    const dutyStatus: BarberDutyStatus =
+      barber.dutyStatus === "available" ||
+      barber.dutyStatus === "busy" ||
+      barber.dutyStatus === "break" ||
+      barber.dutyStatus === "on_leave"
+        ? barber.dutyStatus
+        : barber.isOnDuty
+          ? "available"
+          : "on_leave";
+
     return {
       ...barber,
-      isBusy: currentJob !== null,
+      dutyStatus,
+      isOnDuty: dutyStatus !== "on_leave",
+      isBusy: currentJob !== null || dutyStatus === "busy",
       currentJob,
       remainingMin,
       waitingCount: waitingForBarber.length,
@@ -625,10 +638,23 @@ export async function handleDemoApiRequest(
           }
         }
       } else if (assignedBarberId === null) {
-        const onDuty = [...state.barbers.filter((b) => b.isOnDuty)];
-        if (onDuty.length > 0) {
-          onDuty.sort((a, b) => a.estimatedWaitMin - b.estimatedWaitMin);
-          assignedBarberId = onDuty[0].id;
+        const availableNow = state.barbers.filter(
+          (b) => b.dutyStatus === "available" && !b.isBusy
+        );
+        const workingNotBreak = state.barbers.filter(
+          (b) => b.isOnDuty && b.dutyStatus !== "break"
+        );
+        const onDuty = state.barbers.filter((b) => b.isOnDuty);
+        const candidates = [
+          ...(availableNow.length > 0
+            ? availableNow
+            : workingNotBreak.length > 0
+              ? workingNotBreak
+              : onDuty),
+        ];
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => a.estimatedWaitMin - b.estimatedWaitMin);
+          assignedBarberId = candidates[0].id;
         }
       }
 
@@ -826,6 +852,16 @@ export async function handleDemoApiRequest(
           estimatedEndAt: now + Math.max(5, target.totalDurationMin) * 60_000,
         };
         activeJobs = [...activeJobs, target];
+        if (barber) {
+          working = {
+            ...working,
+            barbers: working.barbers.map((b) =>
+              b.id === barber.id
+                ? { ...b, dutyStatus: "available", isOnDuty: true }
+                : b
+            ),
+          };
+        }
       } else if (action === "complete") {
         const effectiveMethod: PaymentMethod =
           paymentMethod === "cash" || paymentMethod === "duitnow_qr"
@@ -952,6 +988,16 @@ export async function handleDemoApiRequest(
       const existingId = body.id ? Number(body.id) : undefined;
       let barbers = [...state.barbers];
 
+      const resolvedStatus: BarberDutyStatus =
+        body.dutyStatus === "available" ||
+        body.dutyStatus === "busy" ||
+        body.dutyStatus === "break" ||
+        body.dutyStatus === "on_leave"
+          ? body.dutyStatus
+          : body.isOnDuty === false
+            ? "on_leave"
+            : "available";
+
       if (existingId) {
         barbers = barbers.map((b) =>
           b.id === existingId
@@ -970,7 +1016,8 @@ export async function handleDemoApiRequest(
                   body.avatarUrl !== undefined
                     ? String(body.avatarUrl)
                     : b.avatarUrl,
-                isOnDuty: body.isOnDuty !== false,
+                dutyStatus: resolvedStatus,
+                isOnDuty: resolvedStatus !== "on_leave",
               }
             : b
         );
@@ -991,8 +1038,9 @@ export async function handleDemoApiRequest(
           specialty: body.specialty ? String(body.specialty) : "Master Barber",
           avatarColor: body.avatarColor ? String(body.avatarColor) : "#D4A853",
           avatarUrl: body.avatarUrl ? String(body.avatarUrl) : "",
-          isOnDuty: body.isOnDuty !== false,
-          isBusy: false,
+          dutyStatus: resolvedStatus,
+          isOnDuty: resolvedStatus !== "on_leave",
+          isBusy: resolvedStatus === "busy",
           currentJob: null,
           remainingMin: 0,
           waitingCount: 0,
@@ -1001,6 +1049,35 @@ export async function handleDemoApiRequest(
         barbers.push(newBarber);
       }
 
+      const saved = saveDemoState({ ...state, barbers });
+      return jsonResponse({ ok: true, demo: true, state: saved }, 200);
+    }
+
+    // 5b. PATCH /barbers (duty status)
+    if (subPath === "barbers" && method === "PATCH") {
+      const body = await parseJsonBody(init);
+      const id = Number(body.id);
+      const dutyStatus = String(body.dutyStatus ?? "").toLowerCase() as BarberDutyStatus;
+      if (!Number.isFinite(id) || id <= 0) {
+        return jsonResponse({ error: "Invalid barber ID." }, 400);
+      }
+      if (
+        dutyStatus !== "available" &&
+        dutyStatus !== "busy" &&
+        dutyStatus !== "break" &&
+        dutyStatus !== "on_leave"
+      ) {
+        return jsonResponse({ error: "Invalid barber status." }, 400);
+      }
+      const barbers = state.barbers.map((b) =>
+        b.id === id
+          ? {
+              ...b,
+              dutyStatus,
+              isOnDuty: dutyStatus !== "on_leave",
+            }
+          : b
+      );
       const saved = saveDemoState({ ...state, barbers });
       return jsonResponse({ ok: true, demo: true, state: saved }, 200);
     }

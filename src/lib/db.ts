@@ -15,6 +15,7 @@ import {
 import { DEMO_SHOP_SLUG } from "./demoGuard";
 import type {
   Barber,
+  BarberDutyStatus,
   BarberRevenueStat,
   BarberWithStatus,
   Booking,
@@ -62,7 +63,7 @@ function getClient(): Client {
   return globalForDb.__libsqlClient;
 }
 
-const SCHEMA_VERSION = "2026-12-26-v8";
+const SCHEMA_VERSION = "2026-12-26-v9";
 
 async function getDb(): Promise<Client> {
   const client = getClient();
@@ -134,7 +135,8 @@ async function initSchema(db: Client): Promise<void> {
       name TEXT NOT NULL,
       specialty TEXT NOT NULL DEFAULT 'Master Barber',
       avatar_color TEXT NOT NULL DEFAULT '#D4A853',
-      is_on_duty INTEGER NOT NULL DEFAULT 1
+      is_on_duty INTEGER NOT NULL DEFAULT 1,
+      duty_status TEXT NOT NULL DEFAULT 'available'
     );
 
     CREATE TABLE IF NOT EXISTS bookings (
@@ -361,6 +363,14 @@ async function initSchema(db: Client): Promise<void> {
   if (!existingBarberCols.has("avatar_url")) {
     await db.execute(
       "ALTER TABLE barbers ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"
+    );
+  }
+  if (!existingBarberCols.has("duty_status")) {
+    await db.execute(
+      "ALTER TABLE barbers ADD COLUMN duty_status TEXT NOT NULL DEFAULT 'available'"
+    );
+    await db.execute(
+      "UPDATE barbers SET duty_status = CASE WHEN is_on_duty = 0 THEN 'on_leave' ELSE 'available' END"
     );
   }
 
@@ -856,7 +866,22 @@ function mapService(row: Record<string, unknown>): Service {
   };
 }
 
+export function normalizeBarberDutyStatus(
+  val: unknown,
+  isOnDutyFallback = true
+): BarberDutyStatus {
+  const s = String(val ?? "").toLowerCase();
+  if (s === "available" || s === "busy" || s === "break" || s === "on_leave") {
+    return s;
+  }
+  return isOnDutyFallback ? "available" : "on_leave";
+}
+
 function mapBarber(row: Record<string, unknown>): Barber {
+  const dutyStatus = normalizeBarberDutyStatus(
+    row.duty_status,
+    Boolean(row.is_on_duty)
+  );
   return {
     id: Number(row.id),
     shopId: Number(row.shop_id),
@@ -864,7 +889,8 @@ function mapBarber(row: Record<string, unknown>): Barber {
     specialty: String(row.specialty ?? ""),
     avatarColor: String(row.avatar_color ?? "#D4A853"),
     avatarUrl: String(row.avatar_url ?? ""),
-    isOnDuty: Boolean(row.is_on_duty),
+    isOnDuty: dutyStatus !== "on_leave",
+    dutyStatus,
   };
 }
 
@@ -1469,7 +1495,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
       args: [shopId],
     }),
     db.execute({
-      sql: `SELECT id, shop_id, name, specialty, avatar_color, is_on_duty,
+      sql: `SELECT id, shop_id, name, specialty, avatar_color, is_on_duty, duty_status,
                    LENGTH(avatar_url) as avatar_len,
                    CASE WHEN avatar_url LIKE 'http%' THEN avatar_url ELSE '' END as avatar_http
             FROM barbers WHERE shop_id = ? ORDER BY id ASC`,
@@ -1605,7 +1631,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
 
     return {
       ...barber,
-      isBusy: currentJob !== null,
+      isBusy: currentJob !== null || barber.dutyStatus === "busy",
       currentJob,
       remainingMin,
       waitingCount: waitingForBarber.length,
@@ -1841,10 +1867,22 @@ export async function createBooking(
       }
     }
   } else if (assignedBarberId === null) {
+    const availableNow = state.barbers.filter(
+      (b) => b.dutyStatus === "available" && !b.isBusy
+    );
+    const workingNotBreak = state.barbers.filter(
+      (b) => b.isOnDuty && b.dutyStatus !== "break"
+    );
     const onDuty = state.barbers.filter((b) => b.isOnDuty);
-    if (onDuty.length > 0) {
-      onDuty.sort((a, b) => a.estimatedWaitMin - b.estimatedWaitMin);
-      assignedBarberId = onDuty[0].id;
+    const candidates =
+      availableNow.length > 0
+        ? availableNow
+        : workingNotBreak.length > 0
+          ? workingNotBreak
+          : onDuty;
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => a.estimatedWaitMin - b.estimatedWaitMin);
+      assignedBarberId = candidates[0].id;
     }
   }
 
@@ -2014,6 +2052,12 @@ export async function updateBookingAction(
             SET status = 'in_progress', barber_id = ?, started_at = ?, estimated_end_at = ?
             WHERE id = ? AND shop_id = ?`,
       args: [targetBarberId, now, estimatedEndAt, input.bookingId, shopId],
+    });
+    await db.execute({
+      sql: `UPDATE barbers
+            SET duty_status = 'available', is_on_duty = 1
+            WHERE id = ? AND shop_id = ?`,
+      args: [targetBarberId, shopId],
     });
   } else if (input.action === "complete" || input.action === "checkout") {
     const method = input.paymentMethod ?? "cash";
@@ -2462,12 +2506,20 @@ export async function upsertBarber(
     avatarColor?: string;
     avatarUrl?: string;
     isOnDuty?: boolean;
+    dutyStatus?: BarberDutyStatus;
   }
 ): Promise<void> {
   const db = await getDb();
   const shopRow = await getShopRowBySlug(slug);
   assertShopActiveRow(slug, shopRow as unknown as Record<string, unknown>);
   const shopId = Number(shopRow.id);
+
+  const resolvedStatus: BarberDutyStatus = input.dutyStatus
+    ? normalizeBarberDutyStatus(input.dutyStatus)
+    : input.isOnDuty === false
+      ? "on_leave"
+      : "available";
+  const resolvedOnDuty = resolvedStatus === "on_leave" ? 0 : 1;
 
   if (input.id) {
     if (
@@ -2476,14 +2528,15 @@ export async function upsertBarber(
     ) {
       await db.execute({
         sql: `UPDATE barbers
-              SET name = ?, specialty = ?, avatar_color = ?, avatar_url = ?, is_on_duty = ?
+              SET name = ?, specialty = ?, avatar_color = ?, avatar_url = ?, is_on_duty = ?, duty_status = ?
               WHERE id = ? AND shop_id = ?`,
         args: [
           input.name.trim(),
           (input.specialty ?? "Master Barber").trim(),
           input.avatarColor ?? "#D4A853",
           input.avatarUrl,
-          input.isOnDuty === false ? 0 : 1,
+          resolvedOnDuty,
+          resolvedStatus,
           input.id,
           shopId,
         ],
@@ -2491,13 +2544,14 @@ export async function upsertBarber(
     } else {
       await db.execute({
         sql: `UPDATE barbers
-              SET name = ?, specialty = ?, avatar_color = ?, is_on_duty = ?
+              SET name = ?, specialty = ?, avatar_color = ?, is_on_duty = ?, duty_status = ?
               WHERE id = ? AND shop_id = ?`,
         args: [
           input.name.trim(),
           (input.specialty ?? "Master Barber").trim(),
           input.avatarColor ?? "#D4A853",
-          input.isOnDuty === false ? 0 : 1,
+          resolvedOnDuty,
+          resolvedStatus,
           input.id,
           shopId,
         ],
@@ -2517,18 +2571,37 @@ export async function upsertBarber(
       }
     }
     await db.execute({
-      sql: `INSERT INTO barbers (shop_id, name, specialty, avatar_color, avatar_url, is_on_duty)
-            VALUES (?, ?, ?, ?, ?, ?)`,
+      sql: `INSERT INTO barbers (shop_id, name, specialty, avatar_color, avatar_url, is_on_duty, duty_status)
+            VALUES (?, ?, ?, ?, ?, ?, ?)`,
       args: [
         shopId,
         input.name.trim(),
         (input.specialty ?? "Master Barber").trim(),
         input.avatarColor ?? "#D4A853",
         input.avatarUrl ?? "",
-        input.isOnDuty === false ? 0 : 1,
+        resolvedOnDuty,
+        resolvedStatus,
       ],
     });
   }
+}
+
+export async function updateBarberDutyStatus(
+  slug: string,
+  id: number,
+  dutyStatus: BarberDutyStatus
+): Promise<void> {
+  const db = await getDb();
+  const shopRow = await getShopRowBySlug(slug);
+  assertShopActiveRow(slug, shopRow as unknown as Record<string, unknown>);
+  const shopId = Number(shopRow.id);
+  const status = normalizeBarberDutyStatus(dutyStatus);
+  await db.execute({
+    sql: `UPDATE barbers
+          SET duty_status = ?, is_on_duty = ?
+          WHERE id = ? AND shop_id = ?`,
+    args: [status, status === "on_leave" ? 0 : 1, id, shopId],
+  });
 }
 
 export async function deleteBarber(slug: string, id: number): Promise<void> {

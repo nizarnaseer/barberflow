@@ -98,6 +98,8 @@ export interface DailySummaryMetrics {
   cancelled: number;
 }
 
+export type BarberDutyStatus = "available" | "busy" | "break" | "on_leave";
+
 export interface Barber {
   id: number;
   shopId: number;
@@ -106,6 +108,7 @@ export interface Barber {
   avatarColor: string;
   avatarUrl: string;
   isOnDuty: boolean;
+  dutyStatus: BarberDutyStatus;
 }
 
 export type BookingStatus =

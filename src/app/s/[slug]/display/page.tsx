@@ -884,7 +884,9 @@ export default function TenantDisplayPage({
   }
 
   const { settings, barbers, queue, services } = state;
-  const onDuty = barbers.filter((b) => b.isOnDuty);
+  const onDuty = barbers.filter(
+    (b) => b.isOnDuty && b.dutyStatus !== "on_leave"
+  );
   const qrUrl = `${origin}/s/${slug}`;
   const isShopOpen = isWithinWorkingHours(settings.openTime, settings.closeTime);
   const activeServicesList = (services ?? []).filter((s) => s.isActive);
@@ -1078,7 +1080,7 @@ export default function TenantDisplayPage({
               <div className="flex items-center gap-3">
                 <span className="font-mono text-xs font-medium text-stone-600 xl:text-sm">
                   {isShopOpen
-                    ? `${onDuty.filter((b) => !b.isBusy).length}/${onDuty.length} Available`
+                    ? `${onDuty.filter((b) => !b.isBusy && b.dutyStatus !== "break").length}/${onDuty.length} Available`
                     : `0/${onDuty.length} • Closed`}
                 </span>
                 <button
@@ -1166,7 +1168,9 @@ export default function TenantDisplayPage({
                             ? "border-stone-200 bg-stone-100 text-stone-500"
                             : barber.isBusy
                               ? "border-rose-200 bg-rose-50 text-rose-700"
-                              : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                              : barber.dutyStatus === "break"
+                                ? "border-amber-200 bg-amber-50 text-amber-800"
+                                : "border-emerald-200 bg-emerald-50 text-emerald-700"
                         }`}
                       >
                         <span
@@ -1175,14 +1179,18 @@ export default function TenantDisplayPage({
                               ? "bg-stone-400"
                               : barber.isBusy
                                 ? "animate-pulse bg-rose-500"
-                                : "animate-pulse bg-emerald-500"
+                                : barber.dutyStatus === "break"
+                                  ? "bg-amber-500"
+                                  : "animate-pulse bg-emerald-500"
                           }`}
                         />
                         {!isShopOpen
                           ? "Off"
                           : barber.isBusy
                             ? "Busy"
-                            : "Available"}
+                            : barber.dutyStatus === "break"
+                              ? "On Break"
+                              : "Available"}
                       </span>
                     </div>
 
@@ -1216,6 +1224,16 @@ export default function TenantDisplayPage({
                             className="tv-sheen-layer h-full rounded-full bg-[#113C2D] transition-all duration-1000 ease-out"
                           />
                         </div>
+                      </div>
+                    ) : barber.isBusy ? (
+                      <div className="mt-5 flex h-24 items-center justify-center gap-2 rounded-xl border border-dashed border-rose-200 bg-rose-50/40 text-sm font-semibold text-rose-800 xl:h-28 xl:text-base">
+                        <Scissors className="h-4 w-4" />
+                        Currently Busy — Serving Customer
+                      </div>
+                    ) : barber.dutyStatus === "break" ? (
+                      <div className="mt-5 flex h-24 items-center justify-center gap-2 rounded-xl border border-dashed border-amber-200 bg-amber-50/50 text-sm font-semibold text-amber-800 xl:h-28 xl:text-base">
+                        <Clock className="h-4 w-4" />
+                        Taking a Short Break — Back Soon
                       </div>
                     ) : (
                       <div className="mt-5 flex h-24 items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/40 text-sm font-semibold text-emerald-800 xl:h-28 xl:text-base">

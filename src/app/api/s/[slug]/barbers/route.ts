@@ -1,7 +1,21 @@
 import { NextResponse } from "next/server";
-import { deleteBarber, getShopState, upsertBarber } from "@/lib/db";
+import {
+  deleteBarber,
+  getShopState,
+  normalizeBarberDutyStatus,
+  updateBarberDutyStatus,
+  upsertBarber,
+} from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
 import { isDemoSlug } from "@/lib/demoGuard";
+import type { BarberDutyStatus } from "@/lib/types";
+
+const VALID_DUTY_STATUSES: BarberDutyStatus[] = [
+  "available",
+  "busy",
+  "break",
+  "on_leave",
+];
 
 export async function POST(
   request: Request,
@@ -27,6 +41,10 @@ export async function POST(
       avatarColor: body.avatarColor ? String(body.avatarColor) : "#D4A853",
       avatarUrl: body.avatarUrl !== undefined ? String(body.avatarUrl) : undefined,
       isOnDuty: body.isOnDuty !== false,
+      dutyStatus:
+        body.dutyStatus !== undefined
+          ? normalizeBarberDutyStatus(body.dutyStatus)
+          : undefined,
     });
     broadcastShopUpdate(slug, "barber_updated");
     const state = await getShopState(slug);
@@ -34,6 +52,39 @@ export async function POST(
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to save barber.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ slug: string }> }
+) {
+  try {
+    const { slug } = await context.params;
+    if (isDemoSlug(slug)) {
+      const state = await getShopState(slug);
+      return NextResponse.json({ ok: true, demo: true, state });
+    }
+    const body = await request.json();
+    const id = Number(body.id);
+    const dutyStatus = String(body.dutyStatus ?? "").toLowerCase() as BarberDutyStatus;
+    if (!Number.isFinite(id) || id <= 0) {
+      return NextResponse.json({ error: "Invalid barber ID." }, { status: 400 });
+    }
+    if (!VALID_DUTY_STATUSES.includes(dutyStatus)) {
+      return NextResponse.json(
+        { error: "Invalid barber status." },
+        { status: 400 }
+      );
+    }
+    await updateBarberDutyStatus(slug, id, dutyStatus);
+    broadcastShopUpdate(slug, "barber_updated");
+    const state = await getShopState(slug);
+    return NextResponse.json({ ok: true, state });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Failed to update barber status.";
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

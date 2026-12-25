@@ -171,11 +171,16 @@ export default function TenantCustomerPage({
   );
 
   const onDutyBarbers = useMemo(
-    () => (state?.barbers ?? []).filter((b) => b.isOnDuty),
+    () =>
+      (state?.barbers ?? []).filter(
+        (b) => b.isOnDuty && b.dutyStatus !== "on_leave"
+      ),
     [state]
   );
 
-  const availableCount = onDutyBarbers.filter((b) => !b.isBusy).length;
+  const availableCount = onDutyBarbers.filter(
+    (b) => !b.isBusy && b.dutyStatus !== "break"
+  ).length;
 
   const selectedServices = useMemo(
     () => activeServices.filter((s) => selectedServiceIds.includes(s.id)),
@@ -898,7 +903,9 @@ export default function TenantCustomerPage({
                         ? "border-stone-200 bg-stone-100 text-stone-500"
                         : barber.isBusy
                           ? "border-rose-200 bg-rose-50 text-rose-700"
-                          : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : barber.dutyStatus === "break"
+                            ? "border-amber-200 bg-amber-50 text-amber-800"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-700"
                     }`}
                   >
                     <span
@@ -907,14 +914,18 @@ export default function TenantCustomerPage({
                           ? "bg-stone-400"
                           : barber.isBusy
                             ? "bg-rose-600"
-                            : "bg-emerald-600"
+                            : barber.dutyStatus === "break"
+                              ? "bg-amber-500"
+                              : "bg-emerald-600"
                       }`}
                     />
                     {!isShopOpen
                       ? t("Off", "Tutup")
                       : barber.isBusy
                         ? t("Busy", "Sibuk")
-                        : t("Available", "Tersedia")}
+                        : barber.dutyStatus === "break"
+                          ? t("On Break", "Rehat")
+                          : t("Available", "Tersedia")}
                   </span>
                 </div>
 
@@ -941,6 +952,20 @@ export default function TenantCustomerPage({
                         </span>
                       </div>
                     </>
+                  ) : barber.isBusy ? (
+                    <div className="flex items-center justify-between text-stone-500">
+                      <span>Chair</span>
+                      <span className="font-medium text-rose-700">
+                        With customer
+                      </span>
+                    </div>
+                  ) : barber.dutyStatus === "break" ? (
+                    <div className="flex items-center justify-between text-stone-500">
+                      <span>Chair</span>
+                      <span className="font-medium text-amber-800">
+                        Taking a short break
+                      </span>
+                    </div>
                   ) : (
                     <div className="flex items-center justify-between text-stone-500">
                       <span>Chair</span>
@@ -1311,14 +1336,18 @@ export default function TenantCustomerPage({
                                 ? "border-stone-200 bg-stone-100 text-stone-500"
                                 : barber.isBusy
                                   ? "border-rose-200 bg-rose-50 text-rose-700"
-                                  : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                  : barber.dutyStatus === "break"
+                                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                                    : "border-emerald-200 bg-emerald-50 text-emerald-700"
                             }`}
                           >
                             {!isShopOpen
                               ? t("Off", "Tutup")
                               : barber.isBusy
                                 ? t("Busy", "Sibuk")
-                                : t("Available", "Tersedia")}
+                                : barber.dutyStatus === "break"
+                                  ? t("On Break", "Rehat")
+                                  : t("Available", "Tersedia")}
                           </span>
                         )}
                       </div>
@@ -1326,11 +1355,15 @@ export default function TenantCustomerPage({
                       <div className="mt-3 text-[11px] tabular-nums text-stone-500">
                         {!isShopOpen
                           ? "Shop closed — pre-book for working hours"
-                          : barber.isBusy
+                          : barber.isBusy && barber.currentJob
                             ? `Busy • ~${barber.estimatedWaitMin}m est. wait (${barber.waitingCount} queued)`
-                            : barber.waitingCount > 0
-                              ? `${barber.waitingCount} queued • ~${barber.estimatedWaitMin}m wait`
-                              : "Available immediately"}
+                            : barber.isBusy
+                              ? "Busy right now"
+                              : barber.dutyStatus === "break"
+                                ? "On break • wait may be longer"
+                                : barber.waitingCount > 0
+                                  ? `${barber.waitingCount} queued • ~${barber.estimatedWaitMin}m wait`
+                                  : "Available immediately"}
                       </div>
                     </button>
                   );
