@@ -17,13 +17,15 @@ import {
   Copy,
   XCircle,
   Award,
+  Globe,
+  X,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { TopNav } from "@/components/TopNav";
 import { QrModal } from "@/components/QrModal";
 import { generateTimeSlots, isWithinWorkingHours } from "@/lib/hours";
 import { getShopBlockReason, hasProFeatures } from "@/lib/plans";
-import { useLanguage } from "@/lib/i18n";
+import { useLanguage, type Locale } from "@/lib/i18n";
 import type { Booking, LoyaltyStatus } from "@/lib/types";
 
 export default function TenantCustomerPage({
@@ -32,10 +34,11 @@ export default function TenantCustomerPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
-  const { t } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
   const { state, loading, notFound, connected, refresh } =
     useLiveShopState(slug);
   const [qrOpen, setQrOpen] = useState(false);
+  const [langPopupOpen, setLangPopupOpen] = useState(false);
 
   const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>([]);
   const [selectedUpsellIds, setSelectedUpsellIds] = useState<number[]>([]);
@@ -259,16 +262,59 @@ export default function TenantCustomerPage({
 
   const hasState = Boolean(state);
 
+  const scrollToBookNow = () => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        bookNowRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    });
+    window.setTimeout(() => {
+      bookNowRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 120);
+  };
+
+  const clearQrUrlParams = () => {
+    try {
+      window.history.replaceState(null, "", `/s/${slug}`);
+    } catch {
+      // Ignore history errors
+    }
+  };
+
+  const handleSelectQrLanguage = (choice: Locale) => {
+    setLang(choice);
+    setLangPopupOpen(false);
+    clearQrUrlParams();
+    scrollToBookNow();
+  };
+
+  const handleCloseLangPopup = () => {
+    setLangPopupOpen(false);
+    clearQrUrlParams();
+    scrollToBookNow();
+  };
+
   useEffect(() => {
     if (loading || !hasState || hasAutoScrolledToBookRef.current) return;
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     if (params.has("ticket")) return;
-    const wantsCheckInScroll =
-      window.location.hash === "#book-now" || params.get("checkin") === "1";
-    if (!wantsCheckInScroll) return;
+    const isQrEntry =
+      params.get("qr") === "1" ||
+      params.get("checkin") === "1" ||
+      window.location.hash === "#book-now";
+    if (!isQrEntry) return;
 
     hasAutoScrolledToBookRef.current = true;
+    const openTimer = window.setTimeout(() => {
+      setLangPopupOpen(true);
+    }, 0);
     let raf1 = 0;
     let raf2 = 0;
     raf1 = requestAnimationFrame(() => {
@@ -279,8 +325,16 @@ export default function TenantCustomerPage({
         });
       });
     });
+    const scrollFallbackTimer = window.setTimeout(() => {
+      bookNowRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 120);
 
     return () => {
+      window.clearTimeout(openTimer);
+      window.clearTimeout(scrollFallbackTimer);
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
     };
@@ -408,7 +462,16 @@ export default function TenantCustomerPage({
 
   const handleCancelMyTicket = async () => {
     if (!liveTicket) return;
-    if (!window.confirm("Cancel your queue turn?")) return;
+    if (
+      !window.confirm(
+        t(
+          "Cancel your queue turn?",
+          "Batalkan giliran anda?",
+          "உங்கள் வரிசை முறையை ரத்து செய்யவா?"
+        )
+      )
+    )
+      return;
     setCancellingTicket(true);
     try {
       const res = await fetch(`/api/s/${slug}/bookings/${liveTicket.id}`, {
@@ -446,15 +509,33 @@ export default function TenantCustomerPage({
     setError(null);
 
     if (selectedServiceIds.length === 0) {
-      setError("Please select at least one service.");
+      setError(
+        t(
+          "Please select at least one service.",
+          "Sila pilih sekurang-kurangnya satu servis.",
+          "தயவுசெய்து குறைந்தபட்சம் ஒரு சேவையைத் தேர்ந்தெடுக்கவும்."
+        )
+      );
       return;
     }
     if (!customerName.trim()) {
-      setError("Please enter your name.");
+      setError(
+        t(
+          "Please enter your name.",
+          "Sila masukkan nama anda.",
+          "தயவுசெய்து உங்கள் பெயரை உள்ளிடவும்."
+        )
+      );
       return;
     }
     if (!customerPhone.trim()) {
-      setError("Please enter your WhatsApp / phone number for queue updates.");
+      setError(
+        t(
+          "Please enter your WhatsApp / phone number for queue updates.",
+          "Sila masukkan nombor WhatsApp / telefon anda untuk kemas kini giliran.",
+          "வரிசை தகவல்களுக்கு உங்கள் WhatsApp / தொலைபேசி எண்ணை உள்ளிடவும்."
+        )
+      );
       return;
     }
 
@@ -468,7 +549,13 @@ export default function TenantCustomerPage({
         : slots[0] ?? "10:00";
       scheduledAt = new Date(`${preBookDate}T${effectiveTime}:00`).getTime();
       if (!Number.isFinite(scheduledAt) || scheduledAt < Date.now()) {
-        setError("Please choose a future date and time slot.");
+        setError(
+          t(
+            "Please choose a future date and time slot.",
+            "Sila pilih tarikh dan slot masa akan datang.",
+            "தயவுசெய்து எதிர்கால தேதி மற்றும் நேரத்தைத் தேர்ந்தெடுக்கவும்."
+          )
+        );
         return;
       }
     }
@@ -503,7 +590,14 @@ export default function TenantCustomerPage({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Could not join queue.");
+        setError(
+          data.error ??
+            t(
+              "Could not join queue.",
+              "Tidak dapat menyertai giliran.",
+              "வரிசையில் சேர முடியவில்லை."
+            )
+        );
         return;
       }
       shouldScrollToTicketRef.current = true;
@@ -536,7 +630,13 @@ export default function TenantCustomerPage({
       setLoyaltyLookup(null);
       void refresh();
     } catch {
-      setError("Network error. Please try again.");
+      setError(
+        t(
+          "Network error. Please try again.",
+          "Ralat rangkaian. Sila cuba lagi.",
+          "இணையப் பிழை. மீண்டும் முயற்சிக்கவும்."
+        )
+      );
     } finally {
       setSubmitting(false);
     }
@@ -546,16 +646,21 @@ export default function TenantCustomerPage({
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F6F2] p-6 text-center text-stone-800">
         <h1 className="text-xl font-semibold text-stone-900">
-          Shop Not Found
+          {t("Shop Not Found", "Kedai Tidak Dijumpai", "கடை கிடைக்கவில்லை")}
         </h1>
         <p className="mt-2 text-xs text-stone-500">
-          No barbershop exists at <span className="font-mono">/s/{slug}</span>.
+          {t(
+            "No barbershop exists at",
+            "Tiada kedai gunting ditemui di",
+            "இங்கே சலூன் எதுவும் இல்லை"
+          )}{" "}
+          <span className="font-mono">/s/{slug}</span>.
         </p>
         <Link
           href="/"
           className="mt-5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white"
         >
-          Return to Barbers
+          {t("Return to Barbers", "Kembali ke Barbers", "Barbers-க்கு திரும்பவும்")}
         </Link>
       </div>
     );
@@ -566,7 +671,11 @@ export default function TenantCustomerPage({
       <div className="min-h-screen bg-[#F7F6F2] text-stone-800">
         <TopNav slug={slug} />
         <div className="mx-auto max-w-6xl px-4 py-16 text-center text-xs text-stone-500">
-          Loading floor status...
+          {t(
+            "Loading floor status...",
+            "Memuatkan status kerusi...",
+            "இருக்கை நிலை ஏற்றப்படுகிறது..."
+          )}
         </div>
       </div>
     );
@@ -660,13 +769,15 @@ export default function TenantCustomerPage({
               <div className="font-semibold">
                 {t(
                   "Online booking temporarily paused",
-                  "Tempahan dalam talian dihentikan sementara"
+                  "Tempahan dalam talian dihentikan sementara",
+                  "ஆன்லைன் முன்பதிவு தற்காலிகமாக நிறுத்தப்பட்டுள்ளது"
                 )}
               </div>
               <p className="mt-0.5 text-amber-900/80">
                 {t(
                   "This barbershop's subscription needs renewal before new online queue tickets can be submitted.",
-                  "Langganan kedai gunting ini perlu diperbaharui sebelum tiket giliran dalam talian baharu boleh dihantar."
+                  "Langganan kedai gunting ini perlu diperbaharui sebelum tiket giliran dalam talian baharu boleh dihantar.",
+                  "புதிய ஆன்லைன் வரிசை டிக்கெட்டுகளை சமர்ப்பிக்கும் முன் இந்த கடையின் சந்தாவைப் புதுப்பிக்க வேண்டும்."
                 )}
               </p>
             </div>
@@ -674,7 +785,11 @@ export default function TenantCustomerPage({
               href={`/s/${slug}/billing?upgrade=pro`}
               className="shrink-0 rounded-lg bg-[#113C2D] px-3.5 py-2 text-[11px] font-semibold text-white hover:bg-[#0C2C21]"
             >
-              {t("Shop Owner: Renew Plan", "Pemilik: Perbaharui Pelan")}
+              {t(
+                "Shop Owner: Renew Plan",
+                "Pemilik: Perbaharui Pelan",
+                "உரிமையாளர்: திட்டத்தை புதுப்பிக்கவும்"
+              )}
             </Link>
           </div>
         )}
@@ -683,7 +798,8 @@ export default function TenantCustomerPage({
           <div className="max-w-2xl space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#113C2D]">
-                Walk-In Check-In • {settings.openHours}
+                {t("Walk-In Check-In", "Daftar Masuk Walk-In", "நேரடி பதிவு")} •{" "}
+                {settings.openHours}
               </span>
               <span
                 className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
@@ -692,7 +808,9 @@ export default function TenantCustomerPage({
                     : "border-rose-200 bg-rose-50 text-rose-700"
                 }`}
               >
-                {isShopOpen ? "Open Now" : "Closed"}
+                {isShopOpen
+                  ? t("Open Now", "Dibuka", "திறந்துள்ளது")
+                  : t("Closed", "Tutup", "மூடப்பட்டுள்ளது")}
               </span>
             </div>
             <h1 className="text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">
@@ -717,7 +835,7 @@ export default function TenantCustomerPage({
                 href="#book-now"
                 className="inline-flex items-center gap-2 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
               >
-                Check In Now
+                {t("Check In Now", "Daftar Masuk Sekarang", "இப்போது பதிவு செய்யவும்")}
                 <ArrowRight className="h-3.5 w-3.5" />
               </a>
               <button
@@ -726,7 +844,7 @@ export default function TenantCustomerPage({
                 className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
               >
                 <QrCode className="h-3.5 w-3.5 text-[#113C2D]" />
-                Counter QR
+                {t("Counter QR", "QR Kaunter", "கவுண்டர் QR")}
               </button>
             </div>
           </div>
@@ -741,7 +859,7 @@ export default function TenantCustomerPage({
                 {isShopOpen ? availableCount : 0}
               </div>
               <div className="mt-0.5 text-[11px] text-stone-500">
-                {t("Available", "Tersedia")}
+                {t("Available", "Tersedia", "காலி")}
               </div>
             </div>
             <div className="p-4 text-center">
@@ -749,14 +867,16 @@ export default function TenantCustomerPage({
                 {queue.length}
               </div>
               <div className="mt-0.5 text-[11px] text-stone-500">
-                {t("In Queue", "Dalam Giliran")}
+                {t("In Queue", "Dalam Giliran", "வரிசையில்")}
               </div>
             </div>
             <div className="p-4 text-center">
               <div className="text-xl font-bold tabular-nums text-stone-700">
                 {settings.defaultDurationMin}m
               </div>
-              <div className="mt-0.5 text-[11px] text-stone-500">Std Cut</div>
+              <div className="mt-0.5 text-[11px] text-stone-500">
+                {t("Std Cut", "Masa Biasa", "சராசரி")}
+              </div>
             </div>
           </div>
         </section>
@@ -768,13 +888,14 @@ export default function TenantCustomerPage({
           const ticketHeaderLabel = isCompletedTicket
             ? t(
                 "Visit Completed — Thank You",
-                "Lawatan Selesai — Terima Kasih"
+                "Lawatan Selesai — Terima Kasih",
+                "முடிந்துவிட்டது — நன்றி"
               )
             : isInChairTicket
-              ? t("Now In Chair", "Sedang Digunting")
+              ? t("Now In Chair", "Sedang Digunting", "இப்போது இருக்கையில்")
               : liveTicket.bookingType === "pre_book"
-                ? t("Confirmed Pre-Booking", "Tempahan Disahkan")
-                : t("Active Queue Ticket", "Tiket Giliran Aktif");
+                ? t("Confirmed Pre-Booking", "Tempahan Disahkan", "உறுதிப்படுத்தப்பட்ட முன்பதிவு")
+                : t("Active Queue Ticket", "Tiket Giliran Aktif", "செயலில் உள்ள வரிசை டிக்கெட்");
           return (
           <section
             id="active-queue-ticket"
@@ -806,12 +927,12 @@ export default function TenantCustomerPage({
                   </span>
                 </div>
                 <p className="text-xs text-stone-500">
-                  Barber:{" "}
+                  {t("Barber:", "Barber:", "சிகை அலங்காரர்:")}{" "}
                   <span className="font-medium text-stone-800">
                     {liveTicket.barberName}
                   </span>{" "}
-                  • Est. {liveTicket.totalDurationMin} min • {settings.currency}{" "}
-                  {liveTicket.totalPrice}
+                  • {t("Est.", "Angg.", "சுமார்")} {liveTicket.totalDurationMin}{" "}
+                  min • {settings.currency} {liveTicket.totalPrice}
                 </p>
               </div>
 
@@ -819,7 +940,7 @@ export default function TenantCustomerPage({
                 {liveTicket.status === "waiting" && (
                   <div className="rounded-lg border border-stone-200 bg-stone-50 px-4 py-2 text-center">
                     <div className="text-[10px] uppercase tracking-wider text-stone-500">
-                      Position
+                      {t("Position", "Kedudukan", "நிலை")}
                     </div>
                     <div className="font-mono text-xl font-bold tabular-nums text-stone-900">
                       #{queuePosition ?? "-"}
@@ -827,8 +948,12 @@ export default function TenantCustomerPage({
                     {ticketEstWaitMin !== null && (
                       <div className="text-[10px] tabular-nums text-emerald-700">
                         {ticketEstWaitMin <= 0
-                          ? "Up next"
-                          : `~${ticketEstWaitMin}m wait`}
+                          ? t("Up next", "Seterusnya", "அடுத்தது")
+                          : t(
+                              `~${ticketEstWaitMin}m wait`,
+                              `~${ticketEstWaitMin}m tunggu`,
+                              `~${ticketEstWaitMin} நிமிடம்`
+                            )}
                       </div>
                     )}
                   </div>
@@ -836,10 +961,10 @@ export default function TenantCustomerPage({
                 {isInChairTicket && (
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-center">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
-                      In Chair
+                      {t("In Chair", "Di Kerusi", "இருக்கையில்")}
                     </div>
                     <div className="text-xs font-medium text-stone-900">
-                      Cut in progress
+                      {t("Cut in progress", "Sedang digunting", "சேவை நடக்கிறது")}
                     </div>
                   </div>
                 )}
@@ -847,8 +972,12 @@ export default function TenantCustomerPage({
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-center">
                     <div className="text-xs font-semibold text-emerald-800">
                       {liveTicket.paymentStatus === "paid"
-                        ? "Completed • Paid"
-                        : "Completed"}
+                        ? t(
+                            "Completed • Paid",
+                            "Selesai • Dibayar",
+                            "முடிந்தது • செலுத்தப்பட்டது"
+                          )
+                        : t("Completed", "Selesai", "முடிந்தது")}
                     </div>
                   </div>
                 )}
@@ -859,7 +988,9 @@ export default function TenantCustomerPage({
                     className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-50"
                   >
                     <Copy className="h-3.5 w-3.5" />
-                    {copiedTicket ? "Copied" : "Copy Link"}
+                    {copiedTicket
+                      ? t("Copied", "Disalin", "நகலெடுக்கப்பட்டது")
+                      : t("Copy Link", "Salin Pautan", "இணைப்பை நகலெடு")}
                   </button>
                 )}
                 {liveTicket.status === "waiting" && (
@@ -870,7 +1001,9 @@ export default function TenantCustomerPage({
                     className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
                   >
                     <XCircle className="h-3.5 w-3.5" />
-                    {cancellingTicket ? "Cancelling..." : "Cancel Turn"}
+                    {cancellingTicket
+                      ? t("Cancelling...", "Membatalkan...", "ரத்து செய்கிறது...")
+                      : t("Cancel Turn", "Batal Giliran", "முறையை ரத்து செய்")}
                   </button>
                 )}
                 <button
@@ -879,8 +1012,8 @@ export default function TenantCustomerPage({
                   className="rounded-lg border border-stone-200 px-3 py-2 text-xs text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
                 >
                   {isCompletedTicket
-                    ? t("Close", "Tutup")
-                    : t("Dismiss", "Tutup")}
+                    ? t("Close", "Tutup", "மூடு")
+                    : t("Dismiss", "Tutup", "மூடு")}
                 </button>
               </div>
             </div>
@@ -889,11 +1022,19 @@ export default function TenantCustomerPage({
               !(isCompletedTicket && liveTicket.paymentStatus === "paid") && (
               <div className="mt-4 flex flex-col items-center justify-between gap-4 border-t border-stone-100 pt-4 sm:flex-row">
                 <div className="text-xs text-stone-600">
-                  Paying via QR? Scan {settings.shopName}&apos;s DuitNow QR for{" "}
+                  {t(
+                    "Paying via QR? Scan DuitNow QR for",
+                    "Bayar guna QR? Imbas QR DuitNow sebanyak",
+                    "QR மூலம் பணம் செலுத்துகிறீர்களா? DuitNow QR-ஐ ஸ்கேன் செய்யவும்:"
+                  )}{" "}
                   <span className="font-semibold text-stone-900">
                     {settings.currency} {liveTicket.totalPrice.toFixed(2)}
                   </span>{" "}
-                  and show the receipt to your barber.
+                  {t(
+                    "and show the receipt to your barber.",
+                    "dan tunjukkan resit kepada barber anda.",
+                    "மேலும் ரசீதை உங்கள் சிகை அலங்காரரிடம் காட்டவும்."
+                  )}
                 </div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -911,10 +1052,10 @@ export default function TenantCustomerPage({
         <section className="space-y-4">
           <div>
             <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
-              Real-Time Availability
+              {t("Real-Time Availability", "Status Semasa", "நேரடி நிலவரம்")}
             </div>
             <h2 className="mt-1 text-lg font-semibold text-stone-900">
-              Barber Floor Status
+              {t("Barber Floor Status", "Status Kerusi Barber", "இருக்கை நிலை")}
             </h2>
           </div>
 
@@ -971,33 +1112,33 @@ export default function TenantCustomerPage({
                       }`}
                     />
                     {!isShopOpen
-                      ? t("Off", "Tutup")
+                      ? t("Off", "Tutup", "மூடல்")
                       : barber.isBusy
-                        ? t("Busy", "Sibuk")
+                        ? t("Busy", "Sibuk", "வேலையில்")
                         : barber.dutyStatus === "break"
-                          ? t("On Break", "Rehat")
-                          : t("Available", "Tersedia")}
+                          ? t("On Break", "Rehat", "இடைவேளை")
+                          : t("Available", "Tersedia", "காலி")}
                   </span>
                 </div>
 
                 <div className="mt-4 space-y-1.5 border-t border-stone-100 pt-3 text-xs">
                   {!isShopOpen ? (
                     <div className="flex items-center justify-between text-stone-500">
-                      <span>Chair</span>
+                      <span>{t("Chair", "Kerusi", "இருக்கை")}</span>
                       <span className="font-medium text-stone-500">
-                        Shop closed
+                        {t("Shop closed", "Kedai tutup", "கடை மூடியுள்ளது")}
                       </span>
                     </div>
                   ) : barber.isBusy && barber.currentJob ? (
                     <>
                       <div className="flex items-center justify-between text-stone-500">
-                        <span>Active</span>
+                        <span>{t("Active", "Aktif", "செயலில்")}</span>
                         <span className="font-mono text-stone-800">
                           #{barber.currentJob.ticketCode}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-stone-500">
-                        <span>Est. free in</span>
+                        <span>{t("Est. free in", "Angg. siap", "சுமார் நேரம்")}</span>
                         <span className="font-semibold tabular-nums text-[#8C6239]">
                           ~{barber.remainingMin} min
                         </span>
@@ -1005,28 +1146,28 @@ export default function TenantCustomerPage({
                     </>
                   ) : barber.isBusy ? (
                     <div className="flex items-center justify-between text-stone-500">
-                      <span>Chair</span>
+                      <span>{t("Chair", "Kerusi", "இருக்கை")}</span>
                       <span className="font-medium text-rose-700">
-                        With customer
+                        {t("With customer", "Bersama pelanggan", "வாடிக்கையாளருடன்")}
                       </span>
                     </div>
                   ) : barber.dutyStatus === "break" ? (
                     <div className="flex items-center justify-between text-stone-500">
-                      <span>Chair</span>
+                      <span>{t("Chair", "Kerusi", "இருக்கை")}</span>
                       <span className="font-medium text-amber-800">
-                        Taking a short break
+                        {t("Taking a short break", "Rehat sebentar", "சிறு இடைவேளை")}
                       </span>
                     </div>
                   ) : (
                     <div className="flex items-center justify-between text-stone-500">
-                      <span>Chair</span>
+                      <span>{t("Chair", "Kerusi", "இருக்கை")}</span>
                       <span className="font-medium text-emerald-700">
-                        Ready now
+                        {t("Ready now", "Sedia sekarang", "இப்போது தயார்")}
                       </span>
                     </div>
                   )}
                   <div className="flex items-center justify-between text-stone-500">
-                    <span>Queued</span>
+                    <span>{t("Queued", "Giliran", "வரிசையில்")}</span>
                     <span className="tabular-nums text-stone-800">
                       {barber.waitingCount}
                     </span>
@@ -1048,11 +1189,15 @@ export default function TenantCustomerPage({
               <div>
                 <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
                   {bookingType === "walk_in"
-                    ? t("Walk-In Queue", "Giliran Walk-In")
-                    : t("Pre-Book Slot", "Tempah Slot")}
+                    ? t("Walk-In Queue", "Giliran Walk-In", "நேரடி வரிசை")
+                    : t("Pre-Book Slot", "Tempah Slot", "முன்பதிவு நேரம்")}
                 </div>
                 <h2 className="mt-1 text-xl font-semibold text-stone-900">
-                  {t("Select Service & Barber", "Pilih Servis & Barber")}
+                  {t(
+                    "Select Service & Barber",
+                    "Pilih Servis & Barber",
+                    "சேவை & சிகை அலங்காரரைத் தேர்ந்தெடுக்கவும்"
+                  )}
                 </h2>
               </div>
 
@@ -1067,7 +1212,7 @@ export default function TenantCustomerPage({
                         : "text-stone-600 hover:text-stone-900"
                     }`}
                   >
-                    {t("Walk-In Now", "Walk-In Sekarang")}
+                    {t("Walk-In Now", "Walk-In Sekarang", "இப்போது நேரடி")}
                   </button>
                   <button
                     type="button"
@@ -1078,7 +1223,7 @@ export default function TenantCustomerPage({
                         : "text-stone-600 hover:text-stone-900"
                     }`}
                   >
-                    {t("Pre-Book Slot", "Tempah Slot")}
+                    {t("Pre-Book Slot", "Tempah Slot", "முன்பதிவு")}
                   </button>
                 </div>
               )}
@@ -1087,8 +1232,19 @@ export default function TenantCustomerPage({
             {walkInBlocked && (
               <div className="flex flex-col justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 sm:flex-row sm:items-center">
                 <div>
-                  <strong>Shop is currently closed</strong> ({settings.openHours}
-                  ). Walk-in check-in is only available during working hours.
+                  <strong>
+                    {t(
+                      "Shop is currently closed",
+                      "Kedai sedang tutup",
+                      "கடை தற்போது மூடியுள்ளது"
+                    )}
+                  </strong>{" "}
+                  ({settings.openHours}).{" "}
+                  {t(
+                    "Walk-in check-in is only available during working hours.",
+                    "Daftar masuk walk-in hanya dibuka semasa waktu operasi.",
+                    "நேரடி பதிவு கடை திறந்திருக்கும் நேரத்தில் மட்டுமே கிடைக்கும்."
+                  )}
                 </div>
                 {isProPlan && (
                   <button
@@ -1096,7 +1252,11 @@ export default function TenantCustomerPage({
                     onClick={() => setBookingType("pre_book")}
                     className="shrink-0 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
                   >
-                    Pre-Book Future Slot
+                    {t(
+                      "Pre-Book Future Slot",
+                      "Tempah Slot Akan Datang",
+                      "எதிர்கால நேரத்தை முன்பதிவு செய்"
+                    )}
                   </button>
                 )}
               </div>
@@ -1105,12 +1265,16 @@ export default function TenantCustomerPage({
             {bookingType === "pre_book" && (
               <div className="space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-4">
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#113C2D]">
-                  Choose Future Date &amp; Time
+                  {t(
+                    "Choose Future Date & Time",
+                    "Pilih Tarikh & Masa Akan Datang",
+                    "தேதி மற்றும் நேரத்தைத் தேர்ந்தெடுக்கவும்"
+                  )}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs text-stone-600">
-                      Date *
+                      {t("Date *", "Tarikh *", "தேதி *")}
                     </label>
                     <input
                       type="date"
@@ -1122,18 +1286,20 @@ export default function TenantCustomerPage({
                   </div>
                   <div>
                     <label className="mb-1 block text-xs text-stone-600">
-                      Time Slot *
+                      {t("Time Slot *", "Slot Masa *", "நேரம் *")}
                     </label>
                     <select
                       value={effectivePreBookTime}
                       onChange={(e) => setPreBookTime(e.target.value)}
                       className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 focus:border-[#113C2D] focus:outline-none"
                     >
-                      {preBookSlots.map((t) => {
-                        const taken = isSlotTaken(t);
+                      {preBookSlots.map((slotTime) => {
+                        const taken = isSlotTaken(slotTime);
                         return (
-                          <option key={t} value={t} disabled={taken}>
-                            {taken ? `${t} — Booked` : t}
+                          <option key={slotTime} value={slotTime} disabled={taken}>
+                            {taken
+                              ? `${slotTime} — ${t("Booked", "Ditempah", "பதிவானது")}`
+                              : slotTime}
                           </option>
                         );
                       })}
@@ -1143,21 +1309,41 @@ export default function TenantCustomerPage({
 
                 {selectedSlotTaken && (
                   <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                    Selected slot is already booked for this barber. Please
-                    choose another available time or barber.
+                    {t(
+                      "Selected slot is already booked for this barber. Please choose another available time or barber.",
+                      "Slot yang dipilih sudah ditempah untuk barber ini. Sila pilih masa atau barber lain.",
+                      "தேர்ந்தெடுத்த நேரம் ஏற்கனவே முன்பதிவு செய்யப்பட்டுள்ளது. வேறு நேரம் அல்லது சிகை அலங்காரரைத் தேர்ந்தெடுக்கவும்."
+                    )}
                   </div>
                 )}
 
                 <div className="text-[11px] text-stone-500">
-                  Automatic WhatsApp/SMS reminders are sent{" "}
+                  {t(
+                    "Automatic WhatsApp/SMS reminders are sent",
+                    "Peringatan WhatsApp/SMS automatik dihantar",
+                    "தானியங்கி WhatsApp/SMS நினைவூட்டல்கள் அனுப்பப்படும்:"
+                  )}{" "}
                   <span className="font-medium text-stone-700">
-                    3 hours, 1 hour, and 30 minutes
+                    {t(
+                      "3 hours, 1 hour, and 30 minutes",
+                      "3 jam, 1 jam, dan 30 minit",
+                      "3 மணி, 1 மணி மற்றும் 30 நிமிடம்"
+                    )}
                   </span>{" "}
-                  before your slot. Slots are held for{" "}
+                  {t(
+                    "before your slot. Slots are held for",
+                    "sebelum slot anda. Slot dipegang selama",
+                    "முன்பே. நேரம் காத்திருப்பு:"
+                  )}{" "}
                   <span className="font-medium text-stone-700">
-                    {settings.gracePeriodMin} minutes
+                    {settings.gracePeriodMin}{" "}
+                    {t("minutes", "minit", "நிமிடங்கள்")}
                   </span>{" "}
-                  after your scheduled time.
+                  {t(
+                    "after your scheduled time.",
+                    "selepas masa tempahan anda.",
+                    "உங்கள் நேரத்திற்குப் பிறகு."
+                  )}
                 </div>
               </div>
             )}
@@ -1167,7 +1353,7 @@ export default function TenantCustomerPage({
               <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-700">
                   <Scissors className="h-3.5 w-3.5 text-[#113C2D]" />
-                  {t("1. Services", "1. Servis")}
+                  {t("1. Services", "1. Servis", "1. சேவைகள்")}
                 </div>
                 {categories.length > 2 && (
                   <div className="flex flex-wrap gap-1.5">
@@ -1182,7 +1368,9 @@ export default function TenantCustomerPage({
                             : "border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:text-stone-900"
                         }`}
                       >
-                        {cat}
+                        {cat === "All"
+                          ? t("All", "Semua", "அனைத்தும்")
+                          : cat}
                       </button>
                     ))}
                   </div>
@@ -1247,7 +1435,8 @@ export default function TenantCustomerPage({
                     <Sparkles className="h-3.5 w-3.5" />
                     {t(
                       "Recommended Quick Add-Ons",
-                      "Tambahan Pantas Disyorkan"
+                      "Tambahan Pantas Disyorkan",
+                      "பரிந்துரைக்கப்பட்ட கூடுதல் சேவைகள்"
                     )}
                   </div>
                   <div className="grid gap-2.5 sm:grid-cols-3">
@@ -1268,7 +1457,8 @@ export default function TenantCustomerPage({
                             <div className="text-xs font-semibold text-stone-900">
                               {t(
                                 `Add ${u.name} for +${settings.currency} ${u.price}?`,
-                                `Tambah ${u.name} (+${settings.currency} ${u.price})?`
+                                `Tambah ${u.name} (+${settings.currency} ${u.price})?`,
+                                `${u.name} சேர்க்கவா (+${settings.currency} ${u.price})?`
                               )}
                             </div>
                             {u.pitch && (
@@ -1289,8 +1479,8 @@ export default function TenantCustomerPage({
                               }`}
                             >
                               {added
-                                ? t("Added", "Ditambah")
-                                : t("+ Add", "+ Tambah")}
+                                ? t("Added", "Ditambah", "சேர்க்கப்பட்டது")
+                                : t("+ Add", "+ Tambah", "+ சேர்")}
                             </span>
                           </div>
                         </button>
@@ -1305,7 +1495,7 @@ export default function TenantCustomerPage({
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-700">
                 <UserCheck className="h-3.5 w-3.5 text-[#113C2D]" />
-                {t("2. Barber Preference", "2. Pilihan Barber")}
+                {t("2. Barber Preference", "2. Pilihan Barber", "2. சிகை அலங்காரர் தேர்வு")}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1324,10 +1514,18 @@ export default function TenantCustomerPage({
                     </div>
                     <div>
                       <div className="text-sm font-semibold text-stone-900">
-                        First Available
+                        {t(
+                          "First Available",
+                          "Mana-mana Tersedia",
+                          "முதலில் காலியாக இருப்பவர்"
+                        )}
                       </div>
                       <div className="text-[11px] text-stone-500">
-                        Auto-assign shortest wait
+                        {t(
+                          "Auto-assign shortest wait",
+                          "Agihan automatik paling pantas",
+                          "குறைந்த காத்திருப்பு தானாக தேர்வு"
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1379,7 +1577,8 @@ export default function TenantCustomerPage({
 
                         {bookedAtSelectedSlot ? (
                           <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800">
-                            Booked at {effectivePreBookTime}
+                            {t("Booked at", "Ditempah", "பதிவு:")}{" "}
+                            {effectivePreBookTime}
                           </span>
                         ) : (
                           <span
@@ -1394,28 +1593,52 @@ export default function TenantCustomerPage({
                             }`}
                           >
                             {!isShopOpen
-                              ? t("Off", "Tutup")
+                              ? t("Off", "Tutup", "மூடல்")
                               : barber.isBusy
-                                ? t("Busy", "Sibuk")
+                                ? t("Busy", "Sibuk", "வேலையில்")
                                 : barber.dutyStatus === "break"
-                                  ? t("On Break", "Rehat")
-                                  : t("Available", "Tersedia")}
+                                  ? t("On Break", "Rehat", "இடைவேளை")
+                                  : t("Available", "Tersedia", "காலி")}
                           </span>
                         )}
                       </div>
 
                       <div className="mt-3 text-[11px] tabular-nums text-stone-500">
                         {!isShopOpen
-                          ? "Shop closed — pre-book for working hours"
+                          ? t(
+                              "Shop closed — pre-book for working hours",
+                              "Kedai tutup — tempah untuk waktu operasi",
+                              "கடை மூடியுள்ளது — திறக்கும் நேரத்திற்கு முன்பதிவு செய்யவும்"
+                            )
                           : barber.isBusy && barber.currentJob
-                            ? `Busy • ~${barber.estimatedWaitMin}m est. wait (${barber.waitingCount} queued)`
+                            ? t(
+                                `Busy • ~${barber.estimatedWaitMin}m est. wait (${barber.waitingCount} queued)`,
+                                `Sibuk • ~${barber.estimatedWaitMin}m angg. tunggu (${barber.waitingCount} giliran)`,
+                                `வேலையில் • ~${barber.estimatedWaitMin} நிமிடம் (${barber.waitingCount} வரிசையில்)`
+                              )
                             : barber.isBusy
-                              ? "Busy right now"
+                              ? t(
+                                  "Busy right now",
+                                  "Sedang sibuk sekarang",
+                                  "தற்போது வேலையில் உள்ளார்"
+                                )
                               : barber.dutyStatus === "break"
-                                ? "On break • wait may be longer"
+                                ? t(
+                                    "On break • wait may be longer",
+                                    "Sedang rehat • masa tunggu mungkin lebih lama",
+                                    "இடைவேளையில் • சற்று காத்திருக்க நேரிடலாம்"
+                                  )
                                 : barber.waitingCount > 0
-                                  ? `${barber.waitingCount} queued • ~${barber.estimatedWaitMin}m wait`
-                                  : "Available immediately"}
+                                  ? t(
+                                      `${barber.waitingCount} queued • ~${barber.estimatedWaitMin}m wait`,
+                                      `${barber.waitingCount} giliran • ~${barber.estimatedWaitMin}m tunggu`,
+                                      `${barber.waitingCount} வரிசையில் • ~${barber.estimatedWaitMin} நிமிடம்`
+                                    )
+                                  : t(
+                                      "Available immediately",
+                                      "Tersedia serta-merta",
+                                      "உடனடியாக கிடைக்கும்"
+                                    )}
                       </div>
                     </button>
                   );
@@ -1426,26 +1649,34 @@ export default function TenantCustomerPage({
             {/* Step 3: Details */}
             <div className="space-y-4">
               <div className="text-xs font-semibold uppercase tracking-wider text-stone-700">
-                {t("3. Guest Details", "3. Maklumat Pelanggan")}
+                {t("3. Guest Details", "3. Maklumat Pelanggan", "3. வாடிக்கையாளர் விவரம்")}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-stone-700">
-                    Name *
+                    {t("Name *", "Nama *", "பெயர் *")}
                   </label>
                   <input
                     type="text"
                     required
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Enter your name"
+                    placeholder={t(
+                      "Enter your name",
+                      "Masukkan nama anda",
+                      "உங்கள் பெயரை உள்ளிடவும்"
+                    )}
                     className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-stone-700">
-                    WhatsApp / Phone Number *
+                    {t(
+                      "WhatsApp / Phone Number *",
+                      "Nombor WhatsApp / Telefon *",
+                      "WhatsApp / தொலைபேசி எண் *"
+                    )}
                   </label>
                   <input
                     type="tel"
@@ -1455,7 +1686,11 @@ export default function TenantCustomerPage({
                     onChange={(e) =>
                       setCustomerPhone(e.target.value.replace(/[^0-9]/g, ""))
                     }
-                    placeholder="e.g. 0123456789"
+                    placeholder={t(
+                      "e.g. 0123456789",
+                      "cth. 0123456789",
+                      "எ.கா. 0123456789"
+                    )}
                     className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 font-mono text-sm text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
                   />
                 </div>
@@ -1470,7 +1705,8 @@ export default function TenantCustomerPage({
                       <span>
                         {t(
                           "Enter your phone number to auto-check your loyalty stamps.",
-                          "Masukkan nombor telefon untuk semak cop kesetiaan anda secara automatik."
+                          "Masukkan nombor telefon untuk semak cop kesetiaan anda secara automatik.",
+                          "உங்கள் விசுவாச முத்திரைகளைச் சரிபார்க்க தொலைபேசி எண்ணை உள்ளிடவும்."
                         )}
                       </span>
                     </div>
@@ -1480,7 +1716,8 @@ export default function TenantCustomerPage({
                       <span>
                         {t(
                           "Checking loyalty card...",
-                          "Menyemak kad kesetiaan..."
+                          "Menyemak kad kesetiaan...",
+                          "விசுவாச அட்டை சரிபார்க்கப்படுகிறது..."
                         )}
                       </span>
                     </div>
@@ -1500,29 +1737,32 @@ export default function TenantCustomerPage({
                           <div>
                             <div className="text-xs font-semibold text-stone-900">
                               {settings.shopName} —{" "}
-                              {t("Loyalty Card", "Kad Kesetiaan")}
+                              {t("Loyalty Card", "Kad Kesetiaan", "விசுவாச அட்டை")}
                             </div>
                             <div className="text-[11px] text-stone-500">
                               {loyaltyStatus.found
                                 ? loyaltyStatus.rewardReady
                                   ? t(
                                       "Reward unlocked and ready to use!",
-                                      "Ganjaran dibuka dan sedia digunakan!"
+                                      "Ganjaran dibuka dan sedia digunakan!",
+                                      "பரிசு தயார்! இப்போது பயன்படுத்தலாம்."
                                     )
                                   : t(
                                       `${Math.max(0, loyaltyStatus.stampsRequired - loyaltyStatus.stamps)} more stamp(s) to unlock reward`,
-                                      `${Math.max(0, loyaltyStatus.stampsRequired - loyaltyStatus.stamps)} lagi cop untuk buka ganjaran`
+                                      `${Math.max(0, loyaltyStatus.stampsRequired - loyaltyStatus.stamps)} lagi cop untuk buka ganjaran`,
+                                      `பரிசுக்கு இன்னும் ${Math.max(0, loyaltyStatus.stampsRequired - loyaltyStatus.stamps)} முத்திரை(கள்) தேவை`
                                     )
                                 : t(
                                     "New card created — earn +1 stamp after your cut",
-                                    "Kad baharu dicipta — dapat +1 cop selepas gunting"
+                                    "Kad baharu dicipta — dapat +1 cop selepas gunting",
+                                    "புதிய அட்டை உருவாக்கப்பட்டது — முடி வெட்டிய பின் +1 முத்திரை"
                                   )}
                             </div>
                           </div>
                         </div>
                         <span className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-stone-900">
                           {loyaltyStatus.stamps} / {loyaltyStatus.stampsRequired}{" "}
-                          {t("Stamps", "Cop")}
+                          {t("Stamps", "Cop", "முத்திரைகள்")}
                         </span>
                       </div>
 
@@ -1557,7 +1797,7 @@ export default function TenantCustomerPage({
 
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-200/80 pt-2.5 text-[11px]">
                         <span className="font-medium text-stone-700">
-                          {t("Reward:", "Ganjaran:")}{" "}
+                          {t("Reward:", "Ganjaran:", "பரிசு:")}{" "}
                           <span className="font-semibold text-[#113C2D]">
                             {loyaltyStatus.rewardLabel ||
                               settings.loyaltyRewardLabel}
@@ -1565,7 +1805,8 @@ export default function TenantCustomerPage({
                         </span>
                         {!loyaltyStatus.rewardReady && (
                           <span className="text-stone-500">
-                            {t("Auto-linked to", "Dipaut ke")} {phoneDigits}
+                            {t("Auto-linked to", "Dipaut ke", "இணைக்கப்பட்ட எண்:")}{" "}
+                            {phoneDigits}
                           </span>
                         )}
                       </div>
@@ -1585,7 +1826,8 @@ export default function TenantCustomerPage({
                               <div className="text-xs font-semibold text-emerald-900">
                                 {t(
                                   "Reward Unlocked — Redeem Now",
-                                  "Ganjaran Dibuka — Tebus Sekarang"
+                                  "Ganjaran Dibuka — Tebus Sekarang",
+                                  "பரிசு தயார் — இப்போது பெறுங்கள்"
                                 )}
                               </div>
                               <div className="text-[11px] text-emerald-700">
@@ -1617,8 +1859,11 @@ export default function TenantCustomerPage({
                   className="h-4 w-4 rounded border-stone-300 accent-[#113C2D]"
                 />
                 <span>
-                  Notify me via WhatsApp / SMS when my turn is ready, for
-                  pre-booking reminders, and shop promotions.
+                  {t(
+                    "Notify me via WhatsApp / SMS when my turn is ready, for pre-booking reminders, and shop promotions.",
+                    "Maklumkan saya melalui WhatsApp / SMS apabila giliran saya tiba, peringatan tempahan, dan promosi kedai.",
+                    "என் முறை வரும்போது, முன்பதிவு நினைவூட்டல்கள் மற்றும் கடை சலுகைகளுக்கு WhatsApp / SMS மூலம் அறிவிக்கவும்."
+                  )}
                 </span>
               </label>
 
@@ -1630,11 +1875,18 @@ export default function TenantCustomerPage({
                     <Sparkles className="h-4 w-4 text-[#113C2D]" />
                     <div>
                       <div className="text-xs font-semibold text-stone-900">
-                        AI Haircut &amp; Beard Style Recommender (Optional)
+                        {t(
+                          "AI Haircut & Beard Style Recommender (Optional)",
+                          "Cadangan Gaya Rambut & Janggut AI (Pilihan)",
+                          "AI சிகை & தாடி ஸ்டைல் பரிந்துரை (விருப்பம்)"
+                        )}
                       </div>
                       <div className="text-[11px] text-stone-500">
-                        Get style suggestions &amp; attach a note straight to your
-                        barber&apos;s floor card.
+                        {t(
+                          "Get style suggestions & attach a note straight to your barber's floor card.",
+                          "Dapatkan cadangan gaya & lampirkan nota terus kepada barber anda.",
+                          "ஸ்டைல் பரிந்துரைகளைப் பெற்று உங்கள் சிகை அலங்காரருக்கு நேரடியாக அனுப்புங்கள்."
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1643,7 +1895,9 @@ export default function TenantCustomerPage({
                     onClick={() => setAiOpen((v) => !v)}
                     className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
                   >
-                    {aiOpen ? "Hide AI Stylist" : "Try AI Stylist"}
+                    {aiOpen
+                      ? t("Hide AI Stylist", "Sorok Stylist AI", "AI ஸ்டைலிஸ்டை மறை")
+                      : t("Try AI Stylist", "Cuba Stylist AI", "AI ஸ்டைலிஸ்டை முயற்சி")}
                   </button>
                 </div>
 
@@ -1652,7 +1906,7 @@ export default function TenantCustomerPage({
                     <div className="grid gap-3 sm:grid-cols-3">
                       <div>
                         <label className="mb-1 block text-[11px] font-medium text-stone-600">
-                          Face Shape
+                          {t("Face Shape", "Bentuk Muka", "முக வடிவம்")}
                         </label>
                         <select
                           value={faceShape}
@@ -1668,7 +1922,7 @@ export default function TenantCustomerPage({
                       </div>
                       <div>
                         <label className="mb-1 block text-[11px] font-medium text-stone-600">
-                          Hair Type
+                          {t("Hair Type", "Jenis Rambut", "முடி வகை")}
                         </label>
                         <select
                           value={hairType}
@@ -1684,11 +1938,17 @@ export default function TenantCustomerPage({
                       </div>
                       <div>
                         <label className="mb-1 block text-[11px] font-medium text-stone-600">
-                          Selfie / Reference (Optional)
+                          {t(
+                            "Selfie / Reference (Optional)",
+                            "Swafoto / Rujukan (Pilihan)",
+                            "புகைப்படம் / மாதிரி (விருப்பம்)"
+                          )}
                         </label>
                         <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs font-medium text-stone-700 hover:bg-stone-100">
                           <Camera className="h-3.5 w-3.5" />
-                          {selfieDataUrl ? "Photo Attached" : "Upload Photo"}
+                          {selfieDataUrl
+                            ? t("Photo Attached", "Foto Dilampirkan", "புகைப்படம் இணைக்கப்பட்டது")
+                            : t("Upload Photo", "Muat Naik Foto", "புகைப்படம் பதிவேற்று")}
                           <input
                             type="file"
                             accept="image/*"
@@ -1733,7 +1993,13 @@ export default function TenantCustomerPage({
                       className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
-                      {aiLoading ? "Analyzing..." : "Get AI Style Suggestions"}
+                      {aiLoading
+                        ? t("Analyzing...", "Menganalisis...", "பகுப்பாய்வு செய்கிறது...")
+                        : t(
+                            "Get AI Style Suggestions",
+                            "Dapatkan Cadangan Gaya AI",
+                            "AI ஸ்டைல் பரிந்துரைகளைப் பெறுங்கள்"
+                          )}
                     </button>
 
                     {aiSuggestions.length > 0 && (
@@ -1755,13 +2021,23 @@ export default function TenantCustomerPage({
                                 {s.title}
                               </div>
                               <div className="mt-0.5 text-[11px] font-medium text-[#113C2D]">
-                                Beard: {s.beard}
+                                {t("Beard:", "Janggut:", "தாடி:")} {s.beard}
                               </div>
                               <p className="mt-1 text-[11px] leading-snug text-stone-500">
                                 {s.reason}
                               </p>
                               <div className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-stone-700">
-                                {chosen ? "✓ Attached to Ticket" : "Tap to Select"}
+                                {chosen
+                                  ? t(
+                                      "✓ Attached to Ticket",
+                                      "✓ Dilampirkan ke Tiket",
+                                      "✓ டிக்கெட்டில் இணைக்கப்பட்டது"
+                                    )
+                                  : t(
+                                      "Tap to Select",
+                                      "Tekan untuk Pilih",
+                                      "தேர்ந்தெடுக்க தட்டவும்"
+                                    )}
                               </div>
                             </button>
                           );
@@ -1771,13 +2047,21 @@ export default function TenantCustomerPage({
 
                     <div>
                       <label className="mb-1 block text-[11px] font-medium text-stone-600">
-                        Barber Style Note (Sent to Barber&apos;s Floor Card)
+                        {t(
+                          "Barber Style Note (Sent to Barber's Floor Card)",
+                          "Nota Gaya Barber (Dihantar ke Kad Barber)",
+                          "சிகை குறிப்பு (சிகை அலங்காரருக்கு அனுப்பப்படும்)"
+                        )}
                       </label>
                       <input
                         type="text"
                         value={styleNote}
                         onChange={(e) => setStyleNote(e.target.value)}
-                        placeholder="e.g. Mid taper fade, keep top textured"
+                        placeholder={t(
+                          "e.g. Mid taper fade, keep top textured",
+                          "cth. Mid taper fade, bahagian atas bertekstur",
+                          "எ.கா. Mid taper fade, மேலே சற்று நீளமாக"
+                        )}
                         className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder-stone-400 focus:border-[#113C2D] focus:outline-none"
                       />
                     </div>
@@ -1796,14 +2080,15 @@ export default function TenantCustomerPage({
               <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:flex-row sm:items-center">
                 <div className="space-y-0.5">
                   <div className="text-[11px] uppercase tracking-wider text-stone-500">
-                    Summary
+                    {t("Summary", "Ringkasan", "சுருக்கம்")}
                   </div>
                   <div className="text-sm font-semibold tabular-nums text-stone-900">
                     {selectedServices.length > 0 ? (
                       appliedLoyaltyDiscount > 0 ? (
                         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span>
-                            {selectedServices.length} service(s) •{" "}
+                            {selectedServices.length}{" "}
+                            {t("service(s)", "servis", "சேவை(கள்)")} •{" "}
                             {totalDurationMin} min •
                           </span>
                           <span className="text-xs font-normal text-stone-400 line-through">
@@ -1814,16 +2099,24 @@ export default function TenantCustomerPage({
                           </span>
                         </span>
                       ) : (
-                        `${selectedServices.length} service(s) • ${totalDurationMin} min • ${settings.currency} ${totalPrice}`
+                        `${selectedServices.length} ${t("service(s)", "servis", "சேவை(கள்)")} • ${totalDurationMin} min • ${settings.currency} ${totalPrice}`
                       )
                     ) : (
-                      "Select at least one service"
+                      t(
+                        "Select at least one service",
+                        "Pilih sekurang-kurangnya satu servis",
+                        "குறைந்தபட்சம் ஒரு சேவையைத் தேர்ந்தெடுக்கவும்"
+                      )
                     )}
                   </div>
                   {appliedLoyaltyDiscount > 0 && (
                     <div className="text-[11px] font-medium text-emerald-700">
-                      {t("Loyalty Reward applied:", "Ganjaran Kesetiaan:")} -
-                      {settings.currency} {appliedLoyaltyDiscount}
+                      {t(
+                        "Loyalty Reward applied:",
+                        "Ganjaran Kesetiaan:",
+                        "விசுவாச தள்ளுபடி:"
+                      )}{" "}
+                      -{settings.currency} {appliedLoyaltyDiscount}
                     </div>
                   )}
                 </div>
@@ -1839,12 +2132,24 @@ export default function TenantCustomerPage({
                   className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#113C2D] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
                 >
                   {blockReason !== null
-                    ? t("Booking Paused", "Tempahan Dihentikan")
+                    ? t(
+                        "Booking Paused",
+                        "Tempahan Dihentikan",
+                        "முன்பதிவு நிறுத்தப்பட்டது"
+                      )
                     : walkInBlocked
-                      ? t("Shop Closed for Walk-In", "Kedai Tutup untuk Walk-In")
+                      ? t(
+                          "Shop Closed for Walk-In",
+                          "Kedai Tutup untuk Walk-In",
+                          "நேரடி பதிவுக்கு கடை மூடியுள்ளது"
+                        )
                       : submitting
-                        ? t("Submitting...", "Menghantar...")
-                        : t("Confirm Queue Ticket", "Sahkan Tiket Giliran")}
+                        ? t("Submitting...", "Menghantar...", "அனுப்புகிறது...")
+                        : t(
+                            "Confirm Queue Ticket",
+                            "Sahkan Tiket Giliran",
+                            "வரிசை டிக்கெட்டை உறுதிப்படுத்து"
+                          )}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -1852,6 +2157,121 @@ export default function TenantCustomerPage({
           </form>
         </section>
       </main>
+
+      {langPopupOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="qr-lang-modal-title"
+          onClick={handleCloseLangPopup}
+        >
+          <div
+            className="relative w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={handleCloseLangPopup}
+              aria-label="Close language selector"
+              className="absolute right-4 top-4 rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="mb-5 flex flex-col items-center text-center">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-[#113C2D] text-white shadow-xs">
+                {settings.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={settings.logoUrl}
+                    alt={settings.shopName}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <Globe className="h-5 w-5" />
+                )}
+              </div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#113C2D]">
+                {settings.shopName}
+              </div>
+              <h2
+                id="qr-lang-modal-title"
+                className="mt-1 text-lg font-bold tracking-tight text-stone-900"
+              >
+                Choose Your Language
+              </h2>
+              <p className="mt-1 text-xs text-stone-500">
+                Pilih Bahasa • மொழியைத் தேர்ந்தெடுக்கவும்
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              {(
+                [
+                  {
+                    code: "en" as const,
+                    title: "English",
+                    subtitle: "Continue in English",
+                    badge: "EN",
+                  },
+                  {
+                    code: "bm" as const,
+                    title: "Bahasa Melayu",
+                    subtitle: "Teruskan dalam Bahasa Melayu",
+                    badge: "BM",
+                  },
+                  {
+                    code: "ta" as const,
+                    title: "தமிழ்",
+                    subtitle: "தமிழில் தொடரவும்",
+                    badge: "தமிழ்",
+                  },
+                ] as const
+              ).map((option) => {
+                const isActive = lang === option.code;
+                return (
+                  <button
+                    key={option.code}
+                    type="button"
+                    onClick={() => handleSelectQrLanguage(option.code)}
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-xl border px-4 py-3.5 text-left transition ${
+                      isActive
+                        ? "border-[#113C2D] bg-[#113C2D]/5 ring-1 ring-[#113C2D]/15"
+                        : "border-stone-200 bg-white hover:border-[#113C2D]/40 hover:bg-stone-50"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`inline-flex h-9 min-w-[44px] items-center justify-center rounded-lg px-2 text-xs font-semibold ${
+                          isActive
+                            ? "bg-[#113C2D] text-white"
+                            : "bg-stone-100 text-stone-700"
+                        }`}
+                      >
+                        {option.badge}
+                      </span>
+                      <div>
+                        <div className="text-sm font-semibold text-stone-900">
+                          {option.title}
+                        </div>
+                        <div className="text-[11px] text-stone-500">
+                          {option.subtitle}
+                        </div>
+                      </div>
+                    </div>
+                    <ArrowRight
+                      className={`h-4 w-4 shrink-0 ${
+                        isActive ? "text-[#113C2D]" : "text-stone-400"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       <QrModal
         open={qrOpen}

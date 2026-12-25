@@ -802,7 +802,7 @@ export default function TenantDisplayPage({
   const onDuty = barbers.filter(
     (b) => b.isOnDuty && b.dutyStatus !== "on_leave"
   );
-  const qrUrl = `${origin}/s/${slug}#book-now`;
+  const qrUrl = `${origin}/s/${slug}?qr=1#book-now`;
   const isShopOpen = isWithinWorkingHours(settings.openTime, settings.closeTime);
   const activeServicesList = (services ?? []).filter((s) => s.isActive);
   const totalSlides = Math.max(1, Math.ceil(activeServicesList.length / 3));

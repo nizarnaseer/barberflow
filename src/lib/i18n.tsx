@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 
-export type Locale = "en" | "bm";
+export type Locale = "en" | "bm" | "ta";
 
 const STORAGE_KEY = "barbers_lang";
 
@@ -17,7 +17,7 @@ interface LanguageContextValue {
   lang: Locale;
   setLang: (next: Locale) => void;
   toggleLang: () => void;
-  t: (en: string, bm: string) => string;
+  t: (en: string, bm: string, ta?: string) => string;
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
@@ -26,6 +26,12 @@ const LanguageContext = createContext<LanguageContextValue>({
   toggleLang: () => {},
   t: (en) => en,
 });
+
+function toHtmlLang(locale: Locale): string {
+  if (locale === "bm") return "ms";
+  if (locale === "ta") return "ta";
+  return "en";
+}
 
 export function LanguageProvider({
   children,
@@ -38,9 +44,9 @@ export function LanguageProvider({
     queueMicrotask(() => {
       try {
         const saved = window.localStorage.getItem(STORAGE_KEY);
-        if (saved === "bm" || saved === "en") {
+        if (saved === "bm" || saved === "en" || saved === "ta") {
           setLangState(saved);
-          document.documentElement.lang = saved === "bm" ? "ms" : "en";
+          document.documentElement.lang = toHtmlLang(saved);
         }
       } catch {
         // Ignore storage errors
@@ -56,16 +62,17 @@ export function LanguageProvider({
       // Ignore storage errors
     }
     if (typeof document !== "undefined") {
-      document.documentElement.lang = next === "bm" ? "ms" : "en";
+      document.documentElement.lang = toHtmlLang(next);
     }
   }, []);
 
   const toggleLang = useCallback(() => {
-    setLang(lang === "en" ? "bm" : "en");
+    setLang(lang === "en" ? "bm" : lang === "bm" ? "ta" : "en");
   }, [lang, setLang]);
 
   const t = useCallback(
-    (en: string, bm: string) => (lang === "bm" ? bm : en),
+    (en: string, bm: string, ta?: string) =>
+      lang === "ta" ? (ta ?? en) : lang === "bm" ? bm : en,
     [lang]
   );
 

@@ -37,14 +37,14 @@ export function TopNav({
   const base = `/s/${slug}`;
 
   const navItems = [
-    { href: base, label: t("Check-In", "Daftar Masuk"), icon: Scissors },
-    { href: `${base}/admin`, label: t("Console", "Konsol"), icon: SlidersHorizontal },
+    { href: base, label: t("Check-In", "Daftar Masuk", "பதிவு"), icon: Scissors },
+    { href: `${base}/admin`, label: t("Console", "Konsol", "நிர்வாகம்"), icon: SlidersHorizontal },
     ...(plan && !hasProFeatures(plan, trialEndsAt)
       ? []
       : [
           {
             href: `${base}/display`,
-            label: t("Queue Board", "Papan Giliran"),
+            label: t("Queue Board", "Papan Giliran", "வரிசை பலகை"),
             icon: Monitor,
           },
         ]),
@@ -87,8 +87,8 @@ export function TopNav({
                 />
                 <span>
                   {connected
-                    ? t("Connected", "Bersambung")
-                    : t("Reconnecting", "Menyambung")}
+                    ? t("Connected", "Bersambung", "இணைக்கப்பட்டது")
+                    : t("Reconnecting", "Menyambung", "மீண்டும் இணைக்கிறது")}
                 </span>
               </div>
             </div>
@@ -122,11 +122,11 @@ export function TopNav({
             >
               <QrCode className="h-3.5 w-3.5 text-[#113C2D]" />
               <span className="hidden sm:inline">
-                {t("Counter QR", "QR Kaunter")}
+                {t("Counter QR", "QR Kaunter", "கவுண்டர் QR")}
               </span>
             </button>
           )}
-          <LanguageToggle className="ml-1" />
+          <LanguageToggle includeTamil className="ml-1" />
         </nav>
       </div>
     </header>

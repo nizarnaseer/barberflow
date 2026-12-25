@@ -12,13 +12,13 @@ interface QrModalProps {
 }
 
 export function QrModal({ open, onClose, shopName, slug }: QrModalProps) {
-  const [url, setUrl] = useState(`https://www.barbers.com.my/s/${slug}#book-now`);
+  const [url, setUrl] = useState(`https://www.barbers.com.my/s/${slug}?qr=1#book-now`);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       queueMicrotask(() => {
-        setUrl(`${window.location.origin}/s/${slug}#book-now`);
+        setUrl(`${window.location.origin}/s/${slug}?qr=1#book-now`);
       });
     }
   }, [slug]);
