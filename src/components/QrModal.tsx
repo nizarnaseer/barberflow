@@ -33,7 +33,7 @@ export function QrModal({
   address,
 }: QrModalProps) {
   const [url, setUrl] = useState(
-    `https://www.barbers.com.my/s/${slug}?qr=1#book-now`
+    `https://www.barbers.com.my/${slug}?qr=1#book-now`
   );
   const [copied, setCopied] = useState(false);
   const qrWrapRef = useRef<HTMLDivElement | null>(null);
@@ -41,7 +41,7 @@ export function QrModal({
   useEffect(() => {
     if (typeof window !== "undefined") {
       queueMicrotask(() => {
-        setUrl(`${window.location.origin}/s/${slug}?qr=1#book-now`);
+        setUrl(`${window.location.origin}/${slug}?qr=1#book-now`);
       });
     }
   }, [slug]);
@@ -86,7 +86,7 @@ export function QrModal({
     const safeShopName = escapeHtml(shopName || "Barbershop");
     const safeOpenHours = openHours ? escapeHtml(openHours) : "";
     const safeAddress = address ? escapeHtml(address) : "";
-    const safeDisplayPath = escapeHtml(`www.barbers.com.my/s/${slug}`);
+    const safeDisplayPath = escapeHtml(`www.barbers.com.my/${slug}`);
     const safeLogoUrl = resolvedLogoUrl ? escapeHtml(resolvedLogoUrl) : "";
 
     const logoBlock = safeLogoUrl

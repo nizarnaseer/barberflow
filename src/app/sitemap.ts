@@ -29,7 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const shops = await listShops();
     const shopEntries: MetadataRoute.Sitemap = shops.map((shop) => ({
-      url: `https://barbers.com.my/s/${shop.slug}`,
+      url: `https://www.barbers.com.my/${shop.slug}`,
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.8,

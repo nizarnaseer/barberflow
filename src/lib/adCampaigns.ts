@@ -62,7 +62,7 @@ export const AD_CAMPAIGNS: AdCampaign[] = [
           "We are officially soft launching. Try Barbers free for seven days at w w w dot barbers dot com dot m y.",
         barCta: "Soft Launch Offer • 7-Day Free Trial → www.barbers.com.my",
         socialCaption:
-          "Soft Launch Alert! Introducing Barbers (www.barbers.com.my) — built for Malaysian barbershops.\n\nGet your own booking URL (www.barbers.com.my/s/yourshop), live QR walk-in queue, Lobby TV Queue Board & direct DuitNow QR checkout.\n\nZero hardware cost. Start your 7-Day Free Trial (RM 0) today!\n\n#BarbersMY #BarbershopMalaysia #BarberLifeMY #SistemBarbershop #QueueSystemMY",
+          "Soft Launch Alert! Introducing Barbers (www.barbers.com.my) — built for Malaysian barbershops.\n\nGet your own booking URL (www.barbers.com.my/yourshop), live QR walk-in queue, Lobby TV Queue Board & direct DuitNow QR checkout.\n\nZero hardware cost. Start your 7-Day Free Trial (RM 0) today!\n\n#BarbersMY #BarbershopMalaysia #BarberLifeMY #SistemBarbershop #QueueSystemMY",
       },
       bm: {
         name: "Pelancaran Awal",
@@ -128,21 +128,21 @@ export const AD_CAMPAIGNS: AdCampaign[] = [
           en: {
             tag: "YOUR OWN BOOKING URL",
             title: "Your Shop Gets Its Own Link",
-            sub: "Share www.barbers.com.my/s/yourshop on Instagram, TikTok & Google.",
+            sub: "Share www.barbers.com.my/yourshop on Instagram, TikTok & Google.",
             voiceover:
               "Register in one minute and get your own booking U R L to share on Instagram, TikTok, and Google Maps.",
           },
           bm: {
             tag: "LINK TEMPAHAN SENDIRI",
             title: "Kedai Anda Ada Link Sendiri",
-            sub: "Kongsi www.barbers.com.my/s/kedaianda di IG, TikTok & Google.",
+            sub: "Kongsi www.barbers.com.my/kedaianda di IG, TikTok & Google.",
             voiceover:
               "Daftar dalam satu minit sahaja dan terus dapat link tempahan kedai sendiri untuk dikongsi di Instagram, TikTok, dan Google.",
           },
           manglish: {
             tag: "OWN BOOKING URL",
             title: "Your Own Shop Booking Link",
-            sub: "Put www.barbers.com.my/s/yourshop on IG, TikTok & WhatsApp.",
+            sub: "Put www.barbers.com.my/yourshop on IG, TikTok & WhatsApp.",
             voiceover:
               "Sign up one minute only, straightaway get your own booking link to put on Instagram, TikTok, and Google Maps.",
           },
@@ -428,39 +428,39 @@ export const AD_CAMPAIGNS: AdCampaign[] = [
         badge: "Marketing Ad",
         summary: "Stop replying to WhatsApp DMs mid-cut — put your own booking link in IG & TikTok bio.",
         outroTitle: "Get Your Own Shop Link Today",
-        outroSub: "www.barbers.com.my/s/yourshop • From RM 49/mo",
+        outroSub: "www.barbers.com.my/yourshop • From RM 49/mo",
         outroCta: "Claim Your Link at www.barbers.com.my",
         outroVoiceover:
           "Stop losing bookings in your D M s. Claim your own booking link today at w w w dot barbers dot com dot m y.",
         barCta: "Claim Your Booking Link → www.barbers.com.my",
         socialCaption:
-          "Still stopping mid-haircut just to reply 'boss slot 5pm ada?' on WhatsApp?\n\nWith Barbers, your shop gets its own booking URL: www.barbers.com.my/s/yourshop\n\nPaste it in your Instagram bio, TikTok bio & Google Maps — customers book themselves in 10 seconds!\n\nStart free for 7 days at www.barbers.com.my.\n\n#BarbersMY #BarbershopMalaysia #BarberBooking #OnlineBookingMY",
+          "Still stopping mid-haircut just to reply 'boss slot 5pm ada?' on WhatsApp?\n\nWith Barbers, your shop gets its own booking URL: www.barbers.com.my/yourshop\n\nPaste it in your Instagram bio, TikTok bio & Google Maps — customers book themselves in 10 seconds!\n\nStart free for 7 days at www.barbers.com.my.\n\n#BarbersMY #BarbershopMalaysia #BarberBooking #OnlineBookingMY",
       },
       bm: {
         name: "Iklan #1: Link Booking Sendiri",
         badge: "Iklan Pemasaran",
         summary: "Tak perlu berhenti potong rambut untuk balas WhatsApp — letak link di bio IG & TikTok.",
         outroTitle: "Dapatkan Link Kedai Anda",
-        outroSub: "www.barbers.com.my/s/kedaianda • Dari RM 49/bln",
+        outroSub: "www.barbers.com.my/kedaianda • Dari RM 49/bln",
         outroCta: "Daftar di www.barbers.com.my",
         outroVoiceover:
           "Jangan biar pelanggan terlepas di mesej. Dapatkan link tempahan kedai anda sendiri di w w w dot barbers dot com dot m y.",
         barCta: "Link Booking Kedai Sendiri → www.barbers.com.my",
         socialCaption:
-          "Masih berhenti potong rambut semata-mata nak balas WhatsApp 'boss pukul 5 ada slot?'?\n\nDengan Barbers, kedai anda terus ada link sendiri: www.barbers.com.my/s/kedaianda\n\nLetak di bio IG, TikTok & Google Maps — pelanggan tempah sendiri dalam 10 saat!\n\nCuba percuma 7 hari di www.barbers.com.my.\n\n#BarbersMY #BarbershopMalaysia #SistemBooking #BarberMalaysia",
+          "Masih berhenti potong rambut semata-mata nak balas WhatsApp 'boss pukul 5 ada slot?'?\n\nDengan Barbers, kedai anda terus ada link sendiri: www.barbers.com.my/kedaianda\n\nLetak di bio IG, TikTok & Google Maps — pelanggan tempah sendiri dalam 10 saat!\n\nCuba percuma 7 hari di www.barbers.com.my.\n\n#BarbersMY #BarbershopMalaysia #SistemBooking #BarberMalaysia",
       },
       manglish: {
         name: "Ad #1: Own Booking Link",
         badge: "Marketing Ad",
         summary: "Stop replying 'slot 5pm got or not?' while holding clippers.",
         outroTitle: "Claim Your Own Shop Link!",
-        outroSub: "www.barbers.com.my/s/yourshop • From RM 49/mo",
+        outroSub: "www.barbers.com.my/yourshop • From RM 49/mo",
         outroCta: "Sign Up at www.barbers.com.my",
         outroVoiceover:
           "No more missing bookings in WhatsApp. Get your own shop link now at w w w dot barbers dot com dot m y.",
         barCta: "Get Your Own Link → www.barbers.com.my",
         socialCaption:
-          "Still holding clipper while replying 'boss 5pm free ah?' on WhatsApp?\n\nGet your own booking link: www.barbers.com.my/s/yourshop\n\nPut in IG bio, TikTok bio & Google Maps — customers self-book in 10 seconds!\n\nTry 7 days free at www.barbers.com.my.\n\n#BarbersMY #BarbershopMalaysia #BarberLifeMY",
+          "Still holding clipper while replying 'boss 5pm free ah?' on WhatsApp?\n\nGet your own booking link: www.barbers.com.my/yourshop\n\nPut in IG bio, TikTok bio & Google Maps — customers self-book in 10 seconds!\n\nTry 7 days free at www.barbers.com.my.\n\n#BarbersMY #BarbershopMalaysia #BarberLifeMY",
       },
     },
     scenes: [
@@ -500,21 +500,21 @@ export const AD_CAMPAIGNS: AdCampaign[] = [
           en: {
             tag: "OWN BRANDED LINK",
             title: "Put Your Own Link in IG & TikTok Bio",
-            sub: "www.barbers.com.my/s/yourshop — with your logo, hours & SSM.",
+            sub: "www.barbers.com.my/yourshop — with your logo, hours & SSM.",
             voiceover:
               "With Barbers, your shop gets its own branded U R L ready for your Instagram bio, TikTok bio, and Google Maps.",
           },
           bm: {
             tag: "LINK JENAMA SENDIRI",
             title: "Letak Link Sendiri di Bio IG & TikTok",
-            sub: "www.barbers.com.my/s/kedaianda — lengkap logo, waktu & SSM.",
+            sub: "www.barbers.com.my/kedaianda — lengkap logo, waktu & SSM.",
             voiceover:
               "Dengan Barbers, kedai anda dapat link rasmi sendiri untuk diletakkan di bio Instagram, TikTok, dan Google Maps.",
           },
           manglish: {
             tag: "OWN BIO LINK",
             title: "Stick Your Link in IG & TikTok Bio",
-            sub: "www.barbers.com.my/s/yourshop — complete with your shop logo.",
+            sub: "www.barbers.com.my/yourshop — complete with your shop logo.",
             voiceover:
               "With Barbers, you get your own shop U R L to put straight in Instagram bio, TikTok bio, and Google Maps.",
           },

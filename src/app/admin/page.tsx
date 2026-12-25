@@ -256,7 +256,7 @@ export default function PlatformAdminPage() {
     const data = await res.json();
     if (res.ok) {
       setShops(data.shops);
-      showToast(`Updated /s/${slug}`);
+      showToast(`Updated /${slug}`);
     } else {
       setShops(prevShops);
       setError(data.error ?? "Failed to update shop.");
@@ -265,7 +265,7 @@ export default function PlatformAdminPage() {
 
   const handleDeleteShop = async (slug: string, shopName: string) => {
     if (!unlockedPin) return;
-    if (!window.confirm(`Delete "${shopName}" (/s/${slug}) and all its data?`)) {
+    if (!window.confirm(`Delete "${shopName}" (/${slug}) and all its data?`)) {
       return;
     }
     const res = await fetch("/api/platform", {
@@ -438,7 +438,7 @@ export default function PlatformAdminPage() {
       }
       setShops(data.shops ?? []);
       showToast(
-        `ToyyibPay renewal reminder sent for /s/${slug} (email: ${data.result?.emailSent ? "sent" : "logged"}, sms: ${data.result?.smsSent ? "sent" : "logged"})`
+        `ToyyibPay renewal reminder sent for /${slug} (email: ${data.result?.emailSent ? "sent" : "logged"}, sms: ${data.result?.smsSent ? "sent" : "logged"})`
       );
     } finally {
       setRemindingSlug(null);
@@ -492,7 +492,7 @@ export default function PlatformAdminPage() {
         return;
       }
       setShops(data.shops ?? []);
-      showToast(`Extended /s/${slug} billing by +${days} days`);
+      showToast(`Extended /${slug} billing by +${days} days`);
     } finally {
       setExtendingSlug(null);
     }
@@ -1010,7 +1010,7 @@ export default function PlatformAdminPage() {
                           {a.shopName}
                         </span>
                         <span className="font-mono text-[11px] text-stone-500">
-                          /s/{a.shopSlug}
+                          /{a.shopSlug}
                         </span>
                         <span className="rounded bg-stone-200 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-stone-700">
                           {a.plan}
@@ -1598,7 +1598,7 @@ export default function PlatformAdminPage() {
                         {shop.shopName}
                       </span>
                       <span className="font-mono text-xs text-stone-500">
-                        /s/{shop.slug}
+                        /{shop.slug}
                       </span>
                       {shop.ssmNumber && (
                         <span className="rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 font-mono text-[10px] text-stone-600">
@@ -1722,7 +1722,7 @@ export default function PlatformAdminPage() {
                   </button>
 
                   <Link
-                    href={`/s/${shop.slug}/admin`}
+                    href={`/${shop.slug}/admin`}
                     className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
                   >
                     Console

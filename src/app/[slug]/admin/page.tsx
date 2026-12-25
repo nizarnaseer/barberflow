@@ -1232,7 +1232,7 @@ export default function TenantAdminPage({
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link
-                href={`/s/${slug}/billing?upgrade=pro`}
+                href={`/${slug}/billing?upgrade=pro`}
                 className="inline-flex flex-1 items-center justify-center rounded-lg bg-[#113C2D] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0C2C21]"
               >
                 Subscribe to a Package →
@@ -1340,7 +1340,7 @@ export default function TenantAdminPage({
               — Upgrade anytime to keep Pro features without interruption.
             </div>
             <Link
-              href={`/s/${slug}/billing?upgrade=pro`}
+              href={`/${slug}/billing?upgrade=pro`}
               className="shrink-0 rounded-lg bg-[#113C2D] px-3.5 py-1.5 font-semibold text-white hover:bg-[#0C2C21]"
             >
               Upgrade Plan
@@ -1377,7 +1377,7 @@ export default function TenantAdminPage({
                   {settings.plan.toUpperCase()} shop.
                 </div>
                 <Link
-                  href={`/s/${slug}/billing`}
+                  href={`/${slug}/billing`}
                   className="shrink-0 rounded-lg bg-[#113C2D] px-3.5 py-1.5 font-semibold text-white hover:bg-[#0C2C21]"
                 >
                   Renew via ToyyibPay
@@ -1399,13 +1399,13 @@ export default function TenantAdminPage({
                     aria-label="Switch branch"
                     value={slug}
                     onChange={(e) =>
-                      router.push(`/s/${e.target.value}/admin`)
+                      router.push(`/${e.target.value}/admin`)
                     }
                     className="rounded-md border border-stone-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#113C2D] focus:border-[#113C2D] focus:outline-none"
                   >
                     {(state.branches ?? []).map((b) => (
                       <option key={b.slug} value={b.slug}>
-                        {b.shopName} (/s/{b.slug})
+                        {b.shopName} (/{b.slug})
                       </option>
                     ))}
                   </select>
@@ -2435,7 +2435,7 @@ export default function TenantAdminPage({
               automated reminders and AI-drafted WhatsApp promo campaigns.
             </p>
             <Link
-              href={`/s/${slug}/billing`}
+              href={`/${slug}/billing`}
               className="mt-4 inline-flex rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
             >
               Upgrade to Pro
@@ -2775,7 +2775,7 @@ export default function TenantAdminPage({
               barber rankings, and CSV/PDF commission exports.
             </p>
             <Link
-              href={`/s/${slug}/billing`}
+              href={`/${slug}/billing`}
               className="mt-4 inline-flex rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
             >
               Upgrade to Pro
@@ -3107,7 +3107,7 @@ export default function TenantAdminPage({
                                 </td>
                                 <td className="py-2 text-right">
                                   <Link
-                                    href={`/s/${b.slug}/admin`}
+                                    href={`/${b.slug}/admin`}
                                     className="font-semibold text-[#113C2D] hover:underline"
                                   >
                                     Console →
@@ -3622,7 +3622,7 @@ export default function TenantAdminPage({
                             )}
                           </div>
                           <div className="mt-0.5 font-mono text-[11px] text-stone-500">
-                            /s/{b.slug} • {b.openHours}
+                            /{b.slug} • {b.openHours}
                           </div>
                         </div>
                         <div className="text-right text-[11px] tabular-nums text-stone-500">
@@ -3657,19 +3657,19 @@ export default function TenantAdminPage({
 
                     <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-3">
                       <Link
-                        href={`/s/${b.slug}/admin`}
+                        href={`/${b.slug}/admin`}
                         className="rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
                       >
                         Open Console
                       </Link>
                       <Link
-                        href={`/s/${b.slug}`}
+                        href={`/${b.slug}`}
                         className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
                       >
                         Check-In Page
                       </Link>
                       <Link
-                        href={`/s/${b.slug}/display`}
+                        href={`/${b.slug}/display`}
                         className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
                       >
                         TV Board
@@ -3726,7 +3726,7 @@ export default function TenantAdminPage({
                         if (data.state) applyState(data.state);
                         else await refresh();
                         showToast(
-                          `Branch created! Live at /s/${data.branch?.slug ?? branchSlug}`
+                          `Branch created! Live at /${data.branch?.slug ?? branchSlug}`
                         );
                         setBranchName("");
                         setBranchSlug("");
@@ -3773,7 +3773,7 @@ export default function TenantAdminPage({
                         </label>
                         <div className="flex h-11 items-center rounded-lg border border-stone-300 bg-white px-3.5 focus-within:border-[#113C2D]">
                           <span className="shrink-0 font-mono text-xs text-stone-400">
-                            /s/
+                            barbers.com.my/
                           </span>
                           <input
                             type="text"
@@ -4030,7 +4030,7 @@ export default function TenantAdminPage({
                     tools, and Top Barber Commission Reports.
                   </p>
                   <Link
-                    href={`/s/${slug}/billing?upgrade=pro`}
+                    href={`/${slug}/billing?upgrade=pro`}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
                   >
                     Upgrade to Pro
@@ -4119,14 +4119,14 @@ export default function TenantAdminPage({
                   {(settings.plan === "trial" ||
                     settings.plan === "starter") && (
                     <Link
-                      href={`/s/${slug}/billing?upgrade=pro`}
+                      href={`/${slug}/billing?upgrade=pro`}
                       className="rounded-md bg-[#113C2D] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0C2C21]"
                     >
                       Upgrade Plan
                     </Link>
                   )}
                   <Link
-                    href={`/s/${slug}/billing`}
+                    href={`/${slug}/billing`}
                     className="text-xs font-semibold text-[#113C2D] hover:underline"
                   >
                     Billing &amp; Plan ({settings.plan.toUpperCase()} •{" "}

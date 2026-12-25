@@ -291,7 +291,7 @@ export default function TenantCustomerPage({
 
   const clearQrUrlParams = () => {
     try {
-      window.history.replaceState(null, "", `/s/${slug}`);
+      window.history.replaceState(null, "", `/${slug}`);
     } catch {
       // Ignore history errors
     }
@@ -330,7 +330,7 @@ export default function TenantCustomerPage({
       : null;
     if (wantsScrollOnly) {
       try {
-        window.history.replaceState(null, "", `/s/${slug}`);
+        window.history.replaceState(null, "", `/${slug}`);
       } catch {
         // Ignore history errors
       }
@@ -465,7 +465,7 @@ export default function TenantCustomerPage({
     setTicketHighlight(false);
     try {
       localStorage.removeItem(`barbers_ticket_${slug}`);
-      window.history.replaceState(null, "", `/s/${slug}`);
+      window.history.replaceState(null, "", `/${slug}`);
     } catch {
       // Ignore storage/history errors
     }
@@ -474,7 +474,7 @@ export default function TenantCustomerPage({
   const handleCopyTicketLink = async () => {
     if (!liveTicket) return;
     try {
-      const url = `${window.location.origin}/s/${slug}?ticket=${liveTicket.id}`;
+      const url = `${window.location.origin}/${slug}?ticket=${liveTicket.id}`;
       await navigator.clipboard.writeText(url);
       setCopiedTicket(true);
       setTimeout(() => setCopiedTicket(false), 2000);
@@ -638,7 +638,7 @@ export default function TenantCustomerPage({
         window.history.replaceState(
           null,
           "",
-          `/s/${slug}?ticket=${data.booking.id}`
+          `/${slug}?ticket=${data.booking.id}`
         );
       } catch {
         // Ignore storage/history errors
@@ -677,7 +677,7 @@ export default function TenantCustomerPage({
             "Tiada kedai gunting ditemui di",
             "இங்கே சலூன் எதுவும் இல்லை"
           )}{" "}
-          <span className="font-mono">/s/{slug}</span>.
+          <span className="font-mono">/{slug}</span>.
         </p>
         <Link
           href="/"
@@ -806,7 +806,7 @@ export default function TenantCustomerPage({
               </p>
             </div>
             <Link
-              href={`/s/${slug}/billing?upgrade=pro`}
+              href={`/${slug}/billing?upgrade=pro`}
               className="shrink-0 rounded-lg bg-[#113C2D] px-3.5 py-2 text-[11px] font-semibold text-white hover:bg-[#0C2C21]"
             >
               {t(

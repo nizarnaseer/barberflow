@@ -4,13 +4,13 @@
 
 - Website: https://barbers.com.my
 - Support Email: barbersinfosys@gmail.com
-- Live Demo Shop: https://barbers.com.my/s/crown-blade
+- Live Demo Shop: https://www.barbers.com.my/crown-blade
 - Guided Walkthrough: https://barbers.com.my/demo
 - Register a Barbershop: https://barbers.com.my/onboarding?plan=trial
 - Languages: English & Bahasa Melayu
 
 ## Key Features
-- **Dedicated Booking Link & Counter QR**: Every barbershop gets its own URL (`/s/your-shop`) for Instagram/TikTok bios, Google Maps, and printable door QR check-in.
+- **Dedicated Booking Link & Counter QR**: Every barbershop gets its own URL (`www.barbers.com.my/your-shop`) for Instagram/TikTok bios, Google Maps, and printable door QR check-in.
 - **Live Chair Status**: Real-time `Available`, `Busy` (with remaining minutes), and `Off` (outside opening hours) barber status.
 - **Advance Pre-Booking & Reminders**: Future slot booking within working hours with automatic double-booking conflict prevention and 3h / 1h / 30m + 1-month win-back reminders.
 - **Lobby Smart TV Queue Board**: Fullscreen web display showing Now Serving, Up Next, optional voice call-out (ticket number, name, barber chair), and background YouTube ambience music.

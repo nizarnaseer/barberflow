@@ -251,7 +251,7 @@ export default function OnboardingPage() {
           emailsSent: Boolean(data.emailsSent),
         });
       } else {
-        router.push(`/s/${data.shop.slug}/billing?cycle=${billingCycle}`);
+        router.push(`/${data.shop.slug}/billing?cycle=${billingCycle}`);
       }
     } catch {
       setError(
@@ -308,10 +308,10 @@ export default function OnboardingPage() {
                     {t("Customer QR Check-In:", "Daftar Masuk QR Pelanggan:")}
                   </span>{" "}
                   <Link
-                    href={`/s/${shop.slug}`}
+                    href={`/${shop.slug}`}
                     className="font-mono font-semibold text-[#113C2D] hover:underline"
                   >
-                    /s/{shop.slug}
+                    /{shop.slug}
                   </Link>
                 </div>
                 <div>
@@ -319,10 +319,10 @@ export default function OnboardingPage() {
                     {t("Operations Console (Admin):", "Konsol Operasi (Admin):")}
                   </span>{" "}
                   <Link
-                    href={`/s/${shop.slug}/admin`}
+                    href={`/${shop.slug}/admin`}
                     className="font-mono font-semibold text-[#113C2D] hover:underline"
                   >
-                    /s/{shop.slug}/admin
+                    /{shop.slug}/admin
                   </Link>
                 </div>
                 {shop.plan !== "starter" && (
@@ -331,10 +331,10 @@ export default function OnboardingPage() {
                       {t("TV Queue Board:", "Papan Giliran TV:")}
                     </span>{" "}
                     <Link
-                      href={`/s/${shop.slug}/display`}
+                      href={`/${shop.slug}/display`}
                       className="font-mono font-semibold text-[#113C2D] hover:underline"
                     >
-                      /s/{shop.slug}/display
+                      /{shop.slug}/display
                     </Link>
                   </div>
                 )}
@@ -343,10 +343,10 @@ export default function OnboardingPage() {
                     {t("Billing / Plan:", "Langganan / Pelan:")}
                   </span>{" "}
                   <Link
-                    href={`/s/${shop.slug}/billing`}
+                    href={`/${shop.slug}/billing`}
                     className="font-mono font-semibold text-[#113C2D] hover:underline"
                   >
-                    /s/{shop.slug}/billing
+                    /{shop.slug}/billing
                   </Link>
                 </div>
               </div>
@@ -384,7 +384,7 @@ export default function OnboardingPage() {
               type="button"
               onClick={() =>
                 router.push(
-                  isActive ? `/s/${shop.slug}/admin` : `/s/${shop.slug}/billing`
+                  isActive ? `/${shop.slug}/admin` : `/${shop.slug}/billing`
                 )
               }
               className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#113C2D] px-5 text-sm font-semibold text-white transition hover:bg-[#0C2C21]"
@@ -499,7 +499,7 @@ export default function OnboardingPage() {
                   </label>
                   <div className="flex h-11 items-center rounded-lg border border-stone-300 bg-white px-3.5 transition focus-within:border-[#113C2D] focus-within:ring-2 focus-within:ring-[#113C2D]/10">
                     <span className="shrink-0 font-mono text-xs text-stone-400">
-                      /s/
+                      barbers.com.my/
                     </span>
                     <input
                       type="text"
@@ -901,7 +901,7 @@ export default function OnboardingPage() {
                 {existingSlug && (
                   <div>
                     <Link
-                      href={`/s/${existingSlug}/billing?upgrade=pro`}
+                      href={`/${existingSlug}/billing?upgrade=pro`}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3.5 py-2 text-[11px] font-semibold text-white transition hover:bg-[#0C2C21]"
                     >
                       {t("Subscribe to a Package", "Langgan Pakej")}

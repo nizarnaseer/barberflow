@@ -13,6 +13,12 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  if (slug.includes(".")) {
+    return {
+      title: "Barbershop Check-In",
+      description: "Walk-in QR queue and booking on www.barbers.com.my",
+    };
+  }
   try {
     const seo = await getCachedSeo(slug);
     if (!seo) {
@@ -30,12 +36,12 @@ export async function generateMetadata({
       title,
       description,
       alternates: {
-        canonical: `https://barbers.com.my/s/${slug}`,
+        canonical: `https://www.barbers.com.my/${slug}`,
       },
       openGraph: {
         type: "website",
         locale: "en_MY",
-        url: `https://barbers.com.my/s/${slug}`,
+        url: `https://www.barbers.com.my/${slug}`,
         title,
         description,
         images: [
@@ -74,14 +80,14 @@ export default async function ShopLayout({
   let localBusinessJsonLd: Record<string, unknown> | null = null;
 
   try {
-    const seo = await getCachedSeo(slug);
+    const seo = slug.includes(".") ? null : await getCachedSeo(slug);
     if (seo) {
       localBusinessJsonLd = {
         "@context": "https://schema.org",
         "@type": "BarberShop",
         name: seo.shopName,
         description: seo.tagline,
-        url: `https://www.barbers.com.my/s/${slug}`,
+        url: `https://www.barbers.com.my/${slug}`,
         telephone: seo.phone || undefined,
         address: seo.address
           ? {

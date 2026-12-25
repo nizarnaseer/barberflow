@@ -157,10 +157,10 @@ export async function sendOnboardingEmails(params: {
     origin,
   } = params;
 
-  const checkInUrl = `${origin}/s/${slug}`;
-  const adminUrl = `${origin}/s/${slug}/admin`;
-  const displayUrl = `${origin}/s/${slug}/display`;
-  const billingUrl = `${origin}/s/${slug}/billing`;
+  const checkInUrl = `${origin}/${slug}`;
+  const adminUrl = `${origin}/${slug}/admin`;
+  const displayUrl = `${origin}/${slug}/display`;
+  const billingUrl = `${origin}/${slug}/billing`;
   const planLabel = plan === "trial" ? "7-Day Free Trial" : plan.toUpperCase();
 
   // Email 1: Welcome Message
@@ -176,7 +176,7 @@ export async function sendOnboardingEmails(params: {
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;margin:16px 0;">
         <tr>
           <td style="padding:14px 16px;font-size:13px;color:#44403C;">
-            <div style="margin-bottom:6px;"><span style="color:#78716C;">Shop Link:</span> <strong style="color:#1C1917;font-family:monospace;">/s/${slug}</strong></div>
+            <div style="margin-bottom:6px;"><span style="color:#78716C;">Shop Link:</span> <strong style="color:#1C1917;font-family:monospace;">/${slug}</strong></div>
             <div><span style="color:#78716C;">Active Plan:</span> <strong style="color:#113C2D;">${planLabel}</strong></div>
           </td>
         </tr>
@@ -386,8 +386,8 @@ export async function dispatchRenewalReminderForShop(
   const daysLeft = getDaysUntilExpiry(dueAt);
   const billingUrl =
     settings.plan === "trial"
-      ? `${origin}/s/${slug}/billing?upgrade=pro`
-      : `${origin}/s/${slug}/billing`;
+      ? `${origin}/${slug}/billing?upgrade=pro`
+      : `${origin}/${slug}/billing`;
 
   let emailSent = false;
   if (settings.email) {
@@ -490,7 +490,7 @@ export async function sendDailySummaryEmail(params: {
     eyebrow: dateLabel,
     bodyHtml,
     ctaLabel: "Open Owner Sales Console",
-    ctaUrl: `${origin}/s/${slug}/admin`,
+    ctaUrl: `${origin}/${slug}/admin`,
   });
 
   return sendSingleEmail({
@@ -551,7 +551,7 @@ export async function notifyPlatformOwnerPlanEvent(params: {
     params.eventType === "free_trial"
       ? {
           eyebrow: "New 7-Day Trial",
-          subject: `New Free Trial: ${params.shopName} (/s/${params.shopSlug})`,
+          subject: `New Free Trial: ${params.shopName} (/${params.shopSlug})`,
           title: `New 7-Day Free Trial Signup`,
           statusColor: "#047857",
         }
@@ -565,7 +565,7 @@ export async function notifyPlatformOwnerPlanEvent(params: {
         : params.eventType === "enterprise_branch"
           ? {
               eyebrow: "New Branch Added",
-              subject: `New Enterprise Branch: ${params.shopName} (/s/${params.shopSlug})`,
+              subject: `New Enterprise Branch: ${params.shopName} (/${params.shopSlug})`,
               title: `New Enterprise Branch Created`,
               statusColor: "#0369A1",
             }
@@ -589,7 +589,7 @@ export async function notifyPlatformOwnerPlanEvent(params: {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7F6F2;border:1px solid #E7E5E4;border-radius:8px;margin:14px 0;">
       <tr>
         <td style="padding:16px;font-size:13px;line-height:1.7;color:#1C1917;">
-          <div><span style="color:#78716C;">Shop:</span> <strong>${params.shopName}</strong> (<span style="font-family:monospace;">/s/${params.shopSlug}</span>)</div>
+          <div><span style="color:#78716C;">Shop:</span> <strong>${params.shopName}</strong> (<span style="font-family:monospace;">/${params.shopSlug}</span>)</div>
           <div><span style="color:#78716C;">Plan:</span> <strong style="color:${meta.statusColor};">${planUpper}</strong>${cycleLabel ? ` &middot; ${cycleLabel}` : ""}</div>
           <div><span style="color:#78716C;">Amount:</span> <strong>${amountText}</strong></div>
           ${params.ssmNumber ? `<div><span style="color:#78716C;">SSM:</span> <span style="font-family:monospace;">${params.ssmNumber}</span></div>` : ""}

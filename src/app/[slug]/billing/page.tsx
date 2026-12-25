@@ -177,7 +177,7 @@ export default function SaasBillingPage({
         window.location.href = data.checkoutUrl;
         return;
       }
-      router.push(data.redirectUrl ?? `/s/${slug}/admin`);
+      router.push(data.redirectUrl ?? `/${slug}/admin`);
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -379,7 +379,7 @@ export default function SaasBillingPage({
                 ToyyibPay payment confirmed! Your barbershop is now active.
               </span>
               <Link
-                href={`/s/${slug}/admin`}
+                href={`/${slug}/admin`}
                 className="shrink-0 font-semibold underline"
               >
                 Open Console
@@ -419,7 +419,7 @@ export default function SaasBillingPage({
               Secured by ToyyibPay (FPX &amp; DuitNow QR)
             </span>
             <Link
-              href={`/s/${slug}/admin`}
+              href={`/${slug}/admin`}
               className="text-stone-600 hover:text-stone-900"
             >
               Skip to Console (Demo)

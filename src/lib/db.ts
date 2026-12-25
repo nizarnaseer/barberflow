@@ -1061,6 +1061,38 @@ function assertShopActiveRow(
   }
 }
 
+const RESERVED_SHOP_SLUGS = new Set([
+  "admin",
+  "api",
+  "demo",
+  "onboarding",
+  "privacy",
+  "terms",
+  "s",
+  "brand",
+  "icon",
+  "apple-icon",
+  "favicon",
+  "robots",
+  "sitemap",
+  "manifest",
+  "login",
+  "signup",
+  "register",
+  "pricing",
+  "support",
+  "help",
+  "about",
+  "contact",
+  "blog",
+  "app",
+  "dashboard",
+  "billing",
+  "display",
+  "static",
+  "_next",
+]);
+
 export async function createShop(input: {
   shopName: string;
   slug: string;
@@ -1092,13 +1124,18 @@ export async function createShop(input: {
   if (!cleanSlug || cleanSlug.length < 2) {
     throw new Error("Shop URL slug must be at least 2 characters.");
   }
+  if (RESERVED_SHOP_SLUGS.has(cleanSlug)) {
+    throw new Error(
+      `The URL "/${cleanSlug}" is reserved. Please choose another shop URL.`
+    );
+  }
 
   const existing = await db.execute({
     sql: "SELECT id FROM shops WHERE slug = ?",
     args: [cleanSlug],
   });
   if (existing.rows.length > 0) {
-    throw new Error(`The URL "/s/${cleanSlug}" is already taken. Try another.`);
+    throw new Error(`The URL "/${cleanSlug}" is already taken. Try another.`);
   }
 
   const defaultDur = Math.max(
@@ -1152,7 +1189,7 @@ export async function createShop(input: {
         }
       } else {
         throw new ShopRegistrationError(
-          `SSM ${rawSsm} is already registered (/s/${firstSlug}). Please subscribe or upgrade on your existing account, or choose Enterprise for up to 5 branches.`,
+          `SSM ${rawSsm} is already registered (/${firstSlug}). Please subscribe or upgrade on your existing account, or choose Enterprise for up to 5 branches.`,
           {
             status: 409,
             code: "SSM_ALREADY_REGISTERED",
@@ -1340,12 +1377,17 @@ export async function createEnterpriseBranch(
   if (!cleanSlug || cleanSlug.length < 2) {
     throw new Error("Branch URL slug must be at least 2 characters.");
   }
+  if (RESERVED_SHOP_SLUGS.has(cleanSlug)) {
+    throw new Error(
+      `The URL "/${cleanSlug}" is reserved. Please choose another shop URL.`
+    );
+  }
   const slugCheck = await db.execute({
     sql: "SELECT id FROM shops WHERE slug = ?",
     args: [cleanSlug],
   });
   if (slugCheck.rows.length > 0) {
-    throw new Error(`The URL "/s/${cleanSlug}" is already taken. Try another.`);
+    throw new Error(`The URL "/${cleanSlug}" is already taken. Try another.`);
   }
 
   const openTime = (input.openTime?.trim() || String(parentRow.open_time ?? "10:00"));

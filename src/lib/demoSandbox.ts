@@ -1618,7 +1618,7 @@ export async function handleDemoApiRequest(
         {
           ok: true,
           method: "toyyibpay",
-          redirectUrl: `/s/${DEMO_SHOP_SLUG}/admin`,
+          redirectUrl: `/${DEMO_SHOP_SLUG}/admin`,
           demo: true,
         },
         200

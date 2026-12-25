@@ -36,7 +36,7 @@ export function TopNav({
 }: TopNavProps) {
   const pathname = usePathname();
   const { t } = useLanguage();
-  const base = `/s/${slug}`;
+  const base = `/${slug}`;
 
   const navItems = [
     {

@@ -829,7 +829,7 @@ export default function TenantDisplayPage({
                 : `Please activate or renew your ${state.settings.shopName} subscription to continue displaying the live TV Queue Board.`}
             </p>
             <Link
-              href={`/s/${slug}/billing?upgrade=pro`}
+              href={`/${slug}/billing?upgrade=pro`}
               className="mt-5 inline-flex rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
             >
               Subscribe / Renew Package
@@ -862,7 +862,7 @@ export default function TenantDisplayPage({
               unlock the Lobby TV Queue Board &amp; YouTube Ambience player.
             </p>
             <Link
-              href={`/s/${slug}/billing`}
+              href={`/${slug}/billing`}
               className="mt-5 inline-flex rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
             >
               Upgrade to Pro
@@ -877,7 +877,7 @@ export default function TenantDisplayPage({
   const onDuty = barbers.filter(
     (b) => b.isOnDuty && b.dutyStatus !== "on_leave"
   );
-  const qrUrl = `${origin}/s/${slug}?qr=1#book-now`;
+  const qrUrl = `${origin}/${slug}?qr=1#book-now`;
   const isShopOpen = isWithinWorkingHours(settings.openTime, settings.closeTime);
   const activeServicesList = (services ?? []).filter((s) => s.isActive);
   const totalSlides = Math.max(1, Math.ceil(activeServicesList.length / 3));
@@ -1149,7 +1149,7 @@ export default function TenantDisplayPage({
                   )}
                 </p>
                 <Link
-                  href={`/s/${slug}?scroll=book`}
+                  href={`/${slug}?scroll=book`}
                   className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
                 >
                   {t(
@@ -1263,7 +1263,7 @@ export default function TenantDisplayPage({
               </p>
             </div>
             <Link
-              href={`/s/${slug}?scroll=book`}
+              href={`/${slug}?scroll=book`}
               className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#113C2D] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] sm:w-auto"
             >
               {t("Check In Now", "Daftar Masuk Sekarang", "இப்போது பதிவு செய்யவும்")}

@@ -68,7 +68,7 @@ const SLIDES: DemoSlide[] = [
       "Outside working hours, barbers automatically show Off",
       "Works smoothly on iPhone, Android, iPad, and desktop",
     ],
-    liveHref: "/s/crown-blade",
+    liveHref: "/crown-blade",
     liveLabel: "Try Live Check-In",
   },
   {
@@ -86,7 +86,7 @@ const SLIDES: DemoSlide[] = [
       "Advance Pre-Booking with conflict protection & 3h, 1h & 30m reminders",
       "AI Style note attaches directly to the barber's Floor card",
     ],
-    liveHref: "/s/crown-blade#book-now",
+    liveHref: "/crown-blade#book-now",
     liveLabel: "Try 3-Step Booking",
   },
   {
@@ -104,7 +104,7 @@ const SLIDES: DemoSlide[] = [
       "Optional voice call-out announces queue number, customer name & barber",
       "Staff can search & queue songs from the Console — auto-plays next track",
     ],
-    liveHref: "/s/crown-blade/display",
+    liveHref: "/crown-blade/display",
     liveLabel: "Open Live TV Board",
   },
   {
@@ -122,7 +122,7 @@ const SLIDES: DemoSlide[] = [
       "Instant Cash vs DuitNow QR revenue tracking — 0% commission taken",
       "1-Month Inactive & AI-drafted WhatsApp promo messages",
     ],
-    liveHref: "/s/crown-blade/admin",
+    liveHref: "/crown-blade/admin",
     liveLabel: "Open Console (PIN: 1234)",
   },
   {
@@ -140,7 +140,7 @@ const SLIDES: DemoSlide[] = [
       "Ranks #1 Top Barber, #2 Second Barber, #3 Third Barber automatically",
       "Adjustable Commission % with instant Barber Payout & Shop Net",
     ],
-    liveHref: "/s/crown-blade/admin",
+    liveHref: "/crown-blade/admin",
     liveLabel: "View Owner Reports (PIN: 0000)",
   },
   {
@@ -485,21 +485,21 @@ export default function PublicServiceDemoPage() {
         {/* Quick Live Sandbox Links */}
         <div className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-4">
           <Link
-            href="/s/crown-blade"
+            href="/crown-blade"
             className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs font-semibold text-stone-900 transition hover:border-[#113C2D]"
           >
             <QrCode className="h-4 w-4 text-[#113C2D]" />
             Crown &amp; Blade Check-In
           </Link>
           <Link
-            href="/s/crown-blade/display"
+            href="/crown-blade/display"
             className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs font-semibold text-stone-900 transition hover:border-[#113C2D]"
           >
             <Monitor className="h-4 w-4 text-[#113C2D]" />
             Lobby TV Queue Board
           </Link>
           <Link
-            href="/s/crown-blade/admin"
+            href="/crown-blade/admin"
             className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs font-semibold text-stone-900 transition hover:border-[#113C2D]"
           >
             <SlidersHorizontal className="h-4 w-4 text-[#113C2D]" />

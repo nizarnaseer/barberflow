@@ -126,7 +126,7 @@ export async function POST(
       return NextResponse.json({
         ok: true,
         method: "toyyibpay",
-        redirectUrl: `/s/${slug}/admin`,
+        redirectUrl: `/${slug}/admin`,
         demo: true,
       });
     }
@@ -173,7 +173,7 @@ export async function POST(
         billPriceSetting: "1",
         billPayorInfo: "1",
         billAmount: String(amountCents),
-        billReturnUrl: `${origin}/s/${slug}/billing?plan=${effectivePlan}&cycle=${billingCycle}`,
+        billReturnUrl: `${origin}/${slug}/billing?plan=${effectivePlan}&cycle=${billingCycle}`,
         billCallbackUrl: `${origin}/api/toyyibpay/callback`,
         billExternalReferenceNo: `${slug}__${effectivePlan}__${billingCycle}__${Date.now()}`,
         billTo: (state.settings.ownerName || state.settings.shopName).slice(0, 100),
@@ -232,7 +232,7 @@ export async function POST(
     return NextResponse.json({
       ok: true,
       method: "toyyibpay",
-      redirectUrl: `/s/${slug}/admin`,
+      redirectUrl: `/${slug}/admin`,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Billing failed.";
