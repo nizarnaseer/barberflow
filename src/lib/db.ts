@@ -63,7 +63,7 @@ function getClient(): Client {
   return globalForDb.__libsqlClient;
 }
 
-const SCHEMA_VERSION = "2026-12-26-v9";
+const SCHEMA_VERSION = "2026-12-26-v10";
 
 async function getDb(): Promise<Client> {
   const client = getClient();
@@ -285,6 +285,7 @@ async function initSchema(db: Client): Promise<void> {
     ["youtube_url", "TEXT NOT NULL DEFAULT 'https://www.youtube.com/watch?v=Dx5qFachd3A'"],
     ["trial_ends_at", "INTEGER"],
     ["voice_callout_enabled", "INTEGER NOT NULL DEFAULT 0"],
+    ["voice_callout_voice", "TEXT NOT NULL DEFAULT ''"],
     ["next_billing_at", "INTEGER"],
     ["renewal_reminded_at", "INTEGER"],
     ["upsell_enabled", "INTEGER NOT NULL DEFAULT 0"],
@@ -786,7 +787,7 @@ async function getShopRowMetaBySlug(
                  open_hours, open_time, close_time, plan, subscription_status,
                  trial_ends_at, next_billing_at, renewal_reminded_at,
                  admin_pin, owner_pin, grace_period_min, deposit_amount,
-                 voice_callout_enabled, upsell_enabled,
+                 voice_callout_enabled, voice_callout_voice, upsell_enabled,
                  daily_summary_enabled, daily_summary_sent_date,
                  loyalty_enabled, loyalty_stamps_required,
                  loyalty_reward_label, loyalty_discount_amount,
@@ -1448,6 +1449,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
     gracePeriodMin: Number(shopRow.grace_period_min ?? 15),
     depositAmount: Number(shopRow.deposit_amount ?? 0),
     voiceCalloutEnabled: Boolean(shopRow.voice_callout_enabled ?? 0),
+    voiceCalloutVoice: String(shopRow.voice_callout_voice ?? ""),
     upsellEnabled: Boolean(shopRow.upsell_enabled ?? 0),
     dailySummaryEnabled: Boolean(shopRow.daily_summary_enabled ?? 0),
     dailySummarySentDate: shopRow.daily_summary_sent_date
@@ -2672,6 +2674,12 @@ export async function updateShopSettings(
   }
   if (isPro && input.voiceCalloutEnabled !== undefined) {
     updates.push(["voice_callout_enabled", input.voiceCalloutEnabled ? 1 : 0]);
+  }
+  if (isPro && input.voiceCalloutVoice !== undefined) {
+    updates.push([
+      "voice_callout_voice",
+      String(input.voiceCalloutVoice).trim().slice(0, 160),
+    ]);
   }
   if (isPro && input.upsellEnabled !== undefined) {
     updates.push(["upsell_enabled", input.upsellEnabled ? 1 : 0]);

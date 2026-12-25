@@ -27,6 +27,7 @@ export interface ShopSettings {
   gracePeriodMin: number;
   depositAmount: number;
   voiceCalloutEnabled: boolean;
+  voiceCalloutVoice: string;
   upsellEnabled: boolean;
   dailySummaryEnabled: boolean;
   dailySummarySentDate?: string | null;

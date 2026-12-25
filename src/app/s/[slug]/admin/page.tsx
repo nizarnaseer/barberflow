@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -37,9 +37,18 @@ import {
   Copy,
   Mail,
   HelpCircle,
+  Volume2,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import { compressImageFile } from "@/lib/imageCompress";
+import {
+  TV_VOICE_STORAGE_KEY,
+  buildCalloutPhrase,
+  formatVoiceLabel,
+  getCuratedVoices,
+  pickBestVoice,
+  playDingDongBell,
+} from "@/lib/voiceCallout";
 import {
   getDaysUntilExpiry,
   getMaxBarbers,
@@ -186,6 +195,62 @@ export default function TenantAdminPage({
   const [adminPinInput, setAdminPinInput] = useState<string | null>(null);
   const [ownerPinInput, setOwnerPinInput] = useState<string | null>(null);
   const [voiceCalloutInput, setVoiceCalloutInput] = useState<boolean | null>(null);
+  const [voiceChoiceInput, setVoiceChoiceInput] = useState<string | null>(null);
+  const [availableVoices, setAvailableVoices] = useState<
+    SpeechSynthesisVoice[]
+  >([]);
+  const [testingVoiceStep, setTestingVoiceStep] = useState<
+    null | "call_1" | "wait" | "call_2"
+  >(null);
+  const testAudioCtxRef = useRef<AudioContext | null>(null);
+  const testTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const testGenRef = useRef(0);
+
+  const stopVoiceTest = useCallback(() => {
+    testGenRef.current += 1;
+    for (const timer of testTimersRef.current) {
+      clearTimeout(timer);
+    }
+    testTimersRef.current = [];
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore speech errors
+      }
+    }
+    setTestingVoiceStep(null);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const synth = window.speechSynthesis;
+    const loadVoices = () => {
+      setAvailableVoices(getCuratedVoices(synth.getVoices()));
+    };
+    loadVoices();
+    const onVoicesChanged = () => loadVoices();
+    if (typeof synth.addEventListener === "function") {
+      synth.addEventListener("voiceschanged", onVoicesChanged);
+    } else {
+      synth.onvoiceschanged = onVoicesChanged;
+    }
+    return () => {
+      if (typeof synth.removeEventListener === "function") {
+        synth.removeEventListener("voiceschanged", onVoicesChanged);
+      } else if (synth.onvoiceschanged === onVoicesChanged) {
+        synth.onvoiceschanged = null;
+      }
+      stopVoiceTest();
+      if (
+        testAudioCtxRef.current &&
+        testAudioCtxRef.current.state !== "closed"
+      ) {
+        void testAudioCtxRef.current.close().catch(() => {});
+        testAudioCtxRef.current = null;
+      }
+    };
+  }, [stopVoiceTest]);
   const [youtubeUrlInput, setYoutubeUrlInput] = useState<string | null>(null);
   const [ytQuery, setYtQuery] = useState("");
   const [ytSearching, setYtSearching] = useState(false);
@@ -814,6 +879,8 @@ export default function TenantAdminPage({
         ),
         voiceCalloutEnabled:
           voiceCalloutInput ?? state.settings.voiceCalloutEnabled,
+        voiceCalloutVoice:
+          voiceChoiceInput ?? state.settings.voiceCalloutVoice ?? "",
         ...(adminPinInput ? { adminPin: adminPinInput } : {}),
         ...(ownerPinInput ? { ownerPin: ownerPinInput } : {}),
       }),
@@ -827,6 +894,99 @@ export default function TenantAdminPage({
       if (data.state) applyState(data.state);
       else await refresh();
     }
+  };
+
+  const handleTestVoice = () => {
+    if (testingVoiceStep !== null) {
+      stopVoiceTest();
+      return;
+    }
+    if (typeof window === "undefined") return;
+
+    testGenRef.current += 1;
+    const gen = testGenRef.current;
+
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    let ctx: AudioContext | null = null;
+    if (AudioCtx) {
+      try {
+        if (
+          !testAudioCtxRef.current ||
+          testAudioCtxRef.current.state === "closed"
+        ) {
+          testAudioCtxRef.current = new AudioCtx();
+        }
+        if (testAudioCtxRef.current.state === "suspended") {
+          void testAudioCtxRef.current.resume().catch(() => {});
+        }
+        ctx = testAudioCtxRef.current;
+      } catch {
+        ctx = null;
+      }
+    }
+
+    const sampleBarber =
+      state?.barbers.find((b) => b.isOnDuty)?.name ||
+      state?.barbers[0]?.name ||
+      "Aiman";
+    const chosenVoiceName =
+      voiceChoiceInput ?? state?.settings.voiceCalloutVoice ?? "";
+    const phrase = buildCalloutPhrase("A01", "Nizar", sampleBarber);
+
+    const schedule = (fn: () => void, ms: number) => {
+      const t = setTimeout(() => {
+        if (gen !== testGenRef.current) return;
+        fn();
+      }, ms);
+      testTimersRef.current.push(t);
+    };
+
+    const runRound = (round: 1 | 2) => {
+      if (gen !== testGenRef.current) return;
+      setTestingVoiceStep(round === 1 ? "call_1" : "call_2");
+      const chimeLeadMs = ctx ? playDingDongBell(ctx) : 1000;
+
+      let roundDone = false;
+      const finishRound = () => {
+        if (roundDone || gen !== testGenRef.current) return;
+        roundDone = true;
+        if (round === 1) {
+          setTestingVoiceStep("wait");
+          schedule(() => runRound(2), 5_000);
+        } else {
+          setTestingVoiceStep(null);
+        }
+      };
+
+      schedule(() => {
+        if (!("speechSynthesis" in window)) {
+          finishRound();
+          return;
+        }
+        try {
+          const synth = window.speechSynthesis;
+          synth.cancel();
+          const voice = pickBestVoice(synth.getVoices(), chosenVoiceName);
+          const utterance = new SpeechSynthesisUtterance(phrase);
+          if (voice) utterance.voice = voice;
+          utterance.lang = voice?.lang || "en-GB";
+          utterance.rate = 0.92;
+          utterance.pitch = 1.0;
+          utterance.volume = 1.0;
+          utterance.onend = finishRound;
+          utterance.onerror = finishRound;
+          synth.speak(utterance);
+          schedule(finishRound, 9_000);
+        } catch {
+          finishRound();
+        }
+      }, chimeLeadMs);
+    };
+
+    runRound(1);
   };
 
   const handleDuitnowUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -3950,41 +4110,107 @@ export default function TenantAdminPage({
               </div>
 
               {hasProFeatures(settings.plan, settings.trialEndsAt) && (
-                <div className="flex items-center justify-between gap-4 rounded-lg border border-stone-200 bg-stone-50 p-3.5">
-                  <div>
-                    <div className="text-xs font-semibold text-stone-900">
-                      TV Queue Board Voice Call-Out
+                <div className="space-y-3 rounded-lg border border-stone-200 bg-stone-50 p-3.5">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-xs font-semibold text-stone-900">
+                        TV Queue Board Voice Call-Out
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-stone-500">
+                        Plays a ding-dong chime and calls out ticket number,
+                        customer name, and chair twice (5 seconds apart) on the
+                        TV Queue Board.
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-stone-500">
-                      Announces queue number, customer name, and barber chair
-                      aloud on the TV Queue Board alongside the call chime.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={
-                      voiceCalloutInput ?? settings.voiceCalloutEnabled
-                    }
-                    onClick={() =>
-                      setVoiceCalloutInput(
-                        !(voiceCalloutInput ?? settings.voiceCalloutEnabled)
-                      )
-                    }
-                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                      (voiceCalloutInput ?? settings.voiceCalloutEnabled)
-                        ? "bg-[#113C2D]"
-                        : "bg-stone-300"
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={
+                        voiceCalloutInput ?? settings.voiceCalloutEnabled
+                      }
+                      onClick={() =>
+                        setVoiceCalloutInput(
+                          !(voiceCalloutInput ?? settings.voiceCalloutEnabled)
+                        )
+                      }
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
                         (voiceCalloutInput ?? settings.voiceCalloutEnabled)
-                          ? "translate-x-6"
-                          : "translate-x-1"
+                          ? "bg-[#113C2D]"
+                          : "bg-stone-300"
                       }`}
-                    />
-                  </button>
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                          (voiceCalloutInput ?? settings.voiceCalloutEnabled)
+                            ? "translate-x-6"
+                            : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {(voiceCalloutInput ?? settings.voiceCalloutEnabled) && (
+                    <div className="flex flex-col gap-2.5 border-t border-stone-200/80 pt-3 sm:flex-row sm:items-end sm:justify-between">
+                      <div className="flex-1">
+                        <label className="mb-1 block text-[11px] font-medium text-stone-600">
+                          Choose Calling Voice
+                        </label>
+                        {availableVoices.length > 0 ? (
+                          <select
+                            value={
+                              voiceChoiceInput ??
+                              settings.voiceCalloutVoice ??
+                              availableVoices[0]?.name ??
+                              ""
+                            }
+                            onChange={(e) => {
+                              const nextName = e.target.value;
+                              setVoiceChoiceInput(nextName);
+                              try {
+                                window.localStorage.setItem(
+                                  TV_VOICE_STORAGE_KEY,
+                                  nextName
+                                );
+                              } catch {
+                                // Ignore storage errors
+                              }
+                            }}
+                            aria-label="Choose calling voice"
+                            className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-800 focus:border-[#113C2D] focus:outline-none"
+                          >
+                            {availableVoices.map((v) => (
+                              <option key={v.voiceURI} value={v.name}>
+                                {formatVoiceLabel(v)}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <div className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-500">
+                            Automatic natural browser voice
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleTestVoice}
+                        className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
+                          testingVoiceStep !== null
+                            ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                            : "border-stone-300 bg-white text-stone-800 hover:border-[#113C2D]/40 hover:text-[#113C2D]"
+                        }`}
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                        {testingVoiceStep === "call_1"
+                          ? "Calling (1/2) — Stop"
+                          : testingVoiceStep === "wait"
+                            ? "Next call in 5s — Stop"
+                            : testingVoiceStep === "call_2"
+                              ? "Calling (2/2) — Stop"
+                              : "Test Voice"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 

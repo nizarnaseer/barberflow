@@ -20,6 +20,12 @@ import { getShopBlockReason, hasProFeatures } from "@/lib/plans";
 import { TopNav } from "@/components/TopNav";
 import { extractYouTubeVideoId } from "@/lib/youtube";
 import { isWithinWorkingHours } from "@/lib/hours";
+import {
+  TV_VOICE_STORAGE_KEY,
+  buildCalloutPhrase,
+  pickBestVoice,
+  playDingDongBell,
+} from "@/lib/voiceCallout";
 import type { Booking } from "@/lib/types";
 
 interface YTPlayer {
@@ -30,103 +36,6 @@ interface YTPlayer {
   getVolume?: () => number;
   setVolume?: (volume: number) => void;
   destroy: () => void;
-}
-
-const TV_VOICE_STORAGE_KEY = "barbers_tv_voice_uri";
-
-const ROBOTIC_VOICE_PATTERNS =
-  /albert|bad news|bahh|bells|boing|bubbles|cellos|fred|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak|eloquence|reed|sandy|shelley|eddy|flo|grandma|grandpa|rocko/i;
-
-function scoreVoice(v: SpeechSynthesisVoice): number {
-  const name = v.name.toLowerCase();
-  const lang = v.lang.toLowerCase();
-  const isEn = lang.startsWith("en");
-  const isMs = lang.startsWith("ms");
-
-  if ((!isEn && !isMs) || ROBOTIC_VOICE_PATTERNS.test(name)) {
-    return -1000;
-  }
-
-  let score = isEn ? 20 : 10;
-
-  if (
-    isEn &&
-    (name.includes("online (natural)") || name.includes("neural"))
-  ) {
-    score += 120;
-    if (/aria|jenny|sonia|libby|ava|andrew|brian|emma/.test(name)) {
-      score += 10;
-    }
-  } else if (name.includes("google uk english female")) {
-    score += 110;
-  } else if (name.includes("google us english")) {
-    score += 105;
-  } else if (name.includes("google uk english male")) {
-    score += 100;
-  } else if (
-    isEn &&
-    (name.includes("premium") ||
-      name.includes("enhanced") ||
-      name.includes("siri"))
-  ) {
-    score += 95;
-  } else if (
-    /samantha|serena|daniel|karen|moira|tessa|allison|alex|victoria|martha|arthur/.test(
-      name
-    )
-  ) {
-    score += 80;
-  }
-
-  if (isEn && !v.localService) {
-    score += 45;
-  }
-
-  if (name.includes("compact")) {
-    score -= 30;
-  }
-
-  return score;
-}
-
-function getCuratedVoices(
-  voices: SpeechSynthesisVoice[]
-): SpeechSynthesisVoice[] {
-  const seen = new Set<string>();
-  return voices
-    .filter((v) => {
-      if (scoreVoice(v) < 0 || seen.has(v.voiceURI)) return false;
-      seen.add(v.voiceURI);
-      return true;
-    })
-    .sort((a, b) => scoreVoice(b) - scoreVoice(a))
-    .slice(0, 12);
-}
-
-function pickBestVoice(
-  voices: SpeechSynthesisVoice[],
-  preferredURI: string
-): SpeechSynthesisVoice | null {
-  if (preferredURI) {
-    const exact = voices.find((v) => v.voiceURI === preferredURI);
-    if (exact) return exact;
-  }
-  const curated = getCuratedVoices(voices);
-  const englishFirst = curated.find((v) =>
-    v.lang.toLowerCase().startsWith("en")
-  );
-  return englishFirst ?? curated[0] ?? null;
-}
-
-function formatSpokenTicket(ticketCode: string): string {
-  const trimmed = ticketCode.trim().toUpperCase();
-  const match = trimmed.match(/^([A-Z]+)(\d+)$/);
-  if (!match) return trimmed.split("").join(" ");
-  const [, letters, digits] = match;
-  if (digits.startsWith("0") && digits.length === 2) {
-    return `${letters}, zero ${digits[1]}`;
-  }
-  return `${letters} ${parseInt(digits, 10)}`;
 }
 
 declare global {
@@ -158,10 +67,6 @@ export default function TenantDisplayPage({
   const [origin, setOrigin] = useState("https://www.barbers.com.my");
   const [muted, setMuted] = useState(true);
   const [voiceMuted, setVoiceMuted] = useState(false);
-  const [availableVoices, setAvailableVoices] = useState<
-    SpeechSynthesisVoice[]
-  >([]);
-  const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>("");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [clockText, setClockText] = useState("");
   const [dateText, setDateText] = useState("");
@@ -178,7 +83,7 @@ export default function TenantDisplayPage({
   const audioUnlockedRef = useRef(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const mutedRef = useRef(muted);
-  const selectedVoiceURIRef = useRef("");
+  const preferredVoiceRef = useRef("");
   const duckFadeTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const duckRestoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
@@ -186,6 +91,7 @@ export default function TenantDisplayPage({
   const duckSafetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chimeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const speechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const repeatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const preDuckVolumeRef = useRef<number | null>(null);
   const announcementGenRef = useRef(0);
 
@@ -194,40 +100,36 @@ export default function TenantDisplayPage({
   }, [muted]);
 
   useEffect(() => {
-    selectedVoiceURIRef.current = selectedVoiceURI;
-  }, [selectedVoiceURI]);
+    const fromSettings = state?.settings.voiceCalloutVoice?.trim() ?? "";
+    if (fromSettings) {
+      preferredVoiceRef.current = fromSettings;
+      return;
+    }
+    try {
+      const saved = window.localStorage.getItem(TV_VOICE_STORAGE_KEY) ?? "";
+      preferredVoiceRef.current = saved;
+    } catch {
+      preferredVoiceRef.current = "";
+    }
+  }, [state?.settings.voiceCalloutVoice]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    queueMicrotask(() => {
-      try {
-        const savedVoice = window.localStorage.getItem(TV_VOICE_STORAGE_KEY);
-        if (savedVoice) {
-          setSelectedVoiceURI(savedVoice);
-          selectedVoiceURIRef.current = savedVoice;
-        }
-      } catch {
-        // Ignore storage errors
-      }
-    });
-
-    if (!("speechSynthesis" in window)) return;
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    // Warm up voices list so Chrome loads natural/Google voices before the first call-out
     const synth = window.speechSynthesis;
-    const loadVoices = () => {
-      const curated = getCuratedVoices(synth.getVoices());
-      setAvailableVoices(curated);
+    const warmUp = () => {
+      void synth.getVoices();
     };
-    loadVoices();
-    const handleVoicesChanged = () => loadVoices();
+    warmUp();
     if (typeof synth.addEventListener === "function") {
-      synth.addEventListener("voiceschanged", handleVoicesChanged);
+      synth.addEventListener("voiceschanged", warmUp);
     } else {
-      synth.onvoiceschanged = handleVoicesChanged;
+      synth.onvoiceschanged = warmUp;
     }
     return () => {
       if (typeof synth.removeEventListener === "function") {
-        synth.removeEventListener("voiceschanged", handleVoicesChanged);
-      } else if (synth.onvoiceschanged === handleVoicesChanged) {
+        synth.removeEventListener("voiceschanged", warmUp);
+      } else if (synth.onvoiceschanged === warmUp) {
         synth.onvoiceschanged = null;
       }
     };
@@ -386,55 +288,10 @@ export default function TenantDisplayPage({
     try {
       const ctx = getOrCreateAudioContext();
       if (!ctx) return 1000;
-      const now = ctx.currentTime;
-
-      const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.setValueAtTime(-16, now);
-      compressor.knee.setValueAtTime(12, now);
-      compressor.ratio.setValueAtTime(4, now);
-      compressor.attack.setValueAtTime(0.005, now);
-      compressor.release.setValueAtTime(0.18, now);
-
-      const master = ctx.createGain();
-      master.gain.setValueAtTime(0.9, now);
-      compressor.connect(master);
-      master.connect(ctx.destination);
-
-      const strikeBell = (
-        baseFreq: number,
-        startOffset: number,
-        decaySec: number
-      ) => {
-        const partials: { ratio: number; gain: number }[] = [
-          { ratio: 1, gain: 0.3 },
-          { ratio: 2, gain: 0.1 },
-          { ratio: 3, gain: 0.035 },
-        ];
-        for (const p of partials) {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(baseFreq * p.ratio, now + startOffset);
-          gain.gain.setValueAtTime(0.0001, now + startOffset);
-          gain.gain.linearRampToValueAtTime(p.gain, now + startOffset + 0.008);
-          gain.gain.exponentialRampToValueAtTime(
-            0.0001,
-            now + startOffset + decaySec
-          );
-          osc.connect(gain);
-          gain.connect(compressor);
-          osc.start(now + startOffset);
-          osc.stop(now + startOffset + decaySec + 0.05);
-        }
-      };
-
-      // Warm concierge / airport two-tone "Ding-Dong" (E5 -> C5)
-      strikeBell(659.25, 0.01, 0.95);
-      strikeBell(523.25, 0.38, 1.25);
+      return playDingDongBell(ctx);
     } catch {
-      // AudioContext blocked or unavailable
+      return 1000;
     }
-    return 1000;
   }, [getOrCreateAudioContext]);
 
   const announceCallouts = useCallback(
@@ -452,6 +309,10 @@ export default function TenantDisplayPage({
         clearTimeout(speechTimerRef.current);
         speechTimerRef.current = null;
       }
+      if (repeatTimerRef.current) {
+        clearTimeout(repeatTimerRef.current);
+        repeatTimerRef.current = null;
+      }
 
       const didDuck = duckMusicForAnnouncement();
       const preChimeDelayMs = didDuck ? 340 : 0;
@@ -459,18 +320,34 @@ export default function TenantDisplayPage({
       // Safety fallback: guarantee music volume restores even if speech onend never fires
       duckSafetyTimerRef.current = setTimeout(() => {
         restoreMusicAfterAnnouncement(gen);
-      }, 12_000);
+      }, 25_000);
 
-      chimeTimerRef.current = setTimeout(() => {
-        chimeTimerRef.current = null;
+      const runRound = (round: 1 | 2) => {
         if (gen !== announcementGenRef.current) return;
 
         const chimeLeadMs = playCallChime();
+        let roundDone = false;
+        const finishRound = () => {
+          if (roundDone || gen !== announcementGenRef.current) return;
+          roundDone = true;
+          if (repeatTimerRef.current) {
+            clearTimeout(repeatTimerRef.current);
+            repeatTimerRef.current = null;
+          }
+          if (round === 1) {
+            repeatTimerRef.current = setTimeout(() => {
+              repeatTimerRef.current = null;
+              runRound(2);
+            }, 5_000);
+          } else {
+            restoreMusicAfterAnnouncement(gen);
+          }
+        };
 
         if (!speakVoice) {
           speechTimerRef.current = setTimeout(() => {
             speechTimerRef.current = null;
-            restoreMusicAfterAnnouncement(gen);
+            finishRound();
           }, 1_200);
           return;
         }
@@ -479,7 +356,7 @@ export default function TenantDisplayPage({
           speechTimerRef.current = null;
           if (gen !== announcementGenRef.current) return;
           if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-            restoreMusicAfterAnnouncement(gen);
+            finishRound();
             return;
           }
 
@@ -488,19 +365,15 @@ export default function TenantDisplayPage({
             synth.cancel();
             const chosenVoice = pickBestVoice(
               synth.getVoices(),
-              selectedVoiceURIRef.current
+              preferredVoiceRef.current
             );
 
             jobs.forEach((job, idx) => {
-              const spokenTicket = formatSpokenTicket(job.ticketCode);
-              const hasBarber =
-                job.barberName &&
-                job.barberName !== "Any Barber" &&
-                job.barberName !== "Unassigned";
-              const phrase = hasBarber
-                ? `Queue number ${spokenTicket}, ${job.customerName}. Please proceed to ${job.barberName}'s chair.`
-                : `Queue number ${spokenTicket}, ${job.customerName}. Please proceed to the barber chair.`;
-
+              const phrase = buildCalloutPhrase(
+                job.ticketCode,
+                job.customerName,
+                job.barberName
+              );
               const utterance = new SpeechSynthesisUtterance(phrase);
               if (chosenVoice) {
                 utterance.voice = chosenVoice;
@@ -511,15 +384,23 @@ export default function TenantDisplayPage({
               utterance.volume = 1.0;
 
               if (idx === jobs.length - 1) {
-                utterance.onend = () => restoreMusicAfterAnnouncement(gen);
-                utterance.onerror = () => restoreMusicAfterAnnouncement(gen);
+                utterance.onend = finishRound;
+                utterance.onerror = finishRound;
               }
               synth.speak(utterance);
             });
+
+            // Per-round safety fallback in case a browser drops onend
+            repeatTimerRef.current = setTimeout(finishRound, 9_000);
           } catch {
-            restoreMusicAfterAnnouncement(gen);
+            finishRound();
           }
         }, chimeLeadMs);
+      };
+
+      chimeTimerRef.current = setTimeout(() => {
+        chimeTimerRef.current = null;
+        runRound(1);
       }, preChimeDelayMs);
     },
     [duckMusicForAnnouncement, playCallChime, restoreMusicAfterAnnouncement]
@@ -544,7 +425,7 @@ export default function TenantDisplayPage({
       if (callTimerRef.current) clearTimeout(callTimerRef.current);
       callTimerRef.current = setTimeout(() => {
         setCalledJob((curr) => (curr?.id === latestCalled.id ? null : curr));
-      }, 9_000);
+      }, 15_000);
 
       if (!voiceMuted) {
         announceCallouts(
@@ -554,42 +435,6 @@ export default function TenantDisplayPage({
       }
     }
   }, [state, voiceMuted, announceCallouts]);
-
-  const handleTestVoice = useCallback(() => {
-    unlockBrowserAudio();
-    const firstBarberName =
-      state?.barbers.find((b) => b.isOnDuty)?.name ||
-      state?.barbers[0]?.name ||
-      "Aiman";
-    const sampleJob: Booking = {
-      id: -1,
-      shopId: state?.settings.id ?? 0,
-      ticketCode: "A01",
-      customerName: "Nizar",
-      customerPhone: "",
-      marketingOptIn: false,
-      barberId: null,
-      barberName: firstBarberName,
-      serviceIds: [],
-      serviceNames: "Classic Haircut",
-      totalDurationMin: 30,
-      totalPrice: 0,
-      bookingType: "walk_in",
-      scheduledAt: null,
-      depositRef: "",
-      styleNote: "",
-      loyaltyRewardApplied: false,
-      loyaltyDiscountAmount: 0,
-      status: "in_progress",
-      paymentStatus: "unpaid",
-      paymentMethod: "",
-      createdAt: 0,
-      startedAt: null,
-      estimatedEndAt: null,
-      completedAt: null,
-    };
-    announceCallouts([sampleJob], true);
-  }, [unlockBrowserAudio, announceCallouts, state?.barbers, state?.settings]);
 
   useEffect(() => {
     const onFirstGesture = () => {
@@ -613,6 +458,7 @@ export default function TenantDisplayPage({
       if (duckSafetyTimerRef.current) clearTimeout(duckSafetyTimerRef.current);
       if (chimeTimerRef.current) clearTimeout(chimeTimerRef.current);
       if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
+      if (repeatTimerRef.current) clearTimeout(repeatTimerRef.current);
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -1032,48 +878,6 @@ export default function TenantDisplayPage({
                         </>
                       )}
                     </button>
-                    {!voiceMuted && (
-                      <button
-                        type="button"
-                        onClick={handleTestVoice}
-                        className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-stone-600 transition hover:border-[#113C2D]/40 hover:text-[#113C2D]"
-                        title="Lower music, play ding-dong bell, and test natural voice announcement"
-                      >
-                        Test Voice
-                      </button>
-                    )}
-                    {!voiceMuted && !isFullscreen && availableVoices.length > 1 && (
-                      <select
-                        value={
-                          selectedVoiceURI ||
-                          availableVoices[0]?.voiceURI ||
-                          ""
-                        }
-                        onChange={(e) => {
-                          const uri = e.target.value;
-                          setSelectedVoiceURI(uri);
-                          selectedVoiceURIRef.current = uri;
-                          try {
-                            window.localStorage.setItem(
-                              TV_VOICE_STORAGE_KEY,
-                              uri
-                            );
-                          } catch {
-                            // Ignore storage errors
-                          }
-                        }}
-                        aria-label="Calling voice"
-                        className="max-w-[170px] rounded-md border border-stone-200 bg-white px-2 py-1 text-[10px] font-medium text-stone-600 transition hover:border-[#113C2D]/40 focus:border-[#113C2D] focus:outline-none"
-                      >
-                        {availableVoices.map((v) => (
-                          <option key={v.voiceURI} value={v.voiceURI}>
-                            {v.name
-                              .replace(/Microsoft |Google |Online \(Natural\) - /g, "")
-                              .trim()}
-                          </option>
-                        ))}
-                      </select>
-                    )}
                   </div>
                 )}
               </div>

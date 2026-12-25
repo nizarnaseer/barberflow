@@ -176,6 +176,7 @@ export function recomputeShopState(raw: ShopState): ShopState {
     settings: {
       ...raw.settings,
       voiceCalloutEnabled: Boolean(raw.settings.voiceCalloutEnabled),
+      voiceCalloutVoice: String(raw.settings.voiceCalloutVoice ?? ""),
       upsellEnabled: Boolean(raw.settings.upsellEnabled),
       dailySummaryEnabled: Boolean(raw.settings.dailySummaryEnabled),
       loyaltyEnabled: Boolean(raw.settings.loyaltyEnabled),
@@ -1349,6 +1350,9 @@ export async function handleDemoApiRequest(
       }
       if (body.voiceCalloutEnabled !== undefined) {
         next.voiceCalloutEnabled = Boolean(body.voiceCalloutEnabled);
+      }
+      if (body.voiceCalloutVoice !== undefined) {
+        next.voiceCalloutVoice = String(body.voiceCalloutVoice).trim().slice(0, 160);
       }
       if (body.upsellEnabled !== undefined) {
         next.upsellEnabled = Boolean(body.upsellEnabled);
