@@ -854,34 +854,34 @@ export default function TenantDisplayPage({
       {/* Animated Floating "Now Calling" Announcement Banner (zero layout shift) */}
       {calledJob && (
         <div
-          className={`pointer-events-none fixed inset-x-4 z-40 mx-auto max-w-4xl ${
+          className={`pointer-events-none fixed inset-x-4 z-40 mx-auto max-w-5xl ${
             isFullscreen ? "top-4" : "top-20"
           }`}
         >
           <div
             key={calledJob.id}
-            className="tv-call-slide tv-sheen-layer flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#113C2D] px-6 py-4 text-white shadow-xl ring-1 ring-emerald-400/40"
+            className="tv-call-slide tv-sheen-layer flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-[#113C2D] px-8 py-5 text-white shadow-2xl ring-2 ring-emerald-400/50"
           >
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="rounded-md bg-emerald-400/20 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-300">
+            <div className="flex flex-wrap items-center gap-4 sm:gap-5">
+              <span className="rounded-full bg-emerald-400/20 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">
                 Now Calling
               </span>
               {calledQueue.length > 1 && (
-                <span className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-white">
+                <span className="rounded-full border border-white/25 bg-white/10 px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-white">
                   {(activeCallIndex % calledQueue.length) + 1} /{" "}
                   {calledQueue.length}
                 </span>
               )}
-              <span className="font-mono text-2xl font-bold tabular-nums sm:text-3xl">
+              <span className="font-mono text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl xl:text-5xl">
                 #{calledJob.ticketCode}
               </span>
-              <span className="text-lg font-medium text-white/95 sm:text-xl">
+              <span className="text-2xl font-semibold text-white/95 sm:text-3xl">
                 {calledJob.customerName}
               </span>
             </div>
-            <div className="text-sm font-medium text-emerald-200 sm:text-base">
+            <div className="text-base font-medium text-emerald-200 sm:text-lg xl:text-xl">
               Please proceed to{" "}
-              <span className="font-semibold text-white">
+              <span className="font-bold text-white">
                 {calledJob.barberName &&
                 calledJob.barberName !== "Any Barber" &&
                 calledJob.barberName !== "Unassigned"

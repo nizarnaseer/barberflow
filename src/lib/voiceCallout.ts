@@ -91,15 +91,35 @@ export function formatVoiceLabel(v: SpeechSynthesisVoice): string {
     .trim();
 }
 
+const DIGIT_WORDS = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+];
+
 export function formatSpokenTicket(ticketCode: string): string {
   const trimmed = ticketCode.trim().toUpperCase();
   const match = trimmed.match(/^([A-Z]+)(\d+)$/);
-  if (!match) return trimmed.split("").join(" ");
-  const [, letters, digits] = match;
-  if (digits.startsWith("0") && digits.length === 2) {
-    return `${letters}, zero ${digits[1]}`;
+  if (!match) {
+    return trimmed
+      .split("")
+      .map((ch) => (/\d/.test(ch) ? DIGIT_WORDS[Number(ch)] : ch))
+      .join(" ");
   }
-  return `${letters} ${parseInt(digits, 10)}`;
+  const [, letters, digits] = match;
+  const spokenLetters = letters.split("").join(" ");
+  const spokenDigits = digits
+    .split("")
+    .map((d) => DIGIT_WORDS[Number(d)] ?? d)
+    .join(" ");
+  return `${spokenLetters}, ${spokenDigits}`;
 }
 
 export function buildCalloutPhrase(
