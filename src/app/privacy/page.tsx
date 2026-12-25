@@ -84,8 +84,8 @@ export default function PrivacyNoticePage() {
               </h2>
               <p>
                 {t(
-                  "We never sell your data or your customers' phone numbers to third parties. Data is shared only with essential service providers required to run the platform—such as ToyyibPay (for FPX subscription payments), Resend (for transactional emails), and our cloud database host. We apply reasonable technical safeguards including HTTPS encryption, PIN-gated console access, and per-shop data isolation.",
-                  "Kami tidak pernah menjual data anda atau nombor telefon pelanggan kepada pihak ketiga. Data hanya dikongsi dengan penyedia perkhidmatan penting seperti ToyyibPay (pembayaran FPX), Resend (penghantaran emel), dan hos pangkalan data awan kami dengan kawalan keselamatan HTTPS dan pengasingan data setiap kedai."
+                  "We never sell your data or your customers' phone numbers to third parties. Data is shared only with essential service providers required to run the platform—such as ToyyibPay (for FPX & DuitNow QR subscription payments), Resend (for transactional emails), and our cloud database host. We apply reasonable technical safeguards including HTTPS encryption, PIN-gated console access, and per-shop data isolation.",
+                  "Kami tidak pernah menjual data anda atau nombor telefon pelanggan kepada pihak ketiga. Data hanya dikongsi dengan penyedia perkhidmatan penting seperti ToyyibPay (pembayaran FPX & DuitNow QR), Resend (penghantaran emel), dan hos pangkalan data awan kami dengan kawalan keselamatan HTTPS dan pengasingan data setiap kedai."
                 )}
               </p>
             </section>

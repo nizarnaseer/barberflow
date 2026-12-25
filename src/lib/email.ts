@@ -327,7 +327,7 @@ export async function sendSubscriptionRenewalEmail(params: {
     title: isExpired
       ? `${params.shopName} — Subscription Expired`
       : `${params.shopName} — Subscription Renewal Reminder`,
-    ctaLabel: "Renew Now via ToyyibPay FPX",
+    ctaLabel: "Renew Now via ToyyibPay (FPX & DuitNow QR)",
     ctaUrl: params.billingUrl,
     bodyHtml: `
       <p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#44403C;">
@@ -343,7 +343,7 @@ export async function sendSubscriptionRenewalEmail(params: {
         </tr>
       </table>
       <p style="margin:0;font-size:13px;line-height:1.6;color:#57534E;">
-        Tap the button below to renew securely with Malaysian FPX online banking via ToyyibPay.
+        Tap the button below to renew securely with Malaysian FPX online banking or DuitNow QR via ToyyibPay.
       </p>
     `,
   });
@@ -409,7 +409,7 @@ export async function dispatchRenewalReminderForShop(
         ? "has expired"
         : `renews in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`
       : "is due for renewal";
-  const smsMsg = `Hi ${settings.ownerName || settings.shopName}, your Barbers ${planLabel} plan for ${settings.shopName} ${duePhrase} (RM ${amountMyr.toFixed(2)}/mo). Renew via ToyyibPay FPX: ${billingUrl}`;
+  const smsMsg = `Hi ${settings.ownerName || settings.shopName}, your Barbers ${planLabel} plan for ${settings.shopName} ${duePhrase} (RM ${amountMyr.toFixed(2)}/mo). Renew via ToyyibPay (FPX & DuitNow QR): ${billingUrl}`;
 
   if (settings.phone) {
     const smsRes = await dispatchCustomerNotification({

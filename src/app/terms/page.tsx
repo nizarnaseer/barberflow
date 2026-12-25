@@ -69,8 +69,8 @@ export default function TermsOfServicePage() {
               </h2>
               <p>
                 {t(
-                  "Paid plans (Starter, Pro, and Enterprise) are available on Monthly (30-day) or Yearly (365-day) billing cycles at the rates published on www.barbers.com.my. Payments are processed securely in Malaysian Ringgit (MYR) through ToyyibPay FPX Online Banking. Customer haircut payments made by Cash or DuitNow QR go directly to your barbershop with 0% commission from Barbers.",
-                  "Pelan berbayar (Starter, Pro, dan Enterprise) ditawarkan secara Bulanan (30 hari) atau Tahunan (365 hari) mengikut kadar yang dipaparkan di www.barbers.com.my. Bayaran diproses dengan selamat dalam Ringgit Malaysia (MYR) melalui ToyyibPay FPX. Bayaran gunting rambut pelanggan secara Tunai atau DuitNow QR terus masuk ke akaun kedai anda tanpa sebarang komisen."
+                  "Paid plans (Starter, Pro, and Enterprise) are available on Monthly (30-day) or Yearly (365-day) billing cycles at the rates published on www.barbers.com.my. Payments are processed securely in Malaysian Ringgit (MYR) through ToyyibPay (FPX & DuitNow QR). Customer haircut payments made by Cash or DuitNow QR go directly to your barbershop with 0% commission from Barbers.",
+                  "Pelan berbayar (Starter, Pro, dan Enterprise) ditawarkan secara Bulanan (30 hari) atau Tahunan (365 hari) mengikut kadar yang dipaparkan di www.barbers.com.my. Bayaran diproses dengan selamat dalam Ringgit Malaysia (MYR) melalui ToyyibPay (FPX & DuitNow QR). Bayaran gunting rambut pelanggan secara Tunai atau DuitNow QR terus masuk ke akaun kedai anda tanpa sebarang komisen."
                 )}
               </p>
               <p>

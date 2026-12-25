@@ -270,7 +270,7 @@ export default function PlatformAdminPage() {
       setTpConfigured(Boolean(data.toyyibpay?.configured));
       setTpSecretHint(String(data.toyyibpay?.secretKeyHint ?? ""));
       setTpSecretKey("");
-      showToast("ToyyibPay keys saved! Live FPX checkout is ready.");
+      showToast("ToyyibPay keys saved! Live FPX & DuitNow QR checkout is ready.");
     } finally {
       setSavingTp(false);
     }
@@ -681,12 +681,12 @@ export default function PlatformAdminPage() {
           )}
         </section>
 
-        {/* ToyyibPay FPX Gateway */}
+        {/* ToyyibPay Payment Gateway (FPX & DuitNow QR) */}
         <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
           <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
             <div>
               <h2 className="text-sm font-semibold text-stone-900">
-                ToyyibPay FPX Payment Gateway
+                ToyyibPay Payment Gateway (FPX &amp; DuitNow QR)
               </h2>
               <p className="text-xs text-stone-500">
                 Paste your User Secret Key and Category Code from ToyyibPay —

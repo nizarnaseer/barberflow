@@ -120,7 +120,7 @@ export async function POST(
           : baseMonthlyCents * 12
         : baseMonthlyCents;
 
-    // 1. ToyyibPay (Malaysian FPX Online Banking)
+    // 1. ToyyibPay (Malaysian FPX Online Banking & DuitNow QR)
     const tp = await getToyyibPayConfig();
     if (tp.secretKey && tp.categoryCode) {
       const baseUrl = tp.sandbox
@@ -145,6 +145,7 @@ export async function POST(
         billTo: (state.settings.ownerName || state.settings.shopName).slice(0, 100),
         billEmail: state.settings.email || "billing@barbers.com.my",
         billPhone: phoneDigits,
+        // "0" exposes all enabled channels on your ToyyibPay merchant account (FPX & DuitNow QR)
         billPaymentChannel: "0",
       });
 

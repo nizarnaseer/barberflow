@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   ArrowRight,
   AlertCircle,
+  QrCode,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
 import {
@@ -348,13 +349,25 @@ export default function SaasBillingPage({
             <div className="text-xs font-medium text-stone-700">
               Payment Method (Malaysia)
             </div>
-            <div className="flex items-center gap-3 rounded-lg border border-[#113C2D] bg-[#113C2D]/5 p-3.5 text-xs font-medium text-stone-900">
-              <Building2 className="h-4 w-4 shrink-0 text-[#113C2D]" />
-              <div>
-                <div>ToyyibPay (FPX Online Banking)</div>
-                <div className="text-[11px] font-normal text-stone-500">
-                  Maybank2u, CIMB, RHB, Public Bank &amp; all FPX banks
+            <div className="flex flex-col gap-3 rounded-lg border border-[#113C2D] bg-[#113C2D]/5 p-3.5 text-xs font-medium text-stone-900 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#113C2D]" />
+                <div>
+                  <div>ToyyibPay (FPX Online Banking &amp; DuitNow QR)</div>
+                  <div className="text-[11px] font-normal text-stone-600">
+                    Maybank2u, CIMB, RHB, Public Bank, all FPX banks &amp;
+                    DuitNow QR (MAE, TNG, Boost, GrabPay)
+                  </div>
                 </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5 pl-7 sm:pl-0">
+                <span className="inline-flex items-center rounded border border-[#113C2D]/25 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#113C2D]">
+                  FPX
+                </span>
+                <span className="inline-flex items-center gap-1 rounded border border-[#113C2D]/25 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#113C2D]">
+                  <QrCode className="h-3 w-3" />
+                  DuitNow QR
+                </span>
               </div>
             </div>
           </div>
@@ -403,7 +416,7 @@ export default function SaasBillingPage({
           <div className="mt-4 flex items-center justify-between text-[11px] text-stone-500">
             <span className="inline-flex items-center gap-1">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Secured by ToyyibPay FPX
+              Secured by ToyyibPay (FPX &amp; DuitNow QR)
             </span>
             <Link
               href={`/s/${slug}/admin`}

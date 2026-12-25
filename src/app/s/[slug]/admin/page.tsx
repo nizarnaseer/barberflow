@@ -954,8 +954,8 @@ export default function TenantAdminPage({
               {blockReason === "trial_expired"
                 ? `Your shop data, barbers, and services are safely saved${dueStr ? ` (expired ${dueStr})` : ""}. Subscribe to a monthly package to continue using Barbers.`
                 : blockReason === "subscription_pending"
-                  ? "Your account has been created and is waiting for package checkout via ToyyibPay FPX."
-                  : `Renew your package via ToyyibPay FPX${dueStr ? ` (ended ${dueStr})` : ""} to restore full access immediately.`}
+                  ? "Your account has been created and is waiting for package checkout via ToyyibPay (FPX & DuitNow QR)."
+                  : `Renew your package via ToyyibPay (FPX & DuitNow QR)${dueStr ? ` (ended ${dueStr})` : ""} to restore full access immediately.`}
             </p>
 
             <div className="mt-6 grid gap-2.5 sm:grid-cols-3">
@@ -1128,7 +1128,7 @@ export default function TenantAdminPage({
                       ? `Subscription expired (${dueStr}).`
                       : `Subscription renews in ${daysLeft ?? 0} day${daysLeft === 1 ? "" : "s"} (${dueStr}).`}
                   </strong>{" "}
-                  — Renew via ToyyibPay FPX to avoid interruption to your{" "}
+                  — Renew via ToyyibPay (FPX &amp; DuitNow QR) to avoid interruption to your{" "}
                   {settings.plan.toUpperCase()} shop.
                 </div>
                 <Link
