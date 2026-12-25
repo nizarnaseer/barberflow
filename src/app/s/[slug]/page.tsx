@@ -58,6 +58,8 @@ export default function TenantCustomerPage({
   const [ticketHighlight, setTicketHighlight] = useState(false);
   const activeTicketRef = useRef<HTMLElement | null>(null);
   const shouldScrollToTicketRef = useRef(false);
+  const bookNowRef = useRef<HTMLElement | null>(null);
+  const hasAutoScrolledToBookRef = useRef(false);
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [copiedTicket, setCopiedTicket] = useState(false);
   const [cancellingTicket, setCancellingTicket] = useState(false);
@@ -254,6 +256,35 @@ export default function TenantCustomerPage({
     }
     return null;
   }, [myTicketId, state, submittedTicket]);
+
+  const hasState = Boolean(state);
+
+  useEffect(() => {
+    if (loading || !hasState || hasAutoScrolledToBookRef.current) return;
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("ticket")) return;
+    const wantsCheckInScroll =
+      window.location.hash === "#book-now" || params.get("checkin") === "1";
+    if (!wantsCheckInScroll) return;
+
+    hasAutoScrolledToBookRef.current = true;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        bookNowRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [loading, hasState]);
 
   const liveTicketId = liveTicket?.id ?? null;
   const liveTicketStatus = liveTicket?.status ?? null;
@@ -989,7 +1020,8 @@ export default function TenantCustomerPage({
         {/* 3-Step Walk-In / Pre-Book Form */}
         <section
           id="book-now"
-          className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8"
+          ref={bookNowRef}
+          className="scroll-mt-20 rounded-xl border border-stone-200 bg-white p-6 shadow-xs sm:p-8"
         >
           <form onSubmit={handleSubmitBooking} className="space-y-8">
             <div className="flex flex-col justify-between gap-4 border-b border-stone-200 pb-4 sm:flex-row sm:items-center">
