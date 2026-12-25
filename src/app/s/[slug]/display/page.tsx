@@ -57,6 +57,7 @@ export default function TenantDisplayPage({
   const { state, loading, notFound, connected } = useLiveShopState(slug);
   const [origin, setOrigin] = useState("https://www.barbers.com.my");
   const [muted, setMuted] = useState(true);
+  const [voiceMuted, setVoiceMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [clockText, setClockText] = useState("");
   const [dateText, setDateText] = useState("");
@@ -70,6 +71,36 @@ export default function TenantDisplayPage({
   const currentVideoIdRef = useRef<string>("");
   const prevActiveIdsRef = useRef<Set<number> | null>(null);
   const callTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const audioUnlockedRef = useRef(false);
+
+  const unlockBrowserAudio = useCallback(() => {
+    if (audioUnlockedRef.current || typeof window === "undefined") return;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        if (ctx.state === "suspended") {
+          void ctx.resume().catch(() => {});
+        }
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        gain.gain.value = 0.0001;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(0);
+        osc.stop(ctx.currentTime + 0.02);
+        setTimeout(() => {
+          void ctx.close().catch(() => {});
+        }, 120);
+      }
+      audioUnlockedRef.current = true;
+    } catch {
+      // Ignore if AudioContext blocked
+    }
+  }, []);
 
   const playCallChime = useCallback(() => {
     try {
@@ -146,7 +177,7 @@ export default function TenantDisplayPage({
         setCalledJob((curr) => (curr?.id === latestCalled.id ? null : curr));
       }, 9_000);
 
-      if (!muted) {
+      if (!voiceMuted) {
         playCallChime();
         if (state.settings.voiceCalloutEnabled) {
           setTimeout(() => {
@@ -160,20 +191,51 @@ export default function TenantDisplayPage({
         }
       }
     }
-  }, [state, muted, playCallChime, speakCallout]);
+  }, [state, voiceMuted, playCallChime, speakCallout]);
+
+  const handleTestVoice = useCallback(() => {
+    unlockBrowserAudio();
+    playCallChime();
+    setTimeout(() => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(
+            "Queue number A 0 1, please proceed to the barber chair."
+          );
+          utterance.lang = "en-US";
+          utterance.rate = 0.95;
+          utterance.pitch = 1;
+          utterance.volume = 1;
+          window.speechSynthesis.speak(utterance);
+        } catch {
+          // SpeechSynthesis unavailable
+        }
+      }
+    }, 550);
+  }, [unlockBrowserAudio, playCallChime]);
 
   useEffect(() => {
+    const onFirstGesture = () => {
+      unlockBrowserAudio();
+    };
+    window.addEventListener("click", onFirstGesture, { once: true });
+    window.addEventListener("touchstart", onFirstGesture, { once: true });
+    window.addEventListener("keydown", onFirstGesture, { once: true });
     const rotTimer = setInterval(() => {
       setServiceSlide((s) => s + 1);
     }, 8_000);
     return () => {
+      window.removeEventListener("click", onFirstGesture);
+      window.removeEventListener("touchstart", onFirstGesture);
+      window.removeEventListener("keydown", onFirstGesture);
       clearInterval(rotTimer);
       if (callTimerRef.current) clearTimeout(callTimerRef.current);
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
     };
-  }, []);
+  }, [unlockBrowserAudio]);
 
   const fetchRelatedFor = useCallback(async (videoId: string) => {
     try {
@@ -313,6 +375,7 @@ export default function TenantDisplayPage({
   };
 
   const toggleFullscreen = async () => {
+    unlockBrowserAudio();
     try {
       if (!document.fullscreenElement) {
         await document.documentElement.requestFullscreen();
@@ -538,20 +601,47 @@ export default function TenantDisplayPage({
                   Now Serving
                 </h1>
                 {settings.voiceCalloutEnabled && (
-                  <span
-                    className={`rounded-md border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                      muted
-                        ? "border-stone-200 bg-stone-100 text-stone-500"
-                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    }`}
-                    title={
-                      muted
-                        ? "Tap Unmute on Shop Ambience to enable chime & voice call-out"
-                        : "Voice call-out active"
-                    }
-                  >
-                    {muted ? "Voice Ready (Muted)" : "Voice Call-Out On"}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        unlockBrowserAudio();
+                        setVoiceMuted((prev) => !prev);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider transition ${
+                        voiceMuted
+                          ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                          : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                      }`}
+                      title={
+                        voiceMuted
+                          ? "Click to unmute queue chime & voice call-out"
+                          : "Voice call-out active (independent of YouTube music mute). Click to mute."
+                      }
+                    >
+                      {voiceMuted ? (
+                        <>
+                          <VolumeX className="h-3 w-3" />
+                          Voice Muted — Tap to Enable
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="h-3 w-3" />
+                          Voice Call-Out On
+                        </>
+                      )}
+                    </button>
+                    {!voiceMuted && (
+                      <button
+                        type="button"
+                        onClick={handleTestVoice}
+                        className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-stone-600 transition hover:border-[#113C2D]/40 hover:text-[#113C2D]"
+                        title="Play sample call chime and voice announcement to test TV speakers"
+                      >
+                        Test Voice
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
               <div className="flex items-center gap-3">
