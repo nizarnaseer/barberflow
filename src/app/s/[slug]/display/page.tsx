@@ -812,7 +812,7 @@ export default function TenantDisplayPage({
     activeSlideIndex * 3 + 3
   );
 
-  const QUEUE_PAGE_SIZE = 4;
+  const QUEUE_PAGE_SIZE = 3;
   const totalQueuePages = Math.max(1, Math.ceil(queue.length / QUEUE_PAGE_SIZE));
   const activeQueuePage = queuePage % totalQueuePages;
   const queueStartIndex = activeQueuePage * QUEUE_PAGE_SIZE;
@@ -895,7 +895,7 @@ export default function TenantDisplayPage({
 
       <main className="mx-auto flex min-h-0 w-full max-w-[1920px] flex-1 flex-col gap-3.5 px-4 py-3.5 sm:px-6 lg:px-8 xl:gap-4 xl:px-10 xl:py-4">
         {/* TV Header Bar: Shop Identity + Live Time & Date */}
-        <header className="tv-fade-up flex shrink-0 flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white px-5 py-3 shadow-xs">
+        <header className="tv-fade-up flex shrink-0 flex-wrap items-center justify-between gap-4 rounded-3xl border border-stone-200/90 bg-white px-5 py-3 shadow-xs">
           <div className="flex items-center gap-3.5">
             {settings.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -1056,18 +1056,32 @@ export default function TenantDisplayPage({
                   <div
                     key={`${activeChairPage}-${barber.id}`}
                     style={{ animationDelay: `${idx * 65}ms` }}
-                    className={`tv-fade-up flex flex-col justify-between rounded-2xl border bg-white shadow-xs transition-all duration-300 ${
+                    className={`tv-fade-up flex flex-col justify-between rounded-3xl border border-t-4 shadow-xs transition-all duration-300 ${
                       isThreeColChairs ? "p-3.5 xl:p-4" : "p-4 xl:p-5"
                     } ${
                       isJustCalled
-                        ? "tv-ring-glow border-emerald-500"
-                        : "border-stone-200"
+                        ? "tv-ring-glow border-emerald-500 border-t-emerald-600 bg-gradient-to-b from-white to-emerald-50/70"
+                        : !isShopOpen
+                          ? "border-stone-200 border-t-stone-400 bg-stone-50/70"
+                          : barber.isBusy
+                            ? "border-rose-200/80 border-t-rose-600 bg-gradient-to-b from-white to-rose-50/50"
+                            : barber.dutyStatus === "break"
+                              ? "border-amber-200/90 border-t-amber-500 bg-gradient-to-b from-white to-amber-50/60"
+                              : "border-emerald-200/90 border-t-emerald-600 bg-gradient-to-b from-white to-emerald-50/60"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2.5">
                       <div className="flex min-w-0 items-center gap-3">
                         <div
-                          className={`flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-stone-100 text-xs font-bold text-stone-700 ${
+                          className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold ${
+                            !isShopOpen
+                              ? "bg-stone-200/70 text-stone-600 ring-2 ring-stone-200"
+                              : barber.isBusy
+                                ? "bg-rose-100 text-rose-900 ring-2 ring-rose-200"
+                                : barber.dutyStatus === "break"
+                                  ? "bg-amber-100 text-amber-900 ring-2 ring-amber-200"
+                                  : "bg-emerald-100 text-emerald-900 ring-2 ring-emerald-200"
+                          } ${
                             isThreeColChairs
                               ? "h-10 w-10 xl:h-11 xl:w-11"
                               : "h-11 w-11 xl:h-14 xl:w-14 xl:text-sm"
@@ -1101,25 +1115,23 @@ export default function TenantDisplayPage({
                       </div>
 
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider shadow-xs ${
                           !isShopOpen
-                            ? "border-stone-200 bg-stone-100 text-stone-500"
+                            ? "bg-stone-300 text-stone-700"
                             : barber.isBusy
-                              ? "border-rose-200 bg-rose-50 text-rose-700"
+                              ? "bg-rose-600 text-white"
                               : barber.dutyStatus === "break"
-                                ? "border-amber-200 bg-amber-50 text-amber-800"
-                                : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                ? "bg-amber-500 text-white"
+                                : "bg-emerald-600 text-white"
                         }`}
                       >
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
                             !isShopOpen
-                              ? "bg-stone-400"
-                              : barber.isBusy
-                                ? "animate-pulse bg-rose-500"
-                                : barber.dutyStatus === "break"
-                                  ? "bg-amber-500"
-                                  : "animate-pulse bg-emerald-500"
+                              ? "bg-stone-500"
+                              : barber.isBusy || barber.dutyStatus !== "break"
+                                ? "animate-pulse bg-white"
+                                : "bg-white"
                           }`}
                         />
                         {!isShopOpen
@@ -1133,56 +1145,94 @@ export default function TenantDisplayPage({
                     </div>
 
                     {!isShopOpen ? (
-                      <div className="mt-3 flex min-h-[76px] flex-1 items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50/90 text-xs font-medium text-stone-500 xl:min-h-[92px] xl:text-sm">
-                        Shop Closed ({settings.openHours})
+                      <div className="mt-3 flex flex-1 flex-col items-center justify-center gap-1 text-center">
+                        <div className="text-base font-bold text-stone-600">
+                          Shop Closed
+                        </div>
+                        <div className="text-xs font-medium text-stone-500">
+                          {settings.openHours}
+                        </div>
                       </div>
                     ) : barber.isBusy && barber.currentJob ? (
-                      <div className="mt-3 flex min-h-[76px] flex-1 flex-col justify-center gap-2.5 rounded-xl border border-stone-200 bg-stone-50 p-3.5 xl:min-h-[92px] xl:p-4">
-                        <div className="flex items-baseline justify-between gap-2">
+                      <div className="mt-3 flex flex-1 flex-col justify-center gap-2.5 border-t border-rose-100 pt-3">
+                        <div className="flex items-center justify-between gap-2">
                           <span
-                            className={`font-mono font-bold tabular-nums text-[#113C2D] ${
+                            className={`rounded-xl bg-stone-900 px-3 py-1 font-mono font-bold tabular-nums text-white ${
                               isThreeColChairs
-                                ? "text-xl xl:text-2xl"
-                                : "text-2xl xl:text-3xl"
+                                ? "text-lg xl:text-xl"
+                                : "text-xl xl:text-2xl"
                             }`}
                           >
                             #{barber.currentJob.ticketCode}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-stone-600">
-                            <Clock className="h-3.5 w-3.5 text-stone-400" />~
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-rose-700">
+                            <Clock className="h-3.5 w-3.5" />~
                             {barber.remainingMin}m left
                           </span>
                         </div>
                         <div>
-                          <div className="truncate text-sm font-semibold text-stone-900 xl:text-base">
+                          <div
+                            className={`truncate font-bold text-stone-900 ${
+                              isThreeColChairs
+                                ? "text-base xl:text-lg"
+                                : "text-lg xl:text-xl"
+                            }`}
+                          >
                             {barber.currentJob.customerName}
                           </div>
-                          <div className="truncate text-xs text-stone-500">
+                          <div className="truncate text-xs text-stone-600 xl:text-sm">
                             {barber.currentJob.serviceNames}
                           </div>
                         </div>
-                        {/* Subtle animated haircut progress bar */}
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
+                        {/* Sleek animated haircut progress bar */}
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-rose-100">
                           <div
                             style={{ width: `${progressPct}%` }}
-                            className="tv-sheen-layer h-full rounded-full bg-[#113C2D] transition-all duration-1000 ease-out"
+                            className="tv-sheen-layer h-full rounded-full bg-rose-600 transition-all duration-1000 ease-out"
                           />
                         </div>
                       </div>
                     ) : barber.isBusy ? (
-                      <div className="mt-3 flex min-h-[76px] flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-rose-200 bg-rose-50/40 text-xs font-semibold text-rose-800 xl:min-h-[92px] xl:text-sm">
-                        <Scissors className="h-4 w-4" />
-                        Currently Busy — Serving Customer
+                      <div className="mt-3 flex flex-1 flex-col items-center justify-center gap-2 text-center">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-rose-600/15 text-rose-700">
+                          <Scissors className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <div className="text-base font-bold text-rose-900 xl:text-lg">
+                            Serving Customer
+                          </div>
+                          <div className="text-xs font-medium text-rose-700/80">
+                            Chair Currently Busy
+                          </div>
+                        </div>
                       </div>
                     ) : barber.dutyStatus === "break" ? (
-                      <div className="mt-3 flex min-h-[76px] flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-amber-200 bg-amber-50/50 text-xs font-semibold text-amber-800 xl:min-h-[92px] xl:text-sm">
-                        <Clock className="h-4 w-4" />
-                        Taking a Short Break — Back Soon
+                      <div className="mt-3 flex flex-1 flex-col items-center justify-center gap-2 text-center">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-500/15 text-amber-700">
+                          <Clock className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <div className="text-base font-bold text-amber-900 xl:text-lg">
+                            On Break
+                          </div>
+                          <div className="text-xs font-medium text-amber-700/80">
+                            Back Soon
+                          </div>
+                        </div>
                       </div>
                     ) : (
-                      <div className="mt-3 flex min-h-[76px] flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/40 text-xs font-semibold text-emerald-800 xl:min-h-[92px] xl:text-sm">
-                        <Scissors className="h-4 w-4" />
-                        Chair Open — Walk-In Welcome
+                      <div className="mt-3 flex flex-1 flex-col items-center justify-center gap-2 text-center">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600/15 text-emerald-700">
+                          <Scissors className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <div className="text-base font-bold text-emerald-900 xl:text-lg">
+                            Chair Open
+                          </div>
+                          <div className="text-xs font-medium text-emerald-700/80">
+                            Walk-In Welcome
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1192,7 +1242,7 @@ export default function TenantDisplayPage({
 
             {/* Luxury Rotating Signature Services & Loyalty Showcase (permanently visible above fold) */}
             {visibleServices.length > 0 && (
-              <div className="tv-sheen-layer shrink-0 overflow-hidden rounded-2xl bg-[#113C2D] text-white shadow-sm">
+              <div className="tv-sheen-layer shrink-0 overflow-hidden rounded-3xl bg-[#113C2D] text-white shadow-sm">
                 <div className="px-5 py-3.5 xl:px-6 xl:py-4">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-2.5">
                     <div>
@@ -1257,16 +1307,16 @@ export default function TenantDisplayPage({
             )}
           </section>
 
-          {/* RIGHT: Up Next Queue (auto-paginated) + Large Walk-In QR + Widescreen Shop Ambience */}
+          {/* RIGHT: Big Readable Up Next Queue (3 per page) + Walk-In QR + True 16:9 Shop Ambience */}
           <aside className="flex min-h-0 flex-col gap-3.5 lg:col-span-5 xl:col-span-4">
-            <div className="flex shrink-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
-              <div className="mb-2.5 flex shrink-0 items-center justify-between gap-2 border-b border-stone-200 pb-2">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-stone-200/90 bg-white p-4 shadow-xs xl:p-5">
+              <div className="mb-3 flex shrink-0 items-center justify-between gap-2 border-b border-stone-200 pb-2.5">
                 <h2 className="text-sm font-bold uppercase tracking-[0.12em] text-stone-900">
                   Up Next ({queue.length})
                 </h2>
                 <div className="flex items-center gap-2">
                   {totalQueuePages > 1 && (
-                    <span className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-stone-600">
+                    <span className="rounded-full bg-stone-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-stone-600">
                       {queueStartIndex + 1}–
                       {Math.min(queueStartIndex + QUEUE_PAGE_SIZE, queue.length)}{" "}
                       of {queue.length}
@@ -1280,55 +1330,55 @@ export default function TenantDisplayPage({
               </div>
 
               {queue.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-stone-200 bg-stone-50 px-4 py-6 text-center text-xs text-stone-500">
+                <div className="flex flex-1 items-center justify-center rounded-2xl bg-stone-50 px-4 py-6 text-center text-sm text-stone-500">
                   No waiting queue — scan QR below to check in.
                 </div>
               ) : (
-                <div className="min-h-[212px] space-y-1.5 overflow-hidden">
+                <div className="min-h-0 flex-1 space-y-2.5 overflow-hidden">
                   {visibleQueue.map((ticket, idx) => {
                     const globalIdx = queueStartIndex + idx;
                     return (
                       <div
                         key={`${activeQueuePage}-${ticket.id}`}
                         style={{ animationDelay: `${idx * 55}ms` }}
-                        className={`tv-fade-up flex items-center justify-between rounded-xl border px-3 py-1.5 transition ${
+                        className={`tv-fade-up flex items-center justify-between rounded-2xl border px-3.5 py-2.5 transition ${
                           globalIdx === 0
-                            ? "border-[#113C2D]/30 bg-[#113C2D]/[0.04]"
-                            : "border-stone-200 bg-white"
+                            ? "border-[#113C2D]/30 bg-[#113C2D]/[0.05]"
+                            : "border-stone-200/80 bg-stone-50/40"
                         }`}
                       >
-                        <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex min-w-0 items-center gap-3.5">
                           <div
-                            className={`flex h-7 w-10 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
+                            className={`flex h-10 min-w-[3.25rem] shrink-0 items-center justify-center rounded-xl px-2.5 font-mono text-base font-bold tabular-nums xl:text-lg ${
                               globalIdx === 0
                                 ? "bg-[#113C2D] text-white"
-                                : "border border-stone-200 bg-stone-50 text-[#113C2D]"
+                                : "border border-stone-200 bg-white text-[#113C2D]"
                             }`}
                           >
                             #{ticket.ticketCode}
                           </div>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate text-sm font-semibold text-stone-900">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-base font-bold text-stone-900 xl:text-lg">
                                 {ticket.customerName}
                               </span>
                               {globalIdx === 0 && (
-                                <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-800">
+                                <span className="shrink-0 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
                                   Next Up
                                 </span>
                               )}
                             </div>
-                            <div className="truncate text-[11px] text-stone-500">
+                            <div className="truncate text-xs text-stone-500 xl:text-sm">
                               {ticket.serviceNames} • {ticket.totalDurationMin}m
                             </div>
                           </div>
                         </div>
                         <div className="ml-2 shrink-0 text-right">
-                          <div className="text-xs font-semibold text-stone-700">
+                          <div className="text-sm font-semibold text-stone-800">
                             {ticket.barberName}
                           </div>
-                          <div className="font-mono text-[10px] text-stone-400">
-                            Queue #{globalIdx + 1}
+                          <div className="font-mono text-xs text-stone-400">
+                            #{globalIdx + 1}
                           </div>
                         </div>
                       </div>
@@ -1338,13 +1388,13 @@ export default function TenantDisplayPage({
               )}
 
               {totalQueuePages > 1 && (
-                <div className="mt-2 flex shrink-0 items-center justify-center gap-1.5 pt-0.5">
+                <div className="mt-2.5 flex shrink-0 items-center justify-center gap-1.5 pt-0.5">
                   {Array.from({ length: totalQueuePages }).map((_, pageIdx) => (
                     <span
                       key={pageIdx}
                       className={`h-1.5 rounded-full transition-all ${
                         pageIdx === activeQueuePage
-                          ? "w-4 bg-[#113C2D]"
+                          ? "w-5 bg-[#113C2D]"
                           : "w-1.5 bg-stone-200"
                       }`}
                     />
@@ -1353,13 +1403,13 @@ export default function TenantDisplayPage({
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
-              <div className="relative shrink-0 rounded-xl border border-stone-200 bg-white p-2.5">
-                <span className="pointer-events-none absolute left-1 top-1 h-2.5 w-2.5 border-l-2 border-t-2 border-[#113C2D]" />
-                <span className="pointer-events-none absolute right-1 top-1 h-2.5 w-2.5 border-r-2 border-t-2 border-[#113C2D]" />
-                <span className="pointer-events-none absolute bottom-1 left-1 h-2.5 w-2.5 border-b-2 border-l-2 border-[#113C2D]" />
-                <span className="pointer-events-none absolute bottom-1 right-1 h-2.5 w-2.5 border-b-2 border-r-2 border-[#113C2D]" />
-                <QRCodeSVG value={qrUrl} size={112} level="M" />
+            <div className="flex shrink-0 items-center gap-4 rounded-3xl border border-stone-200/90 bg-white p-3.5 shadow-xs xl:p-4">
+              <div className="relative shrink-0 rounded-2xl border border-stone-200 bg-white p-2">
+                <span className="pointer-events-none absolute left-1 top-1 h-2.5 w-2.5 rounded-tl-md border-l-2 border-t-2 border-[#113C2D]" />
+                <span className="pointer-events-none absolute right-1 top-1 h-2.5 w-2.5 rounded-tr-md border-r-2 border-t-2 border-[#113C2D]" />
+                <span className="pointer-events-none absolute bottom-1 left-1 h-2.5 w-2.5 rounded-bl-md border-b-2 border-l-2 border-[#113C2D]" />
+                <span className="pointer-events-none absolute bottom-1 right-1 h-2.5 w-2.5 rounded-br-md border-b-2 border-r-2 border-[#113C2D]" />
+                <QRCodeSVG value={qrUrl} size={100} level="M" />
               </div>
               <div className="space-y-1">
                 <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#113C2D]">
@@ -1375,9 +1425,9 @@ export default function TenantDisplayPage({
               </div>
             </div>
 
-            {/* Shop Ambience YouTube Player (fills remaining height in widescreen) */}
-            <div className="flex min-h-[210px] flex-1 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
-              <div className="flex shrink-0 items-center justify-between border-b border-stone-200 px-3.5 py-2">
+            {/* Shop Ambience YouTube Player (crisp true 16:9 widescreen, zero letterbox void) */}
+            <div className="shrink-0 overflow-hidden rounded-3xl border border-stone-200/90 bg-white shadow-xs">
+              <div className="flex shrink-0 items-center justify-between border-b border-stone-200 px-4 py-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-stone-800">
                   <Music className="h-3.5 w-3.5 text-[#113C2D]" />
                   <span>Shop Ambience</span>
@@ -1402,7 +1452,7 @@ export default function TenantDisplayPage({
                   <button
                     type="button"
                     onClick={() => void playNextRelated()}
-                    className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-stone-50 px-2 py-1 text-[10px] font-medium text-stone-700 transition hover:bg-stone-100"
+                    className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[10px] font-medium text-stone-700 transition hover:bg-stone-100"
                     title="Skip to next related song"
                   >
                     <SkipForward className="h-3 w-3" />
@@ -1411,7 +1461,7 @@ export default function TenantDisplayPage({
                   <button
                     type="button"
                     onClick={handleToggleMute}
-                    className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-stone-50 px-2 py-1 text-[10px] font-medium text-stone-700 transition hover:bg-stone-100"
+                    className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[10px] font-medium text-stone-700 transition hover:bg-stone-100"
                   >
                     {muted ? (
                       <>
@@ -1427,7 +1477,7 @@ export default function TenantDisplayPage({
                   </button>
                 </div>
               </div>
-              <div className="min-h-0 flex-1 w-full bg-stone-900">
+              <div className="aspect-video max-h-[260px] w-full bg-stone-900">
                 <div ref={playerContainerRef} className="h-full w-full" />
               </div>
             </div>
