@@ -949,6 +949,9 @@ export default function TenantDisplayPage({
     const getTicketEstWaitMin = (idx: number): number => {
       const ticket = queue[idx];
       if (!ticket) return 0;
+      if (typeof ticket.estimatedWaitMin === "number") {
+        return ticket.estimatedWaitMin;
+      }
       if (ticket.barberId) {
         const assignedBarber = barbers.find((b) => b.id === ticket.barberId);
         const aheadSameBarber = queue
@@ -968,9 +971,10 @@ export default function TenantDisplayPage({
       return getAnyBarberWaitMin(sharedAhead);
     };
 
-    const newWalkInWaitMin = getAnyBarberWaitMin(
-      queue.filter((b) => b.barberId === null)
-    );
+    const newWalkInWaitMin =
+      typeof state.learnedNewWalkInWaitMin === "number"
+        ? state.learnedNewWalkInWaitMin
+        : getAnyBarberWaitMin(queue.filter((b) => b.barberId === null));
 
     const formatEstTime = (waitMin: number): string | null => {
       if (!nowMs || waitMin <= 0) return null;
@@ -1116,6 +1120,16 @@ export default function TenantDisplayPage({
                   "நீங்கள் எப்போது கடைக்கு வரலாம் என திட்டமிட காத்திருப்பு நேரம் நேரடியாக புதுப்பிக்கப்படும்."
                 )}
               </p>
+              {(state.learnedSamplesTotal ?? 0) >= 3 && (
+                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-0.5 text-[10px] font-medium text-emerald-800">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                  {t(
+                    `Smart ETA • Learned from ${state.learnedSamplesTotal} real cuts`,
+                    `ETA Pintar • Dipelajari daripada ${state.learnedSamplesTotal} guntingan sebenar`,
+                    `ஸ்மார்ட் நேரம் • ${state.learnedSamplesTotal} உண்மையான சேவைகளிலிருந்து கணிப்பு`
+                  )}
+                </div>
+              )}
             </div>
 
             {queue.length === 0 ? (

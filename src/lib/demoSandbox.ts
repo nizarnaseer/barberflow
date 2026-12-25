@@ -1,6 +1,12 @@
 import { DEMO_SHOP_SLUG } from "./demoGuard";
 import { formatOpenHoursRange, isWithinWorkingHours } from "./hours";
 import { getMaxBarbers, hasProFeatures } from "./plans";
+import {
+  buildPaceProfile,
+  predictBookingDurationMin,
+  simulateQueueWaitTimes,
+  type CompletedCutSample,
+} from "./paceLearning";
 import type {
   BarberDutyStatus,
   BarberRevenueStat,
@@ -82,16 +88,51 @@ export function recomputeShopState(raw: ShopState): ShopState {
     .sort((a, b) => (a.scheduledAt ?? a.createdAt) - (b.scheduledAt ?? b.createdAt));
   const recentCompleted = raw.recentCompleted.map(normalizeBooking);
 
-  const barbers: BarberWithStatus[] = raw.barbers.map((barber) => {
+  const paceSamples: CompletedCutSample[] = recentCompleted
+    .filter(
+      (b) =>
+        b.barberId != null &&
+        b.startedAt != null &&
+        b.completedAt != null &&
+        b.completedAt > b.startedAt
+    )
+    .map((b) => ({
+      barberId: Number(b.barberId),
+      serviceIds: b.serviceIds ?? [],
+      plannedMin: b.totalDurationMin || 30,
+      startedAt: Number(b.startedAt),
+      completedAt: Number(b.completedAt),
+    }));
+  const paceProfile = buildPaceProfile(paceSamples, now);
+
+  const initialBarbers: BarberWithStatus[] = raw.barbers.map((barber) => {
     const currentJob =
       activeJobs.find((job) => job.barberId === barber.id) ?? null;
+    const paceSummary = paceProfile.barbers.get(barber.id);
+    let effectiveEndAt = currentJob?.estimatedEndAt ?? null;
+    if (currentJob && currentJob.startedAt) {
+      const predictedActiveMin = predictBookingDurationMin(
+        currentJob.totalDurationMin,
+        barber.id,
+        currentJob.serviceIds ?? [],
+        paceProfile
+      );
+      effectiveEndAt = currentJob.startedAt + predictedActiveMin * 60_000;
+    }
     const remainingMin =
-      currentJob && currentJob.estimatedEndAt
-        ? Math.max(1, Math.ceil((currentJob.estimatedEndAt - now) / 60_000))
+      currentJob && effectiveEndAt
+        ? Math.max(1, Math.ceil((effectiveEndAt - now) / 60_000))
         : 0;
     const waitingForBarber = queue.filter((q) => q.barberId === barber.id);
     const queuedDuration = waitingForBarber.reduce(
-      (sum, q) => sum + q.totalDurationMin,
+      (sum, q) =>
+        sum +
+        predictBookingDurationMin(
+          q.totalDurationMin,
+          barber.id,
+          q.serviceIds ?? [],
+          paceProfile
+        ),
       0
     );
 
@@ -114,8 +155,34 @@ export function recomputeShopState(raw: ShopState): ShopState {
       remainingMin,
       waitingCount: waitingForBarber.length,
       estimatedWaitMin: remainingMin + queuedDuration,
+      paceFactor: paceSummary?.paceFactor ?? paceProfile.shopPaceFactor,
+      avgCutMin: paceSummary?.avgActualMin ?? null,
+      learnedCutsCount: paceSummary?.sampleCount ?? 0,
     };
   });
+
+  const simResult = simulateQueueWaitTimes({
+    barbers: initialBarbers,
+    queue,
+    defaultDurationMin: raw.settings.defaultDurationMin,
+    paceProfile,
+  });
+
+  const queueWithEta: Booking[] = queue.map((ticket) => {
+    const est = simResult.ticketWaitMap.get(ticket.id);
+    if (!est) return ticket;
+    return {
+      ...ticket,
+      estimatedWaitMin: est.estimatedWaitMin,
+      predictedDurationMin: est.predictedDurationMin,
+    };
+  });
+
+  const barbers: BarberWithStatus[] = initialBarbers.map((barber) => ({
+    ...barber,
+    estimatedWaitMin:
+      simResult.barberWaitMap.get(barber.id) ?? barber.estimatedWaitMin,
+  }));
 
   const existingStatsMap = new Map(
     (raw.barberStats ?? []).map((s) => [s.barberId, s])
@@ -196,10 +263,12 @@ export function recomputeShopState(raw: ShopState): ShopState {
     branches,
     barbers,
     activeJobs,
-    queue,
+    queue: queueWithEta,
     preBookings,
     recentCompleted,
     barberStats,
+    learnedNewWalkInWaitMin: simResult.newWalkInWaitMin,
+    learnedSamplesTotal: paceProfile.totalSamples,
     serverTime: now,
   };
 }
@@ -855,13 +924,35 @@ export async function handleDemoApiRequest(
         }
         const barber =
           state.barbers.find((b) => b.id === assignedId) ?? null;
+        const startPaceSamples: CompletedCutSample[] = recentCompleted
+          .filter(
+            (b) =>
+              b.barberId != null &&
+              b.startedAt != null &&
+              b.completedAt != null &&
+              b.completedAt > b.startedAt
+          )
+          .map((b) => ({
+            barberId: Number(b.barberId),
+            serviceIds: b.serviceIds ?? [],
+            plannedMin: b.totalDurationMin || 30,
+            startedAt: Number(b.startedAt),
+            completedAt: Number(b.completedAt),
+          }));
+        const startPaceProfile = buildPaceProfile(startPaceSamples, now);
+        const predictedDurationMin = predictBookingDurationMin(
+          target.totalDurationMin,
+          barber?.id ?? assignedId ?? null,
+          target.serviceIds ?? [],
+          startPaceProfile
+        );
         target = {
           ...target,
           barberId: barber?.id ?? assignedId ?? null,
           barberName: barber?.name ?? target.barberName,
           status: "in_progress",
           startedAt: now,
-          estimatedEndAt: now + Math.max(5, target.totalDurationMin) * 60_000,
+          estimatedEndAt: now + Math.max(5, predictedDurationMin) * 60_000,
         };
         activeJobs = [...activeJobs, target];
         if (barber) {

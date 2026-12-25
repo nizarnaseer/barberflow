@@ -1654,8 +1654,17 @@ export default function TenantAdminPage({
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <div className="text-sm font-semibold text-stone-900">
-                            {barber.name}
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold text-stone-900">
+                              {barber.name}
+                            </div>
+                            {(barber.learnedCutsCount ?? 0) > 0 &&
+                              barber.avgCutMin && (
+                                <div className="text-[10px] tabular-nums text-stone-500">
+                                  Avg ~{barber.avgCutMin}m/cut •{" "}
+                                  {barber.learnedCutsCount} learned
+                                </div>
+                              )}
                           </div>
                           <span
                             className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${

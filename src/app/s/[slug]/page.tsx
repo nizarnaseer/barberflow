@@ -414,6 +414,9 @@ export default function TenantCustomerPage({
   const ticketEstWaitMin = useMemo(() => {
     if (!liveTicket || !state || liveTicket.status !== "waiting") return null;
     if (liveTicket.bookingType === "pre_book") return null;
+    if (typeof liveTicket.estimatedWaitMin === "number") {
+      return liveTicket.estimatedWaitMin;
+    }
     if (liveTicket.barberId) {
       const assignedBarber = state.barbers.find(
         (b) => b.id === liveTicket.barberId
@@ -1601,6 +1604,10 @@ export default function TenantCustomerPage({
                             </div>
                             <div className="text-[11px] text-stone-500">
                               {barber.specialty}
+                              {(barber.learnedCutsCount ?? 0) >= 3 &&
+                              barber.avgCutMin
+                                ? ` • ~${barber.avgCutMin}m avg`
+                                : ""}
                             </div>
                           </div>
                         </div>

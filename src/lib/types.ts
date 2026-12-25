@@ -148,6 +148,8 @@ export interface Booking {
   startedAt: number | null;
   estimatedEndAt: number | null;
   completedAt: number | null;
+  estimatedWaitMin?: number;
+  predictedDurationMin?: number;
 }
 
 export interface CustomerRecord {
@@ -201,6 +203,9 @@ export interface BarberWithStatus extends Barber {
   remainingMin: number;
   waitingCount: number;
   estimatedWaitMin: number;
+  paceFactor?: number;
+  avgCutMin?: number | null;
+  learnedCutsCount?: number;
 }
 
 export interface BarberRevenueStat {
@@ -248,6 +253,8 @@ export interface ShopState {
   notifications: NotificationLog[];
   todayRevenue: number;
   todayCashRevenue: number;
+  learnedNewWalkInWaitMin?: number;
+  learnedSamplesTotal?: number;
   todayQrRevenue: number;
   todayPaidCount: number;
   monthRevenue: number;

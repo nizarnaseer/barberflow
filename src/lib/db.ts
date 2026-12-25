@@ -13,6 +13,13 @@ import {
   hasProFeatures,
 } from "./plans";
 import { DEMO_SHOP_SLUG } from "./demoGuard";
+import {
+  buildPaceProfile,
+  parseServiceIds,
+  predictBookingDurationMin,
+  simulateQueueWaitTimes,
+  type CompletedCutSample,
+} from "./paceLearning";
 import type {
   Barber,
   BarberDutyStatus,
@@ -1483,6 +1490,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
     barberRes,
     activeRes,
     completedRes,
+    paceSamplesRes,
     revSummaryRes,
     barberRevRes,
     custRes,
@@ -1509,6 +1517,19 @@ export async function getShopState(slug: string): Promise<ShopState> {
     }),
     db.execute({
       sql: "SELECT * FROM bookings WHERE shop_id = ? AND status = 'completed' ORDER BY completed_at DESC LIMIT 8",
+      args: [shopId],
+    }),
+    db.execute({
+      sql: `SELECT barber_id, service_ids, total_duration_min, started_at, completed_at
+            FROM bookings
+            WHERE shop_id = ?
+              AND status = 'completed'
+              AND barber_id IS NOT NULL
+              AND started_at IS NOT NULL
+              AND completed_at IS NOT NULL
+              AND completed_at > started_at
+            ORDER BY completed_at DESC
+            LIMIT 250`,
       args: [shopId],
     }),
     db.execute({
@@ -1618,16 +1639,43 @@ export async function getShopState(slug: string): Promise<ShopState> {
     mapBooking(r as unknown as Record<string, unknown>, barberNameMap)
   );
 
-  const barbers: BarberWithStatus[] = rawBarbers.map((barber) => {
+  const paceSamples: CompletedCutSample[] = paceSamplesRes.rows.map((r) => ({
+    barberId: Number(r.barber_id),
+    serviceIds: parseServiceIds(r.service_ids),
+    plannedMin: Number(r.total_duration_min || 30),
+    startedAt: Number(r.started_at),
+    completedAt: Number(r.completed_at),
+  }));
+  const paceProfile = buildPaceProfile(paceSamples, now);
+
+  const initialBarbers: BarberWithStatus[] = rawBarbers.map((barber) => {
     const currentJob =
       activeJobs.find((job) => job.barberId === barber.id) ?? null;
+    const paceSummary = paceProfile.barbers.get(barber.id);
+    let effectiveEndAt = currentJob?.estimatedEndAt ?? null;
+    if (currentJob && currentJob.startedAt) {
+      const predictedActiveMin = predictBookingDurationMin(
+        currentJob.totalDurationMin,
+        barber.id,
+        currentJob.serviceIds,
+        paceProfile
+      );
+      effectiveEndAt = currentJob.startedAt + predictedActiveMin * 60_000;
+    }
     const remainingMin =
-      currentJob && currentJob.estimatedEndAt
-        ? Math.max(1, Math.ceil((currentJob.estimatedEndAt - now) / 60_000))
+      currentJob && effectiveEndAt
+        ? Math.max(1, Math.ceil((effectiveEndAt - now) / 60_000))
         : 0;
     const waitingForBarber = queue.filter((q) => q.barberId === barber.id);
     const queuedDuration = waitingForBarber.reduce(
-      (sum, q) => sum + q.totalDurationMin,
+      (sum, q) =>
+        sum +
+        predictBookingDurationMin(
+          q.totalDurationMin,
+          barber.id,
+          q.serviceIds,
+          paceProfile
+        ),
       0
     );
 
@@ -1638,8 +1686,34 @@ export async function getShopState(slug: string): Promise<ShopState> {
       remainingMin,
       waitingCount: waitingForBarber.length,
       estimatedWaitMin: remainingMin + queuedDuration,
+      paceFactor: paceSummary?.paceFactor ?? paceProfile.shopPaceFactor,
+      avgCutMin: paceSummary?.avgActualMin ?? null,
+      learnedCutsCount: paceSummary?.sampleCount ?? 0,
     };
   });
+
+  const simResult = simulateQueueWaitTimes({
+    barbers: initialBarbers,
+    queue,
+    defaultDurationMin: settings.defaultDurationMin,
+    paceProfile,
+  });
+
+  const queueWithEta: Booking[] = queue.map((ticket) => {
+    const est = simResult.ticketWaitMap.get(ticket.id);
+    if (!est) return ticket;
+    return {
+      ...ticket,
+      estimatedWaitMin: est.estimatedWaitMin,
+      predictedDurationMin: est.predictedDurationMin,
+    };
+  });
+
+  const barbers: BarberWithStatus[] = initialBarbers.map((barber) => ({
+    ...barber,
+    estimatedWaitMin:
+      simResult.barberWaitMap.get(barber.id) ?? barber.estimatedWaitMin,
+  }));
 
   const revSummaryRow = revSummaryRes.rows[0];
   const barberRevMap = new Map<number, Record<string, unknown>>();
@@ -1711,7 +1785,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
     upsells,
     branches,
     barbers,
-    queue,
+    queue: queueWithEta,
     preBookings,
     activeJobs,
     recentCompleted,
@@ -1719,6 +1793,8 @@ export async function getShopState(slug: string): Promise<ShopState> {
     notifications,
     todayRevenue: Number(revSummaryRow?.today_rev ?? 0),
     todayCashRevenue: Number(revSummaryRow?.today_cash ?? 0),
+    learnedNewWalkInWaitMin: simResult.newWalkInWaitMin,
+    learnedSamplesTotal: paceProfile.totalSamples,
     todayQrRevenue: Number(revSummaryRow?.today_qr ?? 0),
     todayPaidCount: Number(revSummaryRow?.today_cnt ?? 0),
     monthRevenue: Number(revSummaryRow?.month_rev ?? 0),
@@ -2067,7 +2143,36 @@ export async function updateBookingAction(
     }
 
     const durationMin = Number(booking.total_duration_min || 30);
-    const estimatedEndAt = now + durationMin * 60_000;
+    const paceRes = await db.execute({
+      sql: `SELECT barber_id, service_ids, total_duration_min, started_at, completed_at
+            FROM bookings
+            WHERE shop_id = ?
+              AND status = 'completed'
+              AND barber_id IS NOT NULL
+              AND started_at IS NOT NULL
+              AND completed_at IS NOT NULL
+              AND completed_at > started_at
+            ORDER BY completed_at DESC
+            LIMIT 120`,
+      args: [shopId],
+    });
+    const startPaceProfile = buildPaceProfile(
+      paceRes.rows.map((r) => ({
+        barberId: Number(r.barber_id),
+        serviceIds: parseServiceIds(r.service_ids),
+        plannedMin: Number(r.total_duration_min || 30),
+        startedAt: Number(r.started_at),
+        completedAt: Number(r.completed_at),
+      })),
+      now
+    );
+    const learnedDurationMin = predictBookingDurationMin(
+      durationMin,
+      targetBarberId,
+      parseServiceIds(booking.service_ids),
+      startPaceProfile
+    );
+    const estimatedEndAt = now + learnedDurationMin * 60_000;
 
     await db.execute({
       sql: `UPDATE bookings
