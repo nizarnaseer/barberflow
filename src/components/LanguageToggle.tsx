@@ -24,7 +24,7 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
         aria-checked={!isBm}
         onClick={() => setLang("en")}
         className={`relative z-10 flex h-full cursor-pointer items-center justify-center rounded-full text-[11px] font-semibold tracking-wide transition-colors duration-200 ${
-          !isBm ? "text-white" : "text-stone-500 hover:text-stone-800"
+          !isBm ? "text-white" : "text-stone-600 hover:text-stone-900"
         }`}
       >
         EN
@@ -35,7 +35,7 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
         aria-checked={isBm}
         onClick={() => setLang("bm")}
         className={`relative z-10 flex h-full cursor-pointer items-center justify-center rounded-full text-[11px] font-semibold tracking-wide transition-colors duration-200 ${
-          isBm ? "text-white" : "text-stone-500 hover:text-stone-800"
+          isBm ? "text-white" : "text-stone-600 hover:text-stone-900"
         }`}
       >
         BM

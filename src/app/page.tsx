@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   Award,
@@ -147,7 +148,9 @@ export default function HomePage() {
           "Pelanggan pantau kedudukan tiket sendiri secara langsung di telefon"
         ),
       ],
-      image: "/demo/03-checkin.png?v=2",
+      image: "/demo/03-checkin.png",
+      imgWidth: 1440,
+      imgHeight: 900,
       url: "www.barbers.com.my/s/crown-blade",
       href: "/s/crown-blade",
       cta: t("Try Live Check-In Page", "Cuba Halaman Daftar Masuk"),
@@ -176,7 +179,9 @@ export default function HomePage() {
           "Peringatan automatik 3j / 1j / 30m & Upsell Servis Pintar AI"
         ),
       ],
-      image: "/demo/03b-booking-form.png?v=2",
+      image: "/demo/03b-booking-form.png",
+      imgWidth: 1440,
+      imgHeight: 900,
       url: "www.barbers.com.my/s/crown-blade#book-now",
       href: "/s/crown-blade#book-now",
       cta: t("Try 3-Step Booking Form", "Cuba Borang Tempahan 3-Langkah"),
@@ -205,7 +210,9 @@ export default function HomePage() {
           "Staf boleh mainkan muzik YouTube terus dari Konsol"
         ),
       ],
-      image: "/demo/04-display.png?v=2",
+      image: "/demo/04-display.png",
+      imgWidth: 1600,
+      imgHeight: 900,
       url: "www.barbers.com.my/s/crown-blade/display",
       href: "/s/crown-blade/display",
       cta: t("Open Live TV Queue Board", "Buka Papan Giliran TV"),
@@ -234,7 +241,9 @@ export default function HomePage() {
           "Peratus komisen boleh laras dengan eksport CSV & PDF 1-klik"
         ),
       ],
-      image: "/demo/06-owner-ranking.png?v=2",
+      image: "/demo/06-owner-ranking.png",
+      imgWidth: 1440,
+      imgHeight: 900,
       url: "www.barbers.com.my/s/crown-blade/admin",
       href: "/s/crown-blade/admin",
       cta: t("View Owner Console (PIN: 0000)", "Lihat Konsol Pemilik (PIN: 0000)"),
@@ -262,7 +271,7 @@ export default function HomePage() {
             <span className="text-base font-bold tracking-tight text-stone-900">
               Barbers
             </span>
-            <span className="hidden rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-stone-500 sm:inline">
+            <span className="hidden rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-stone-600 sm:inline">
               www.barbers.com.my
             </span>
           </Link>
@@ -423,7 +432,7 @@ export default function HomePage() {
                     <div className="text-xs font-semibold text-stone-900">
                       {item.title}
                     </div>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-stone-500">
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-stone-600">
                       {item.desc}
                     </p>
                   </div>
@@ -445,7 +454,7 @@ export default function HomePage() {
                 "Aktifkan kedai gunting anda dalam 3 langkah mudah."
               )}
             </h2>
-            <p className="mt-2 text-sm text-stone-500">
+            <p className="mt-2 text-sm text-stone-600">
               {t(
                 "No IT setup, no waiting for hardware delivery, and no complicated training.",
                 "Tiada pemasangan IT, tak perlu tunggu penghantaran mesin, dan sangat mudah digunakan."
@@ -636,16 +645,18 @@ export default function HomePage() {
                         <span className="h-2 w-2 rounded-full bg-stone-300" />
                         <span className="h-2 w-2 rounded-full bg-stone-300" />
                       </div>
-                      <span className="truncate font-mono text-[10px] text-stone-500">
+                      <span className="truncate font-mono text-[10px] text-stone-600">
                         {item.url}
                       </span>
                       <span className="w-8" />
                     </div>
                     <div className="aspect-[16/10] w-full overflow-hidden bg-stone-100">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <Image
                         src={item.image}
                         alt={item.title}
+                        width={item.imgWidth}
+                        height={item.imgHeight}
+                        sizes="(max-width: 1024px) 100vw, 660px"
                         className="h-full w-full object-cover object-top"
                       />
                     </div>
@@ -703,7 +714,7 @@ export default function HomePage() {
                   "Cuba Crown & Blade Barbershop secara langsung."
                 )}
               </h2>
-              <p className="mt-1 text-sm text-stone-500">
+              <p className="mt-1 text-sm text-stone-600">
                 {t(
                   "Click any screen below to experience exactly what your customers and staff will see.",
                   "Klik mana-mana skrin di bawah untuk mencuba pengalaman pelanggan & staf."
@@ -730,7 +741,9 @@ export default function HomePage() {
                   "What your customers see on their phone",
                   "Paparan pelanggan di telefon pintar"
                 ),
-                image: "/demo/03-checkin.png?v=2",
+                image: "/demo/03-checkin.png",
+                imgWidth: 1440,
+                imgHeight: 900,
                 href: "/s/crown-blade",
                 badge: t("Customer View", "Paparan Pelanggan"),
                 note: t(
@@ -747,7 +760,9 @@ export default function HomePage() {
                   "What plays on your waiting-area TV",
                   "Paparan TV di ruang menunggu"
                 ),
-                image: "/demo/04-display.png?v=2",
+                image: "/demo/04-display.png",
+                imgWidth: 1600,
+                imgHeight: 900,
                 href: "/s/crown-blade/display",
                 badge: t("TV Display", "Paparan TV"),
                 note: t(
@@ -764,7 +779,9 @@ export default function HomePage() {
                   "What your team uses every day",
                   "Digunakan oleh pasukan anda setiap hari"
                 ),
-                image: "/demo/05-console.png?v=2",
+                image: "/demo/05-console.png",
+                imgWidth: 1440,
+                imgHeight: 900,
                 href: "/s/crown-blade/admin",
                 badge: t("Admin View", "Paparan Admin"),
                 note: t(
@@ -779,10 +796,12 @@ export default function HomePage() {
                 className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs transition hover:border-[#113C2D] hover:shadow-md"
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-stone-100">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <Image
                     src={ex.image}
                     alt={ex.title}
+                    width={ex.imgWidth}
+                    height={ex.imgHeight}
+                    sizes="(max-width: 768px) 100vw, 380px"
                     className="h-full w-full object-cover object-top transition duration-300 group-hover:scale-105"
                   />
                   <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#113C2D] shadow-xs">
@@ -794,12 +813,12 @@ export default function HomePage() {
                     <h3 className="text-sm font-bold text-stone-900">
                       {ex.title}
                     </h3>
-                    <p className="mt-0.5 text-xs text-stone-500">
+                    <p className="mt-0.5 text-xs text-stone-600">
                       {ex.subtitle}
                     </p>
                   </div>
                   <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 text-xs">
-                    <span className="text-[11px] text-stone-500">{ex.note}</span>
+                    <span className="text-[11px] text-stone-600">{ex.note}</span>
                     <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#113C2D]">
                       {t("Open", "Buka")}
                       <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
@@ -816,7 +835,7 @@ export default function HomePage() {
           <section id="workspaces" className="space-y-6">
             <div className="flex flex-col justify-between gap-2 border-b border-stone-200 pb-4 sm:flex-row sm:items-end">
               <div>
-                <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
+                <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-600">
                   {t("Shop Directory", "Direktori Kedai")}
                 </div>
                 <h2 className="mt-1 text-xl font-semibold text-stone-900">
@@ -847,6 +866,8 @@ export default function HomePage() {
                         <img
                           src={shop.logoUrl}
                           alt={shop.shopName}
+                          width={40}
+                          height={40}
                           className="h-10 w-10 shrink-0 rounded-lg border border-stone-200 object-cover"
                         />
                       )}
@@ -859,18 +880,18 @@ export default function HomePage() {
                             {shop.plan}
                           </span>
                         </div>
-                        <div className="mt-1 font-mono text-xs text-stone-500">
+                        <div className="mt-1 font-mono text-xs text-stone-600">
                           /s/{shop.slug}
                           {shop.ssmNumber ? ` • SSM ${shop.ssmNumber}` : ""}
                         </div>
                         {shop.address && (
-                          <div className="mt-1 text-xs text-stone-500">
+                          <div className="mt-1 text-xs text-stone-600">
                             {shop.address}
                           </div>
                         )}
                       </div>
                     </div>
-                    <div className="text-right font-mono text-xs tabular-nums text-stone-500">
+                    <div className="text-right font-mono text-xs tabular-nums text-stone-600">
                       <div>
                         {shop.barberCount} {t("barbers", "barber")}
                       </div>
@@ -892,14 +913,14 @@ export default function HomePage() {
                       href={`/s/${shop.slug}/admin`}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
                     >
-                      <SlidersHorizontal className="h-3.5 w-3.5 text-stone-500" />
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-stone-600" />
                       {t("Console", "Konsol")}
                     </Link>
                     <Link
                       href={`/s/${shop.slug}/display`}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-100"
                     >
-                      <Monitor className="h-3.5 w-3.5 text-stone-500" />
+                      <Monitor className="h-3.5 w-3.5 text-stone-600" />
                       {t("Queue Board", "Papan Giliran")}
                     </Link>
                   </div>
@@ -913,13 +934,13 @@ export default function HomePage() {
         <section id="pricing" className="space-y-8">
           <div className="flex flex-col items-start justify-between gap-4 border-b border-stone-200 pb-5 sm:flex-row sm:items-end">
             <div>
-              <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
+              <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-600">
                 {t("Simple Monthly & Yearly Plans", "Pelan Bulanan & Tahunan Ringkas")}
               </div>
               <h2 className="mt-1 text-2xl font-bold tracking-tight text-stone-900">
                 {t("Transparent Pricing Plans", "Pelan Harga Telus")}
               </h2>
-              <p className="mt-1 text-xs text-stone-500">
+              <p className="mt-1 text-xs text-stone-600">
                 {t(
                   "No iPad, TV, or special hardware supplied. Run on any phone, tablet, laptop, or Smart TV browser you already own.",
                   "Tiada iPad, TV atau perkakasan khas dibekalkan. Guna telefon, tablet, laptop atau Smart TV sedia ada anda."
@@ -937,7 +958,7 @@ export default function HomePage() {
                     className={`rounded-full px-4 py-1.5 transition ${
                       billingCycle === "monthly"
                         ? "bg-white text-stone-900 shadow-xs"
-                        : "text-stone-500 hover:text-stone-800"
+                        : "text-stone-600 hover:text-stone-800"
                     }`}
                   >
                     {t("Monthly", "Bulanan")}
@@ -948,7 +969,7 @@ export default function HomePage() {
                     className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 transition ${
                       billingCycle === "yearly"
                         ? "bg-[#113C2D] text-white shadow-xs"
-                        : "text-stone-500 hover:text-stone-800"
+                        : "text-stone-600 hover:text-stone-800"
                     }`}
                   >
                     {t("Yearly", "Tahunan")}
@@ -1005,7 +1026,7 @@ export default function HomePage() {
                         <span className="text-3xl font-bold tracking-tight tabular-nums text-stone-900">
                           RM {plan.priceMyr}
                         </span>
-                        <span className="text-xs text-stone-500">
+                        <span className="text-xs text-stone-600">
                           {planPeriodLabel(plan.id)}
                         </span>
                       </div>
@@ -1013,7 +1034,7 @@ export default function HomePage() {
                       <div className="space-y-1.5">
                         {savings.hasDiscount && (
                           <div className="flex items-center gap-2 text-xs">
-                            <span className="font-mono text-stone-400 line-through">
+                            <span className="font-mono text-stone-500 line-through">
                               RM {savings.fullAnnualPrice}
                             </span>
                             <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
@@ -1028,7 +1049,7 @@ export default function HomePage() {
                           <span className="text-3xl font-bold tracking-tight tabular-nums text-stone-900">
                             RM {savings.effectiveYearlyPrice}
                           </span>
-                          <span className="text-xs text-stone-500">
+                          <span className="text-xs text-stone-600">
                             {t("/yr", "/thn")}
                           </span>
                         </div>
@@ -1042,7 +1063,7 @@ export default function HomePage() {
                             )}
                           </div>
                         ) : (
-                          <div className="text-[11px] text-stone-500">
+                          <div className="text-[11px] text-stone-600">
                             ≈ RM {savings.monthlyEquivalentRounded}
                             {t("/mo", "/bln")}
                           </div>
@@ -1054,7 +1075,7 @@ export default function HomePage() {
                           <span className="text-3xl font-bold tracking-tight tabular-nums text-stone-900">
                             RM {plan.priceMyr}
                           </span>
-                          <span className="text-xs text-stone-500">
+                          <span className="text-xs text-stone-600">
                             {planPeriodLabel(plan.id)}
                           </span>
                         </div>
@@ -1082,7 +1103,7 @@ export default function HomePage() {
                     )}
                   </div>
 
-                  <p className="mt-2 text-xs leading-relaxed text-stone-500">
+                  <p className="mt-2 text-xs leading-relaxed text-stone-600">
                     {plan.desc}
                   </p>
 
@@ -1126,7 +1147,7 @@ export default function HomePage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-stone-200 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                  <tr className="border-b border-stone-200 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
                     <th className="px-5 py-3">{t("Feature", "Ciri")}</th>
                     <th className="px-5 py-3">
                       {t("7-Day Trial", "Percubaan 7 Hari")}
@@ -1404,7 +1425,7 @@ export default function HomePage() {
             }}
           />
           <div className="border-b border-stone-200 pb-4">
-            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
+            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-600">
               {t("Frequently Asked Questions", "Soalan Lazim")}
             </div>
             <h2 className="mt-1 text-xl font-semibold text-stone-900">
@@ -1461,7 +1482,7 @@ export default function HomePage() {
                 <h3 className="text-sm font-semibold text-stone-900">
                   {item.q}
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-stone-500">
+                <p className="mt-1.5 text-xs leading-relaxed text-stone-600">
                   {item.a}
                 </p>
               </div>
@@ -1502,7 +1523,7 @@ export default function HomePage() {
       </main>
 
       <footer className="border-t border-stone-200 bg-white py-6">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-xs text-stone-500 sm:flex-row sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-xs text-stone-600 sm:flex-row sm:px-6">
           <span>
             © {new Date().getFullYear()} www.barbers.com.my.{" "}
             {t("All rights reserved.", "Hak cipta terpelihara.")}

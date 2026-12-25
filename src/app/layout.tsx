@@ -131,6 +131,14 @@ export default function RootLayout({
 
   return (
     <html lang="en" className="h-full antialiased">
+      <head>
+        <link
+          rel="alternate"
+          type="text/markdown"
+          href="/llms.txt"
+          title="Barbers AI Summary"
+        />
+      </head>
       <body className="min-h-full bg-[#F7F6F2] text-stone-900 flex flex-col selection:bg-[#113C2D] selection:text-white">
         <script
           type="application/ld+json"
