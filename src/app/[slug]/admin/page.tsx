@@ -1430,80 +1430,13 @@ export default function TenantAdminPage({
               <Users className="h-3.5 w-3.5" />
               Floor ({queue.length})
             </button>
-            {hasProFeatures(settings.plan, settings.trialEndsAt) && (
-              <button
-                type="button"
-                data-guide-target="music"
-                onClick={() => setTab("music")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
-                  tab === "music"
-                    ? "bg-[#113C2D] text-white"
-                    : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-                }`}
-              >
-                <Music className="h-3.5 w-3.5" />
-                TV Music
-              </button>
-            )}
             <button
               type="button"
-              data-guide-target="services"
-              onClick={() => setTab("services")}
+              onClick={() => {
+                if (tab === "floor") setTab("barbers");
+              }}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
-                tab === "services"
-                  ? "bg-[#113C2D] text-white"
-                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-              }`}
-            >
-              <Scissors className="h-3.5 w-3.5" />
-              Services ({services.length})
-            </button>
-            <button
-              type="button"
-              data-guide-target="customers"
-              onClick={() => setTab("customers")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
-                tab === "customers"
-                  ? "bg-[#113C2D] text-white"
-                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-              }`}
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-              Customers ({customers.length})
-            </button>
-            <button
-              type="button"
-              data-guide-target="reports"
-              onClick={() => setTab("reports")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
-                tab === "reports"
-                  ? "bg-[#113C2D] text-white"
-                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-              }`}
-            >
-              <Trophy className="h-3.5 w-3.5" />
-              Sales &amp; Ranking
-            </button>
-            {settings.plan === "enterprise" && (
-              <button
-                type="button"
-                onClick={() => setTab("branches")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
-                  tab === "branches"
-                    ? "bg-[#113C2D] text-white"
-                    : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-                }`}
-              >
-                <Building2 className="h-3.5 w-3.5" />
-                Branches ({Math.max(1, (state.branches ?? []).length)}/5)
-              </button>
-            )}
-            <button
-              type="button"
-              data-guide-target="barbers"
-              onClick={() => setTab("barbers")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
-                tab === "barbers"
+                tab !== "floor"
                   ? "bg-[#113C2D] text-white"
                   : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
               }`}
@@ -1530,6 +1463,46 @@ export default function TenantAdminPage({
             </button>
           </div>
         </div>
+
+        {tab !== "floor" && (
+          <div className="rounded-xl border border-stone-200 bg-white p-2 shadow-xs">
+            <div className="mb-1.5 px-2 pt-1 text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+              Settings (Owner &amp; Admin Only)
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { key: "barbers", label: "Barbers & Shop", icon: Settings, show: true },
+                  { key: "services", label: `Services (${services.length})`, icon: Scissors, show: true },
+                  { key: "customers", label: `Customers (${customers.length})`, icon: MessageCircle, show: true },
+                  { key: "reports", label: "Sales & Ranking", icon: Trophy, show: true },
+                  { key: "music", label: "TV Music", icon: Music, show: hasProFeatures(settings.plan, settings.trialEndsAt) },
+                  { key: "branches", label: `Branches (${Math.max(1, (state.branches ?? []).length)}/5)`, icon: Building2, show: settings.plan === "enterprise" },
+                ] as const
+              )
+                .filter((item) => item.show)
+                .map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      data-guide-target={item.key}
+                      onClick={() => setTab(item.key)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition ${
+                        tab === item.key
+                          ? "bg-[#113C2D] text-white"
+                          : "border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {item.label}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        )}
 
         {toast && (
           <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">

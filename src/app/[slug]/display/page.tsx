@@ -355,7 +355,7 @@ export default function TenantDisplayPage({
       // Safety fallback: guarantee music volume restores even if speech onend never fires
       duckSafetyTimerRef.current = setTimeout(() => {
         restoreMusicAfterAnnouncement(gen);
-      }, 25_000);
+      }, 45_000);
 
       const runRound = (round: 1 | 2) => {
         if (gen !== announcementGenRef.current) return;
