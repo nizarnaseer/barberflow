@@ -594,7 +594,7 @@ export default function ClientDemoPage() {
       try {
         recorder = new MediaRecorder(combinedStream, {
           mimeType: mime,
-          videoBitsPerSecond: 4_000_000,
+          videoBitsPerSecond: 16_000_000,
         });
       } catch {
         combinedStream = canvasStream;
@@ -604,7 +604,7 @@ export default function ClientDemoPage() {
           ) ?? "video/webm";
         recorder = new MediaRecorder(combinedStream, {
           mimeType: mime,
-          videoBitsPerSecond: 4_000_000,
+          videoBitsPerSecond: 16_000_000,
         });
       }
       setAdExt(mime.includes("mp4") ? "mp4" : "webm");
@@ -876,23 +876,45 @@ export default function ClientDemoPage() {
           const zoom = 1 + 0.045 * Math.sin(localT * Math.PI);
           const imgAspect = sc.el.width / sc.el.height;
           const boxAspect = frameW / frameH;
-          let drawW = 0;
-          let drawH = 0;
-          if (imgAspect > boxAspect) {
-            drawW = frameW * zoom;
-            drawH = drawW / imgAspect;
-          } else {
-            drawH = frameH * zoom;
-            drawW = drawH * imgAspect;
-          }
-          const dx = frameX + (frameW - drawW) / 2;
-          const dy = frameY + (frameH - drawH) / 2;
-          ctx.fillStyle = "#FFFFFF";
-          ctx.fillRect(frameX, frameY, frameW, frameH);
-          ctx.drawImage(sc.el, dx, dy, drawW, drawH);
-
           const hxNum = parseFloat(sc.hotspotX) / 100;
           const hyNum = parseFloat(sc.hotspotY) / 100;
+          let drawW = 0;
+          let drawH = 0;
+          let dx = 0;
+          let dy = 0;
+          if (isPortrait) {
+            // Portrait: fill the frame (cover) and pan toward the hotspot so UI text stays large & sharp
+            if (imgAspect > boxAspect) {
+              drawH = frameH * zoom;
+              drawW = drawH * imgAspect;
+            } else {
+              drawW = frameW * zoom;
+              drawH = drawW / imgAspect;
+            }
+            const panEase = 0.5 - 0.5 * Math.cos(Math.min(1, localT * 1.6) * Math.PI);
+            const focusX = 0.5 + (hxNum - 0.5) * panEase;
+            const focusY = 0.5 + (hyNum - 0.5) * panEase;
+            dx = frameX + frameW / 2 - drawW * focusX;
+            dy = frameY + frameH / 2 - drawH * focusY;
+            dx = Math.min(frameX, Math.max(frameX + frameW - drawW, dx));
+            dy = Math.min(frameY, Math.max(frameY + frameH - drawH, dy));
+          } else {
+            if (imgAspect > boxAspect) {
+              drawW = frameW * zoom;
+              drawH = drawW / imgAspect;
+            } else {
+              drawH = frameH * zoom;
+              drawW = drawH * imgAspect;
+            }
+            dx = frameX + (frameW - drawW) / 2;
+            dy = frameY + (frameH - drawH) / 2;
+          }
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(frameX, frameY, frameW, frameH);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(sc.el, dx, dy, drawW, drawH);
+
           const px = dx + drawW * hxNum;
           const py = dy + drawH * hyNum;
           const pulse = 18 + 14 * Math.abs(Math.sin(localT * Math.PI * 3));
