@@ -31,6 +31,100 @@ import { getShopBlockReason, hasProFeatures } from "@/lib/plans";
 import { useLanguage, type Locale } from "@/lib/i18n";
 import type { Booking, LoyaltyStatus } from "@/lib/types";
 
+type TranslateFn = (en: string, bm: string, ta?: string) => string;
+
+function translateCategory(cat: string, t: TranslateFn): string {
+  const key = cat.trim().toLowerCase();
+  if (key === "all") return t("All", "Semua", "அனைத்தும்");
+  if (key === "haircut") return t("Haircut", "Gunting Rambut", "முடி வெட்டு");
+  if (key === "combo") return t("Combo", "Kombo", "கூட்டு");
+  if (key === "beard") return t("Beard", "Janggut", "தாடி");
+  if (key === "add-on" || key === "addon") return t("Add-On", "Tambahan", "கூடுதல்");
+  return cat;
+}
+
+function translateSpecialty(specialty: string, t: TranslateFn): string {
+  const key = specialty.trim().toLowerCase();
+  if (key === "master barber")
+    return t("Master Barber", "Tukang Gunting Utama", "தலைமை சிகை அலங்காரர்");
+  if (key === "senior barber")
+    return t("Senior Barber", "Tukang Gunting Kanan", "மூத்த சிகை அலங்காரர்");
+  if (key === "fade specialist")
+    return t("Fade Specialist", "Pakar Fade", "ஃபேட் நிபுணர்");
+  if (key === "junior barber")
+    return t("Junior Barber", "Tukang Gunting Muda", "இளைய சிகை அலங்காரர்");
+  return specialty;
+}
+
+function translateDefaultService(
+  name: string,
+  description: string,
+  t: TranslateFn
+): { name: string; description: string } {
+  const key = name.trim().toLowerCase();
+  if (key === "classic haircut") {
+    return {
+      name: t("Classic Haircut", "Gunting Rambut Klasik", "கிளாசிக் முடி வெட்டு"),
+      description: t(
+        description,
+        "Guntingan gunting & mesin kemas termasuk cukuran leher dan penggayaan.",
+        "கழுத்து ஷேவ் மற்றும் ஸ்டைலிங்குடன் துல்லியமான கத்தரிக்கோல் & கிளிப்பர் வெட்டு."
+      ),
+    };
+  }
+  if (key === "skin fade / taper") {
+    return {
+      name: t("Skin Fade / Taper", "Skin Fade / Taper", "ஸ்கின் ஃபேட் / டேப்பர்"),
+      description: t(
+        description,
+        "Fade kosong yang licin dengan kemasan garisan tepi yang tajam.",
+        "கூர்மையான லைன்-அப் உடன் சீரான ஜீரோ-கேப் ஃபேட்."
+      ),
+    };
+  }
+  if (key === "haircut + beard trim") {
+    return {
+      name: t("Haircut + Beard Trim", "Gunting Rambut + Kemas Janggut", "முடி வெட்டு + தாடி திருத்தம்"),
+      description: t(
+        description,
+        "Guntingan rambut penuh bersama pembentukan janggut dan kemasan pisau cukur.",
+        "தாடி வடிவமைப்பு மற்றும் ரேசர் ஃபினிஷுடன் முழு முடி வெட்டு."
+      ),
+    };
+  }
+  if (key === "beard trim & hot towel") {
+    return {
+      name: t("Beard Trim & Hot Towel", "Kemas Janggut & Tuala Panas", "தாடி திருத்தம் & சூடான துண்டு"),
+      description: t(
+        description,
+        "Pembentukan janggut terperinci dengan rawatan tuala panas.",
+        "சூடான துண்டு சிகிச்சையுடன் துல்லியமான தாடி வடிவமைப்பு."
+      ),
+    };
+  }
+  if (key === "kids cut (under 12)") {
+    return {
+      name: t("Kids Cut (Under 12)", "Gunting Kanak-Kanak (Bawah 12)", "சிறுவர் முடி வெட்டு (12 வயதுக்கு கீழ்)"),
+      description: t(
+        description,
+        "Guntingan lembut dan kemas untuk si cilik.",
+        "சிறுவர்களுக்கான மென்மையான மற்றும் சுத்தமான முடி வெட்டு."
+      ),
+    };
+  }
+  if (key === "hair wash & styling") {
+    return {
+      name: t("Hair Wash & Styling", "Cuci Rambut & Penggayaan", "தலை குளியல் & ஸ்டைலிங்"),
+      description: t(
+        description,
+        "Cuci rambut bersama urutan kepala, pengeringan dan kemasan pomade.",
+        "உச்சந்தலை மசாஜ், உலர்த்துதல் மற்றும் பொமேட் ஸ்டைலிங்."
+      ),
+    };
+  }
+  return { name, description };
+}
+
 export default function TenantCustomerPage({
   params,
 }: {
@@ -1214,7 +1308,7 @@ export default function TenantCustomerPage({
                         {barber.name}
                       </div>
                       <div className="text-[11px] text-stone-500">
-                        {barber.specialty}
+                        {translateSpecialty(barber.specialty, t)}
                       </div>
                     </div>
                   </div>
@@ -1498,9 +1592,7 @@ export default function TenantCustomerPage({
                             : "border-stone-200 bg-white text-stone-600 hover:border-stone-300 hover:text-stone-900"
                         }`}
                       >
-                        {cat === "All"
-                          ? t("All", "Semua", "அனைத்தும்")
-                          : cat}
+                        {translateCategory(cat, t)}
                       </button>
                     ))}
                   </div>
@@ -1509,6 +1601,11 @@ export default function TenantCustomerPage({
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredServices.map((service) => {
                   const selected = selectedServiceIds.includes(service.id);
+                  const translatedSvc = translateDefaultService(
+                    service.name,
+                    service.description,
+                    t
+                  );
                   return (
                     <button
                       key={service.id}
@@ -1523,10 +1620,10 @@ export default function TenantCustomerPage({
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="text-[10px] font-medium uppercase tracking-wider text-stone-500">
-                            {service.category}
+                            {translateCategory(service.category, t)}
                           </div>
                           <div className="mt-0.5 text-sm font-semibold text-stone-900">
-                            {service.name}
+                            {translatedSvc.name}
                           </div>
                         </div>
                         <div
@@ -1539,15 +1636,15 @@ export default function TenantCustomerPage({
                           <Check className="h-3 w-3" />
                         </div>
                       </div>
-                      {service.description && (
+                      {translatedSvc.description && (
                         <p className="mt-2 text-xs leading-relaxed text-stone-500">
-                          {service.description}
+                          {translatedSvc.description}
                         </p>
                       )}
                       <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 text-xs">
                         <span className="inline-flex items-center gap-1 tabular-nums text-stone-500">
                           <Clock className="h-3 w-3" />
-                          {service.durationMin} min
+                          {service.durationMin} {t("min", "min", "நிமிடம்")}
                         </span>
                         <span className="font-semibold tabular-nums text-stone-900">
                           {settings.currency} {service.price}
@@ -1700,7 +1797,7 @@ export default function TenantCustomerPage({
                               {barber.name}
                             </div>
                             <div className="text-[11px] text-stone-500">
-                              {barber.specialty}
+                              {translateSpecialty(barber.specialty, t)}
                               {(barber.learnedCutsCount ?? 0) >= 3 &&
                               barber.avgCutMin
                                 ? ` • ~${barber.avgCutMin}m avg`
