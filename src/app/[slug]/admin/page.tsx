@@ -63,6 +63,7 @@ import {
   isTrialExpired,
 } from "@/lib/plans";
 import { DEMO_SHOP_SLUG } from "@/lib/demoGuard";
+import { useLanguage } from "@/lib/i18n";
 import { TopNav } from "@/components/TopNav";
 import { QrModal } from "@/components/QrModal";
 import { AdminGuideModal } from "@/components/AdminGuideModal";
@@ -88,6 +89,7 @@ export default function TenantAdminPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  const { t } = useLanguage();
   const { slug } = use(params);
   const router = useRouter();
   const { state, loading, notFound, connected, refresh, applyState } =
@@ -1269,11 +1271,18 @@ export default function TenantAdminPage({
               </div>
               <div>
                 <h1 className="text-base font-semibold text-stone-900">
-                  Staff PIN Required
+                  {t(
+                    "Staff PIN Required",
+                    "PIN Kakitangan Diperlukan",
+                    "ஊழியர் PIN தேவை"
+                  )}
                 </h1>
                 <p className="text-xs text-stone-500">
-                  Enter staff PIN to access {settings.shopName} console &amp;
-                  sales.
+                  {t(
+                    `Enter staff PIN to access ${settings.shopName} console & sales.`,
+                    `Masukkan PIN kakitangan untuk akses konsol & jualan ${settings.shopName}.`,
+                    `${settings.shopName} கட்டுப்பாட்டு அறை மற்றும் விற்பனையை அணுக PIN ஐ உள்ளிடவும்.`
+                  )}
                 </p>
               </div>
             </div>
@@ -1301,7 +1310,9 @@ export default function TenantAdminPage({
                 disabled={verifyingPin}
                 className="w-full rounded-lg bg-[#113C2D] py-2.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
               >
-                {verifyingPin ? "Verifying..." : "Unlock Console"}
+                {verifyingPin
+                  ? t("Verifying...", "Mengesahkan...", "சரிபார்க்கிறது...")
+                  : t("Unlock Console", "Buka Konsol", "கட்டுப்பாட்டைத் திற")}
               </button>
             </form>
           </div>
@@ -1334,16 +1345,29 @@ export default function TenantAdminPage({
             <div>
               <strong>
                 {isTrialExpired(settings.plan, settings.trialEndsAt)
-                  ? "Your 7-Day Free Trial has expired."
-                  : `7-Day Free Trial • ${getTrialDaysLeft(settings.trialEndsAt)} day(s) left`}
+                  ? t(
+                      "Your 7-Day Free Trial has expired.",
+                      "Percubaan Percuma 7 Hari anda telah tamat.",
+                      "உங்கள் 7-நாள் இலவச சோதனை முடிவடைந்தது."
+                    )
+                  : t(
+                      `7-Day Free Trial • ${getTrialDaysLeft(settings.trialEndsAt)} day(s) left`,
+                      `Percubaan Percuma 7 Hari • ${getTrialDaysLeft(settings.trialEndsAt)} hari lagi`,
+                      `7-நாள் இலவச சோதனை • ${getTrialDaysLeft(settings.trialEndsAt)} நாட்கள் மீதம்`
+                    )}
               </strong>{" "}
-              — Upgrade anytime to keep Pro features without interruption.
+              —{" "}
+              {t(
+                "Upgrade anytime to keep Pro features without interruption.",
+                "Naik taraf bila-bila masa untuk kekalkan ciri Pro tanpa gangguan.",
+                "தடையில்லாமல் Pro அம்சங்களைத் தொடர எப்போது வேண்டுமானாலும் மேம்படுத்தவும்."
+              )}
             </div>
             <Link
               href={`/${slug}/billing?upgrade=pro`}
               className="shrink-0 rounded-lg bg-[#113C2D] px-3.5 py-1.5 font-semibold text-white hover:bg-[#0C2C21]"
             >
-              Upgrade Plan
+              {t("Upgrade Plan", "Naik Taraf Pelan", "திட்டத்தை மேம்படுத்து")}
             </Link>
           </div>
         )}
@@ -1390,8 +1414,8 @@ export default function TenantAdminPage({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-stone-500">
-                Operations Console • {settings.plan.toUpperCase()} (
-                {settings.subscriptionStatus})
+                {t("Operations Console", "Konsol Operasi", "செயல்பாட்டு அறை")} •{" "}
+                {settings.plan.toUpperCase()} ({settings.subscriptionStatus})
               </div>
               {settings.plan === "enterprise" &&
                 (state.branches ?? []).length > 1 && (
@@ -1412,7 +1436,11 @@ export default function TenantAdminPage({
                 )}
             </div>
             <h1 className="mt-0.5 text-xl font-semibold text-stone-900">
-              Floor, Services &amp; Settings
+              {t(
+                "Floor, Services & Settings",
+                "Lantai, Servis & Tetapan",
+                "தளம், சேவைகள் & அமைப்புகள்"
+              )}
             </h1>
           </div>
 
@@ -1428,7 +1456,7 @@ export default function TenantAdminPage({
               }`}
             >
               <Users className="h-3.5 w-3.5" />
-              Floor ({queue.length})
+              {t("Floor", "Lantai", "தளம்")} ({queue.length})
             </button>
             <button
               type="button"
@@ -1442,7 +1470,7 @@ export default function TenantAdminPage({
               }`}
             >
               <Settings className="h-3.5 w-3.5" />
-              Settings
+              {t("Settings", "Tetapan", "அமைப்புகள்")}
             </button>
             <button
               type="button"
@@ -1451,7 +1479,7 @@ export default function TenantAdminPage({
               className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-600 transition hover:border-[#113C2D]/40 hover:text-[#113C2D]"
             >
               <HelpCircle className="h-3.5 w-3.5" />
-              Quick Guide
+              {t("Quick Guide", "Panduan Pantas", "விரைவு வழிகாட்டி")}
             </button>
             <button
               type="button"
@@ -1467,17 +1495,51 @@ export default function TenantAdminPage({
         {tab !== "floor" && (
           <div className="rounded-xl border border-stone-200 bg-white p-2 shadow-xs">
             <div className="mb-1.5 px-2 pt-1 text-[10px] font-semibold uppercase tracking-wider text-stone-500">
-              Settings (Owner &amp; Admin Only)
+              {t(
+                "Settings (Owner & Admin Only)",
+                "Tetapan (Pemilik & Admin Sahaja)",
+                "அமைப்புகள் (உரிமையாளர் & நிர்வாகி மட்டும்)"
+              )}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  { key: "barbers", label: "Barbers & Shop", icon: Settings, show: true },
-                  { key: "services", label: `Services (${services.length})`, icon: Scissors, show: true },
-                  { key: "customers", label: `Customers (${customers.length})`, icon: MessageCircle, show: true },
-                  { key: "reports", label: "Sales & Ranking", icon: Trophy, show: true },
-                  { key: "music", label: "TV Music", icon: Music, show: hasProFeatures(settings.plan, settings.trialEndsAt) },
-                  { key: "branches", label: `Branches (${Math.max(1, (state.branches ?? []).length)}/5)`, icon: Building2, show: settings.plan === "enterprise" },
+                  {
+                    key: "barbers",
+                    label: t("Barbers & Shop", "Tukang Gunting & Kedai", "முடிதிருத்துநர் & கடை"),
+                    icon: Settings,
+                    show: true,
+                  },
+                  {
+                    key: "services",
+                    label: `${t("Services", "Servis", "சேவைகள்")} (${services.length})`,
+                    icon: Scissors,
+                    show: true,
+                  },
+                  {
+                    key: "customers",
+                    label: `${t("Customers", "Pelanggan", "வாடிக்கையாளர்கள்")} (${customers.length})`,
+                    icon: MessageCircle,
+                    show: true,
+                  },
+                  {
+                    key: "reports",
+                    label: t("Sales & Ranking", "Jualan & Kedudukan", "விற்பனை & தரவரிசை"),
+                    icon: Trophy,
+                    show: true,
+                  },
+                  {
+                    key: "music",
+                    label: t("TV Music", "Muzik TV", "டிவி இசை"),
+                    icon: Music,
+                    show: hasProFeatures(settings.plan, settings.trialEndsAt),
+                  },
+                  {
+                    key: "branches",
+                    label: `${t("Branches", "Cawangan", "கிளைகள்")} (${Math.max(1, (state.branches ?? []).length)}/5)`,
+                    icon: Building2,
+                    show: settings.plan === "enterprise",
+                  },
                 ] as const
               )
                 .filter((item) => item.show)
@@ -1522,7 +1584,11 @@ export default function TenantAdminPage({
             <div className="grid gap-3 sm:grid-cols-4">
               <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
                 <div className="text-[11px] uppercase tracking-wider text-stone-500">
-                  Today&apos;s Total Revenue
+                  {t(
+                    "Today's Total Revenue",
+                    "Jumlah Jualan Hari Ini",
+                    "இன்றைய மொத்த வருமானம்"
+                  )}
                 </div>
                 <div className="mt-1 text-2xl font-bold tabular-nums text-[#113C2D]">
                   {settings.currency} {todayRevenue.toFixed(2)}
@@ -1530,7 +1596,7 @@ export default function TenantAdminPage({
               </div>
               <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
                 <div className="text-[11px] uppercase tracking-wider text-stone-500">
-                  Cash Sales
+                  {t("Cash Sales", "Jualan Tunai", "ரொக்க விற்பனை")}
                 </div>
                 <div className="mt-1 text-2xl font-bold tabular-nums text-emerald-700">
                   {settings.currency} {todayCashRevenue.toFixed(2)}
@@ -1538,7 +1604,11 @@ export default function TenantAdminPage({
               </div>
               <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
                 <div className="text-[11px] uppercase tracking-wider text-stone-500">
-                  DuitNow QR Sales
+                  {t(
+                    "DuitNow QR Sales",
+                    "Jualan DuitNow QR",
+                    "DuitNow QR விற்பனை"
+                  )}
                 </div>
                 <div className="mt-1 text-2xl font-bold tabular-nums text-stone-900">
                   {settings.currency} {todayQrRevenue.toFixed(2)}
@@ -1546,7 +1616,11 @@ export default function TenantAdminPage({
               </div>
               <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
                 <div className="text-[11px] uppercase tracking-wider text-stone-500">
-                  Paid Cuts Today
+                  {t(
+                    "Paid Cuts Today",
+                    "Guntingan Berbayar Hari Ini",
+                    "இன்று கட்டண வெட்டுகள்"
+                  )}
                 </div>
                 <div className="mt-1 text-2xl font-bold tabular-nums text-stone-700">
                   {todayPaidCount}
@@ -1556,7 +1630,7 @@ export default function TenantAdminPage({
 
             <section className="space-y-3">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                Active Chairs
+                {t("Active Chairs", "Kerusi Aktif", "செயலில் உள்ள நாற்காலிகள்")}
               </h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {barbers.map((barber) => {
@@ -1599,24 +1673,24 @@ export default function TenantAdminPage({
                   }> = [
                     {
                       value: "available",
-                      label: "Available",
+                      label: t("Available", "Tersedia", "கிடைக்கும்"),
                       activeClass:
                         "border-emerald-300 bg-emerald-50 text-emerald-800",
                     },
                     {
                       value: "busy",
-                      label: "Busy",
+                      label: t("Busy", "Sibuk", "வேலையில்"),
                       activeClass: "border-rose-300 bg-rose-50 text-rose-800",
                     },
                     {
                       value: "break",
-                      label: "Break",
+                      label: t("Break", "Rehat", "இடைவேளை"),
                       activeClass:
                         "border-amber-300 bg-amber-50 text-amber-800",
                     },
                     {
                       value: "on_leave",
-                      label: "On Leave",
+                      label: t("On Leave", "Cuti", "விடுப்பில்"),
                       activeClass:
                         "border-stone-700 bg-stone-800 text-white",
                     },
@@ -1654,12 +1728,12 @@ export default function TenantAdminPage({
                             }`}
                           >
                             {effectiveStatus === "on_leave"
-                              ? "On Leave"
+                              ? t("On Leave", "Cuti", "விடுப்பில்")
                               : effectiveStatus === "break"
-                                ? "On Break"
+                                ? t("On Break", "Rehat", "இடைவேளை")
                                 : effectiveStatus === "busy"
-                                  ? "Busy"
-                                  : "Available"}
+                                  ? t("Busy", "Sibuk", "வேலையில்")
+                                  : t("Available", "Tersedia", "கிடைக்கும்")}
                           </span>
                         </div>
 
@@ -1702,12 +1776,28 @@ export default function TenantAdminPage({
                             }`}
                           >
                             {effectiveStatus === "available"
-                              ? "Chair open for next customer."
+                              ? t(
+                                  "Chair open for next customer.",
+                                  "Kerusi sedia untuk pelanggan seterusnya.",
+                                  "அடுத்த வாடிக்கையாளருக்கு நாற்காலி தயார்."
+                                )
                               : effectiveStatus === "busy"
-                                ? "Marked busy (offline / walk-in customer)."
+                                ? t(
+                                    "Marked busy (offline / walk-in customer).",
+                                    "Ditanda sibuk (pelanggan walk-in).",
+                                    "வேலையில் உள்ளது (நேரடி வாடிக்கையாளர்)."
+                                  )
                                 : effectiveStatus === "break"
-                                  ? "Currently on break."
-                                  : "Currently on leave."}
+                                  ? t(
+                                      "Currently on break.",
+                                      "Sedang berehat.",
+                                      "தற்போது இடைவேளையில்."
+                                    )
+                                  : t(
+                                      "Currently on leave.",
+                                      "Sedang bercuti.",
+                                      "தற்போது விடுப்பில்."
+                                    )}
                           </div>
                         )}
 
@@ -1758,7 +1848,11 @@ export default function TenantAdminPage({
                             className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21]"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            Complete &amp; Checkout
+                            {t(
+                              "Complete & Checkout",
+                              "Selesai & Bayar",
+                              "முடித்து கட்டணம் பெறு"
+                            )}
                           </button>
                         ) : nextForBarber && effectiveStatus !== "on_leave" ? (
                           <button
@@ -1799,7 +1893,8 @@ export default function TenantAdminPage({
             <section className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-                  Walk-In Queue ({queue.length})
+                  {t("Walk-In Queue", "Giliran Walk-In", "நேரடி வரிசை")} (
+                  {queue.length})
                 </h2>
                 <button
                   type="button"
@@ -1807,12 +1902,20 @@ export default function TenantAdminPage({
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0C2C21]"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
-                  Add Walk-In Queue
+                  {t(
+                    "Add Walk-In Queue",
+                    "Tambah Giliran Walk-In",
+                    "நேரடி வரிசை சேர்"
+                  )}
                 </button>
               </div>
               {queue.length === 0 ? (
                 <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
-                  No customers currently waiting.
+                  {t(
+                    "No customers currently waiting.",
+                    "Tiada pelanggan sedang menunggu.",
+                    "தற்போது காத்திருக்கும் வாடிக்கையாளர்கள் இல்லை."
+                  )}
                 </div>
               ) : (
                 <div className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
@@ -1902,7 +2005,7 @@ export default function TenantAdminPage({
                           className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0C2C21]"
                         >
                           <Play className="h-3 w-3" />
-                          Start
+                          {t("Start", "Mula", "தொடங்கு")}
                         </button>
 
                         <button
@@ -1913,7 +2016,7 @@ export default function TenantAdminPage({
                           className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs text-stone-500 hover:border-rose-300 hover:text-rose-700"
                         >
                           <XCircle className="h-3.5 w-3.5" />
-                          Cancel
+                          {t("Cancel", "Batal", "ரத்து செய்")}
                         </button>
                       </div>
                     </div>
@@ -1928,15 +2031,25 @@ export default function TenantAdminPage({
               <div className="flex items-center justify-between">
                 <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-stone-500">
                   <Calendar className="h-3.5 w-3.5 text-[#113C2D]" />
-                  Advance Pre-Bookings ({(preBookings ?? []).length})
+                  {t(
+                    "Advance Pre-Bookings",
+                    "Tempahan Awal",
+                    "முன்பதிவுகள்"
+                  )}{" "}
+                  ({(preBookings ?? []).length})
                 </h2>
                 <span className="text-[11px] text-stone-500">
-                  Grace period: {settings.gracePeriodMin}m
+                  {t("Grace period", "Tempoh tangguh", "சலுகை நேரம்")}:{" "}
+                  {settings.gracePeriodMin}m
                 </span>
               </div>
               {(preBookings ?? []).length === 0 ? (
                 <div className="rounded-xl border border-stone-200 bg-white p-6 text-center text-xs text-stone-500">
-                  No upcoming pre-booked slots.
+                  {t(
+                    "No upcoming pre-booked slots.",
+                    "Tiada slot tempahan awal akan datang.",
+                    "வரவிருக்கும் முன்பதிவுகள் இல்லை."
+                  )}
                 </div>
               ) : (
                 <div className="divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs">
