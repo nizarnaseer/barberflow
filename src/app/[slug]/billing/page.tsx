@@ -15,6 +15,7 @@ import { useLiveShopState } from "@/lib/useLiveShopState";
 import {
   computeYearlySavings,
   getMaxYearlyDiscountPercent,
+  getShopBlockReason,
   type BillingCycle,
 } from "@/lib/plans";
 import type { SaasPlanConfig } from "@/lib/types";
@@ -91,7 +92,7 @@ export default function SaasBillingPage({
   );
 
   useEffect(() => {
-    if (statusId === "1" && billCode) {
+    if (statusId && billCode) {
       const planQs = planFromUrl ? `&plan=${encodeURIComponent(planFromUrl)}` : "";
       const cycleQs = cycleFromUrl
         ? `&cycle=${encodeURIComponent(cycleFromUrl)}`
@@ -418,7 +419,7 @@ export default function SaasBillingPage({
               <ShieldCheck className="h-3.5 w-3.5" />
               Secured by ToyyibPay (FPX &amp; DuitNow QR)
             </span>
-            {(settings.subscriptionStatus === "active" ||
+            {(getShopBlockReason(settings) === null ||
               slug === "crown-blade") && (
               <Link
                 href={`/${slug}/admin`}

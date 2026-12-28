@@ -4,6 +4,7 @@ import {
   getSaasPlans,
   getShopState,
   getToyyibPayConfig,
+  updatePaymentAttemptStatus,
 } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
 import {
@@ -33,6 +34,11 @@ export async function POST(request: Request) {
     }
 
     if (status !== "1") {
+      await updatePaymentAttemptStatus(
+        billCode,
+        status === "3" ? "failed" : "pending_payment",
+        status
+      );
       return NextResponse.json({ ok: true, status, activated: false });
     }
 
@@ -64,6 +70,7 @@ export async function POST(request: Request) {
     }
 
     await activateShopSubscription(slug, parsedPlan, parsedCycle);
+    await updatePaymentAttemptStatus(billCode, "paid", "1");
     broadcastShopUpdate(slug, "subscription_activated");
     const origin = new URL(request.url).origin;
     await dispatchWelcomeEmailsForShop(slug, origin);

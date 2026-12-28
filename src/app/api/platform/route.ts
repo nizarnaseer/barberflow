@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  activateShopSubscription,
   deleteShopBySlug,
   extendShopBillingByDays,
   getEmailConfig,
@@ -7,14 +8,17 @@ import {
   getShowActiveShops,
   getToyyibPayConfig,
   getTrafficAnalytics,
+  listPaymentAttempts,
   listPlatformAlerts,
   listShops,
   saveEmailConfig,
   saveToyyibPayConfig,
   setShowActiveShops,
+  updatePaymentAttemptStatus,
   updateShopByPlatformAdmin,
   upsertSaasPlan,
 } from "@/lib/db";
+import { broadcastShopUpdate } from "@/lib/events";
 import {
   dispatchRenewalReminderForShop,
   sendTestOwnerAlertEmail,
@@ -34,7 +38,7 @@ export async function GET(request: Request) {
   const rawDays = Number(url.searchParams.get("days") ?? "30");
   const days = rawDays === 1 ? 1 : rawDays === 7 ? 7 : 30;
 
-  const [plans, shops, tp, showActiveShops, emailCfg, analytics, alerts] =
+  const [plans, shops, tp, showActiveShops, emailCfg, analytics, alerts, paymentAttempts] =
     await Promise.all([
       getSaasPlans(),
       listShops(),
@@ -43,6 +47,7 @@ export async function GET(request: Request) {
       getEmailConfig(),
       getTrafficAnalytics(days),
       listPlatformAlerts(25),
+      listPaymentAttempts(50),
     ]);
   return NextResponse.json(
     {
@@ -51,6 +56,7 @@ export async function GET(request: Request) {
       showActiveShops,
       analytics,
       alerts,
+      paymentAttempts,
       email: {
         configured: Boolean(emailCfg.apiKey),
         apiKeyHint: emailCfg.apiKey ? `••••${emailCfg.apiKey.slice(-4)}` : "",
@@ -214,6 +220,71 @@ export async function POST(request: Request) {
       const origin = new URL(request.url).origin;
       const result = await sendTestOwnerAlertEmail(origin);
       return NextResponse.json({ ok: true, result });
+    }
+
+    if (action === "check_payment_status") {
+      const billCode = String(body.billCode ?? "").trim();
+      const slug = String(body.slug ?? "").trim();
+      const rawPlan = String(body.plan ?? "");
+      const validPlan =
+        rawPlan === "starter" || rawPlan === "pro" || rawPlan === "enterprise"
+          ? rawPlan
+          : undefined;
+      const billingCycle: "monthly" | "yearly" =
+        body.billingCycle === "yearly" ? "yearly" : "monthly";
+      if (!billCode || !slug) {
+        return NextResponse.json(
+          { error: "Missing billCode or slug." },
+          { status: 400 }
+        );
+      }
+      const tp = await getToyyibPayConfig();
+      if (!tp.secretKey) {
+        return NextResponse.json(
+          { error: "ToyyibPay is not configured." },
+          { status: 400 }
+        );
+      }
+      const baseUrl = tp.sandbox
+        ? "https://dev.toyyibpay.com"
+        : "https://toyyibpay.com";
+      const verifyRes = await fetch(
+        `${baseUrl}/index.php/api/getBillTransactions`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            billCode,
+            billpaymentStatus: "1",
+          }).toString(),
+        }
+      );
+      if (!verifyRes.ok) {
+        return NextResponse.json(
+          { error: "Failed to query ToyyibPay." },
+          { status: 502 }
+        );
+      }
+      const txns = (await verifyRes.json()) as Array<{
+        billpaymentStatus?: string;
+      }>;
+      const paid =
+        Array.isArray(txns) && txns.some((t) => t.billpaymentStatus === "1");
+      if (paid) {
+        await activateShopSubscription(slug, validPlan, billingCycle);
+        await updatePaymentAttemptStatus(billCode, "paid", "1");
+        broadcastShopUpdate(slug, "subscription_activated");
+      }
+      const [paymentAttempts, shops] = await Promise.all([
+        listPaymentAttempts(50),
+        listShops(),
+      ]);
+      return NextResponse.json({
+        ok: true,
+        paid,
+        paymentAttempts,
+        shops,
+      });
     }
 
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });

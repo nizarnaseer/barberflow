@@ -4,6 +4,8 @@ import {
   getSaasPlans,
   getShopState,
   getToyyibPayConfig,
+  recordPaymentAttempt,
+  updatePaymentAttemptStatus,
 } from "@/lib/db";
 import { broadcastShopUpdate } from "@/lib/events";
 import {
@@ -40,7 +42,14 @@ export async function GET(
         : undefined;
 
     if (!billCode || statusId !== "1") {
-      return NextResponse.json({ ok: false, activated: false });
+      if (billCode && statusId) {
+        await updatePaymentAttemptStatus(
+          billCode,
+          statusId === "3" ? "failed" : "pending_payment",
+          statusId
+        );
+      }
+      return NextResponse.json({ ok: false, activated: false, statusId });
     }
 
     const tp = await getToyyibPayConfig();
@@ -64,12 +73,14 @@ export async function GET(
         const txns = (await verifyRes.json()) as Array<{ billpaymentStatus?: string }>;
         const paid = Array.isArray(txns) && txns.some((t) => t.billpaymentStatus === "1");
         if (!paid) {
+          await updatePaymentAttemptStatus(billCode, "pending_payment", statusId);
           return NextResponse.json({ ok: false, activated: false });
         }
       }
     }
 
     await activateShopSubscription(slug, validPlan, billingCycle);
+    await updatePaymentAttemptStatus(billCode, "paid", "1");
     broadcastShopUpdate(slug, "subscription_activated");
     const origin = new URL(request.url).origin;
     await dispatchWelcomeEmailsForShop(slug, origin);
@@ -205,8 +216,24 @@ export async function POST(
         );
       }
 
+      const checkoutUrl = `${baseUrl}/${billCode}`;
+      await recordPaymentAttempt({
+        shopSlug: slug,
+        shopName: state.settings.shopName,
+        ownerName: state.settings.ownerName,
+        ownerEmail: state.settings.email,
+        ownerPhone: state.settings.phone,
+        ssmNumber: state.settings.ssmNumber,
+        plan: effectivePlan,
+        billingCycle,
+        amountMyr: amountCents / 100,
+        billCode,
+        checkoutUrl,
+        externalRef: form.get("billExternalReferenceNo") ?? "",
+      });
+
       return NextResponse.json({
-        checkoutUrl: `${baseUrl}/${billCode}`,
+        checkoutUrl,
         billCode,
         method: "toyyibpay",
       });

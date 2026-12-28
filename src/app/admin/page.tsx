@@ -16,6 +16,7 @@ import {
   AlertCircle,
   Bell,
   CalendarClock,
+  CreditCard,
   Globe,
   MapPin,
   RefreshCw,
@@ -35,6 +36,26 @@ import type {
   ShopSummary,
   TrafficAnalytics,
 } from "@/lib/types";
+
+interface PaymentAttemptItem {
+  id: number;
+  shopSlug: string;
+  shopName: string;
+  ownerName: string;
+  ownerEmail: string;
+  ownerPhone: string;
+  ssmNumber: string;
+  plan: string;
+  billingCycle: string;
+  amountMyr: number;
+  billCode: string;
+  checkoutUrl: string;
+  externalRef: string;
+  status: "pending_payment" | "failed" | "paid";
+  toyyibpayStatusId: string;
+  createdAt: number;
+  updatedAt: number;
+}
 
 export default function PlatformAdminPage() {
   const [pin, setPin] = useState("");
@@ -65,6 +86,8 @@ export default function PlatformAdminPage() {
   const [testingAlert, setTestingAlert] = useState(false);
   const [analytics, setAnalytics] = useState<TrafficAnalytics | null>(null);
   const [alerts, setAlerts] = useState<PlatformAlertRecord[]>([]);
+  const [paymentAttempts, setPaymentAttempts] = useState<PaymentAttemptItem[]>([]);
+  const [checkingBillCode, setCheckingBillCode] = useState<string | null>(null);
   const [analyticsDays, setAnalyticsDays] = useState<1 | 7 | 30>(30);
   const [refreshingAnalytics, setRefreshingAnalytics] = useState(false);
   const [remindingSlug, setRemindingSlug] = useState<string | null>(null);
@@ -83,6 +106,7 @@ export default function PlatformAdminPage() {
       showActiveShops?: boolean;
       analytics?: TrafficAnalytics;
       alerts?: PlatformAlertRecord[];
+      paymentAttempts?: PaymentAttemptItem[];
       email?: {
         configured?: boolean;
         apiKeyHint?: string;
@@ -101,6 +125,8 @@ export default function PlatformAdminPage() {
       setShowActiveShops(Boolean(data.showActiveShops));
       if (data.analytics) setAnalytics(data.analytics);
       if (Array.isArray(data.alerts)) setAlerts(data.alerts);
+      if (Array.isArray(data.paymentAttempts))
+        setPaymentAttempts(data.paymentAttempts);
       if (data.email) {
         setEmailConfigured(Boolean(data.email.configured));
         setEmailKeyHint(String(data.email.apiKeyHint ?? ""));
@@ -446,6 +472,48 @@ export default function PlatformAdminPage() {
       }
     } finally {
       setRemindingSlug(null);
+    }
+  };
+
+  const handleCheckPaymentStatus = async (attempt: PaymentAttemptItem) => {
+    if (!unlockedPin) return;
+    setCheckingBillCode(attempt.billCode);
+    setError(null);
+    try {
+      const res = await fetch("/api/platform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "check_payment_status",
+          pin: unlockedPin,
+          billCode: attempt.billCode,
+          slug: attempt.shopSlug,
+          plan: attempt.plan,
+          billingCycle: attempt.billingCycle,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Failed to check FPX payment status.");
+        return;
+      }
+      if (Array.isArray(data.paymentAttempts)) {
+        setPaymentAttempts(data.paymentAttempts);
+      }
+      if (Array.isArray(data.shops)) {
+        setShops(data.shops);
+      }
+      if (data.paid) {
+        showToast(
+          `Payment verified! /${attempt.shopSlug} is now activated.`
+        );
+      } else {
+        showToast(
+          `Bill ${attempt.billCode} for /${attempt.shopSlug} is still unpaid on ToyyibPay.`
+        );
+      }
+    } finally {
+      setCheckingBillCode(null);
     }
   };
 
@@ -1064,6 +1132,142 @@ export default function PlatformAdminPage() {
             </div>
           )}
         </section>
+
+        {/* Pending FPX Payments (Initiated Checkout, Not Yet Paid) */}
+        {(() => {
+          const unpaidAttempts = paymentAttempts.filter(
+            (p) => p.status !== "paid"
+          );
+          return (
+            <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div className="flex items-center gap-2.5">
+                  <CreditCard className="h-4 w-4 text-amber-600" />
+                  <div>
+                    <h2 className="text-sm font-semibold text-stone-900">
+                      Pending FPX Payments ({unpaidAttempts.length})
+                    </h2>
+                    <p className="text-xs text-stone-500">
+                      Shops that proceeded to ToyyibPay FPX / DuitNow QR
+                      checkout and have not completed payment yet.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {unpaidAttempts.length === 0 ? (
+                <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  No pending FPX checkouts right now.
+                </div>
+              ) : (
+                <div className="mt-4 divide-y divide-stone-200 overflow-hidden rounded-lg border border-stone-200">
+                  {unpaidAttempts.map((attempt) => (
+                    <div
+                      key={attempt.id}
+                      className="flex flex-col justify-between gap-3 bg-amber-50/40 px-4 py-3.5 lg:flex-row lg:items-center"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-semibold text-stone-900">
+                            {attempt.shopName}
+                          </span>
+                          <span className="font-mono text-[11px] text-stone-500">
+                            /{attempt.shopSlug}
+                          </span>
+                          <span className="rounded bg-stone-200 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-stone-700">
+                            {attempt.plan} · {attempt.billingCycle} · RM{" "}
+                            {attempt.amountMyr.toFixed(2)}
+                          </span>
+                          <span
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                              attempt.status === "failed" ||
+                              attempt.toyyibpayStatusId === "3"
+                                ? "border-rose-200 bg-rose-50 text-rose-700"
+                                : "border-amber-200 bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {attempt.status === "failed" ||
+                            attempt.toyyibpayStatusId === "3"
+                              ? "Pending Payment (FPX Cancelled/Failed)"
+                              : "Pending Payment"}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-stone-600">
+                          Owner: {attempt.ownerName || "—"} •{" "}
+                          {attempt.ownerEmail || "No email"} •{" "}
+                          {attempt.ownerPhone || "No phone"}
+                          {attempt.ssmNumber ? ` • SSM: ${attempt.ssmNumber}` : ""}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
+                          <span>
+                            Bill:{" "}
+                            <span className="font-mono font-semibold text-stone-700">
+                              {attempt.billCode}
+                            </span>
+                          </span>
+                          {attempt.checkoutUrl && (
+                            <a
+                              href={attempt.checkoutUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-[#113C2D] hover:underline"
+                            >
+                              Open ToyyibPay Bill
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                          <span>
+                            •{" "}
+                            {new Date(attempt.updatedAt).toLocaleString(
+                              "en-MY",
+                              {
+                                dateStyle: "medium",
+                                timeStyle: "short",
+                              }
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={checkingBillCode === attempt.billCode}
+                          onClick={() => handleCheckPaymentStatus(attempt)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 transition hover:bg-stone-100 disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 text-[#113C2D] ${
+                              checkingBillCode === attempt.billCode
+                                ? "animate-spin"
+                                : ""
+                            }`}
+                          />
+                          {checkingBillCode === attempt.billCode
+                            ? "Checking..."
+                            : "Check FPX"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={remindingSlug === attempt.shopSlug}
+                          onClick={() =>
+                            handleSendRenewalReminder(attempt.shopSlug)
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+                        >
+                          <Bell className="h-3.5 w-3.5" />
+                          {remindingSlug === attempt.shopSlug
+                            ? "Sending..."
+                            : "Remind"}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         {/* Subscription Expiry & ToyyibPay Renewal Alerts */}
         <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">

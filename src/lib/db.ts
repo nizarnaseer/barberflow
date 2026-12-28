@@ -280,6 +280,30 @@ async function initSchema(db: Client): Promise<void> {
     );
 
     CREATE INDEX IF NOT EXISTS idx_platform_alerts_created ON platform_alerts(created_at);
+
+    CREATE TABLE IF NOT EXISTS payment_attempts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      shop_slug TEXT NOT NULL,
+      shop_name TEXT NOT NULL,
+      owner_name TEXT NOT NULL DEFAULT '',
+      owner_email TEXT NOT NULL DEFAULT '',
+      owner_phone TEXT NOT NULL DEFAULT '',
+      ssm_number TEXT NOT NULL DEFAULT '',
+      plan TEXT NOT NULL,
+      billing_cycle TEXT NOT NULL DEFAULT 'monthly',
+      amount_myr REAL NOT NULL DEFAULT 0,
+      bill_code TEXT NOT NULL,
+      checkout_url TEXT NOT NULL DEFAULT '',
+      external_ref TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending_payment',
+      toyyibpay_status_id TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_payment_attempts_created ON payment_attempts(created_at);
+    CREATE INDEX IF NOT EXISTS idx_payment_attempts_bill_code ON payment_attempts(bill_code);
+    CREATE INDEX IF NOT EXISTS idx_payment_attempts_slug ON payment_attempts(shop_slug);
   `);
 
   // Safe migrations for existing local DBs
@@ -3885,4 +3909,123 @@ export async function listPlatformAlerts(
     emailSent: Boolean(r.email_sent),
     createdAt: Number(r.created_at),
   }));
+}
+
+export interface PaymentAttemptRecord {
+  id: number;
+  shopSlug: string;
+  shopName: string;
+  ownerName: string;
+  ownerEmail: string;
+  ownerPhone: string;
+  ssmNumber: string;
+  plan: string;
+  billingCycle: string;
+  amountMyr: number;
+  billCode: string;
+  checkoutUrl: string;
+  externalRef: string;
+  status: "pending_payment" | "failed" | "paid";
+  toyyibpayStatusId: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export async function recordPaymentAttempt(input: {
+  shopSlug: string;
+  shopName: string;
+  ownerName?: string;
+  ownerEmail?: string;
+  ownerPhone?: string;
+  ssmNumber?: string;
+  plan: string;
+  billingCycle: "monthly" | "yearly";
+  amountMyr: number;
+  billCode: string;
+  checkoutUrl: string;
+  externalRef?: string;
+}): Promise<void> {
+  const db = await getDb();
+  const now = Date.now();
+  await db.execute({
+    sql: `INSERT INTO payment_attempts (
+            shop_slug, shop_name, owner_name, owner_email, owner_phone, ssm_number,
+            plan, billing_cycle, amount_myr, bill_code, checkout_url, external_ref,
+            status, toyyibpay_status_id, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment', '', ?, ?)`,
+    args: [
+      input.shopSlug,
+      input.shopName,
+      input.ownerName ?? "",
+      input.ownerEmail ?? "",
+      input.ownerPhone ?? "",
+      input.ssmNumber ?? "",
+      input.plan,
+      input.billingCycle,
+      Number(input.amountMyr ?? 0) || 0,
+      input.billCode,
+      input.checkoutUrl,
+      input.externalRef ?? "",
+      now,
+      now,
+    ],
+  });
+}
+
+export async function updatePaymentAttemptStatus(
+  billCode: string,
+  status: "pending_payment" | "failed" | "paid",
+  toyyibpayStatusId = ""
+): Promise<void> {
+  if (!billCode) return;
+  const db = await getDb();
+  await db.execute({
+    sql: `UPDATE payment_attempts
+          SET status = ?, toyyibpay_status_id = ?, updated_at = ?
+          WHERE bill_code = ?`,
+    args: [status, toyyibpayStatusId, Date.now(), billCode],
+  });
+}
+
+export async function listPaymentAttempts(
+  limit = 50
+): Promise<PaymentAttemptRecord[]> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: `SELECT id, shop_slug, shop_name, owner_name, owner_email, owner_phone,
+                 ssm_number, plan, billing_cycle, amount_myr, bill_code, checkout_url,
+                 external_ref, status, toyyibpay_status_id, created_at, updated_at
+          FROM payment_attempts
+          ORDER BY updated_at DESC
+          LIMIT ?`,
+    args: [Math.min(100, Math.max(1, limit))],
+  });
+  return res.rows.map((r) => {
+    const rawStatus = String(r.status ?? "pending_payment");
+    const status: "pending_payment" | "failed" | "paid" =
+      rawStatus === "paid"
+        ? "paid"
+        : rawStatus === "failed"
+          ? "failed"
+          : "pending_payment";
+    return {
+      id: Number(r.id),
+      shopSlug: String(r.shop_slug),
+      shopName: String(r.shop_name),
+      ownerName: String(r.owner_name ?? ""),
+      ownerEmail: String(r.owner_email ?? ""),
+      ownerPhone: String(r.owner_phone ?? ""),
+      ssmNumber: String(r.ssm_number ?? ""),
+      plan: String(r.plan),
+      billingCycle: String(r.billing_cycle ?? "monthly"),
+      amountMyr: Number(r.amount_myr ?? 0),
+      billCode: String(r.bill_code),
+      checkoutUrl: String(r.checkout_url ?? ""),
+      externalRef: String(r.external_ref ?? ""),
+      status,
+      toyyibpayStatusId: String(r.toyyibpay_status_id ?? ""),
+      createdAt: Number(r.created_at),
+      updatedAt: Number(r.updated_at),
+    };
+  });
 }
