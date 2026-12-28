@@ -19,6 +19,7 @@ import {
   Award,
   Bell,
   Globe,
+  MessageCircle,
   Volume2,
   VolumeX,
   X,
@@ -1205,18 +1206,74 @@ export default function TenantCustomerPage({
               </div>
             </div>
 
+            {!isCompletedTicket && (() => {
+              const stepIdx = isInChairTicket
+                ? 2
+                : queuePosition === 1
+                  ? 1
+                  : 0;
+              const steps = [
+                t("In Queue", "Dalam Giliran", "வரிசையில்"),
+                t("Up Next", "Seterusnya", "அடுத்தது"),
+                t("In Chair", "Di Kerusi", "இருக்கையில்"),
+              ];
+              return (
+                <div className="mt-3.5 border-t border-stone-100 pt-3.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    {steps.map((label, idx) => {
+                      const active = idx <= stepIdx;
+                      const current = idx === stepIdx;
+                      return (
+                        <div key={label} className="space-y-1">
+                          <div
+                            className={`h-1.5 w-full rounded-full transition-all ${
+                              active ? "bg-[#113C2D]" : "bg-stone-200"
+                            } ${current ? "animate-pulse" : ""}`}
+                          />
+                          <div
+                            className={`text-center text-[10px] font-semibold ${
+                              active ? "text-[#113C2D]" : "text-stone-400"
+                            }`}
+                          >
+                            {label}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
+
             <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3.5">
               {!isCompletedTicket && (
-                <button
-                  type="button"
-                  onClick={handleCopyTicketLink}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium whitespace-nowrap text-stone-700 transition hover:bg-stone-50 sm:flex-none"
-                >
-                  <Copy className="h-3.5 w-3.5 shrink-0" />
-                  {copiedTicket
-                    ? t("Copied", "Disalin", "நகலெடுக்கப்பட்டது")
-                    : t("Copy Link", "Salin Pautan", "இணைப்பை நகலெடு")}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleCopyTicketLink}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-medium whitespace-nowrap text-stone-700 transition hover:bg-stone-50 sm:flex-none"
+                  >
+                    <Copy className="h-3.5 w-3.5 shrink-0" />
+                    {copiedTicket
+                      ? t("Copied", "Disalin", "நகலெடுக்கப்பட்டது")
+                      : t("Copy Link", "Salin Pautan", "இணைப்பை நகலெடு")}
+                  </button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      `${settings.shopName} — Ticket #${liveTicket.ticketCode} (${liveTicket.serviceNames})\nTrack live queue: ${typeof window !== "undefined" ? `${window.location.origin}/${slug}?ticket=${liveTicket.id}` : `https://www.barbers.com.my/${slug}?ticket=${liveTicket.id}`}`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium whitespace-nowrap text-emerald-800 transition hover:bg-emerald-100 sm:flex-none"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                    {t(
+                      "Save to WhatsApp",
+                      "Simpan ke WhatsApp",
+                      "WhatsApp-இல் சேமி"
+                    )}
+                  </a>
+                </>
               )}
               {liveTicket.status === "waiting" && (
                 <button
