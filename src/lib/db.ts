@@ -72,7 +72,7 @@ function getClient(): Client {
   return globalForDb.__libsqlClient;
 }
 
-const SCHEMA_VERSION = "2026-12-26-v11";
+const SCHEMA_VERSION = "2026-12-29-v12";
 
 async function getDb(): Promise<Client> {
   const client = getClient();
