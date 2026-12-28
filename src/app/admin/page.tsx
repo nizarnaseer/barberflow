@@ -697,7 +697,22 @@ export default function PlatformAdminPage() {
         )}
 
         {/* Overview KPIs */}
-        <section className="grid gap-3 sm:grid-cols-4">
+        {(() => {
+          const payingShops = shops.filter(
+            (s) =>
+              s.slug !== "crown-blade" &&
+              s.subscriptionStatus === "active" &&
+              s.plan !== "trial" &&
+              s.plan !== "lifetime"
+          );
+          const mrrMyr = payingShops.reduce((sum, s) => {
+            const matched = plans.find((p) => p.id === s.plan);
+            const fallback =
+              s.plan === "enterprise" ? 199 : s.plan === "pro" ? 99 : 49;
+            return sum + (matched?.priceMyr ?? fallback);
+          }, 0);
+          return (
+        <section className="grid gap-3 sm:grid-cols-5">
           <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
             <div className="text-[11px] uppercase tracking-wider text-stone-500">
               Total Barbershops
@@ -712,6 +727,17 @@ export default function PlatformAdminPage() {
             </div>
             <div className="mt-1 font-mono text-2xl font-bold text-emerald-700">
               {activeCount}
+            </div>
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-xs">
+            <div className="text-[11px] uppercase tracking-wider text-emerald-800">
+              Monthly Recurring (MRR)
+            </div>
+            <div className="mt-1 font-mono text-2xl font-bold text-[#113C2D]">
+              RM {mrrMyr.toFixed(0)}
+            </div>
+            <div className="mt-0.5 text-[10px] text-emerald-700">
+              {payingShops.length} paying shop(s)
             </div>
           </div>
           <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
@@ -731,6 +757,8 @@ export default function PlatformAdminPage() {
             </div>
           </div>
         </section>
+          );
+        })()}
 
         {/* Website Traffic & Sources Analytics */}
         <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 shadow-xs">

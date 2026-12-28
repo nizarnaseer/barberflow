@@ -144,6 +144,7 @@ export default function TenantAdminPage({
 
   const [newBarberName, setNewBarberName] = useState("");
   const [newBarberSpecialty, setNewBarberSpecialty] = useState("");
+  const [newBarberCommissionPct, setNewBarberCommissionPct] = useState("50");
   const [newBarberAvatarUrl, setNewBarberAvatarUrl] = useState("");
   const [addWalkInOpen, setAddWalkInOpen] = useState(false);
   const [walkInName, setWalkInName] = useState("");
@@ -913,6 +914,33 @@ export default function TenantAdminPage({
     }
   };
 
+  const handleUpdateBarberCommission = async (
+    b: { id: number; name: string; specialty: string; avatarColor: string; isOnDuty: boolean; dutyStatus?: BarberDutyStatus },
+    pct: number
+  ) => {
+    const clamped = Math.min(100, Math.max(0, Math.round(pct)));
+    const res = await fetch(`/api/s/${slug}/barbers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: b.id,
+        name: b.name,
+        specialty: b.specialty,
+        avatarColor: b.avatarColor,
+        dutyStatus: b.dutyStatus ?? (b.isOnDuty ? "available" : "on_leave"),
+        commissionPct: clamped,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      showToast(`${b.name} commission updated to ${clamped}%`);
+      if (data.state) applyState(data.state);
+      else await refresh();
+    } else {
+      setError(data.error ?? "Failed to update commission.");
+    }
+  };
+
   const handleAddBarber = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBarberName.trim()) return;
@@ -926,12 +954,17 @@ export default function TenantAdminPage({
         avatarColor: "#113C2D",
         avatarUrl: newBarberAvatarUrl,
         isOnDuty: true,
+        commissionPct: Math.min(
+          100,
+          Math.max(0, Number(newBarberCommissionPct) || 50)
+        ),
       }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setNewBarberName("");
       setNewBarberSpecialty("");
+      setNewBarberCommissionPct("50");
       setNewBarberAvatarUrl("");
       showToast("Barber added");
       if (data.state) applyState(data.state);
@@ -3566,15 +3599,21 @@ export default function TenantAdminPage({
                               <div className="font-mono text-lg font-bold tabular-nums text-[#113C2D]">
                                 {settings.currency} {rev.toFixed(2)}
                               </div>
-                              <div className="font-mono text-[11px] text-stone-500">
-                                Comm ({commPct}%):{" "}
-                                <span className="font-semibold text-stone-800">
-                                  {settings.currency}{" "}
-                                  {((rev * commPct) / 100).toFixed(2)}
-                                </span>{" "}
-                                • Shop Net: {settings.currency}{" "}
-                                {(rev - (rev * commPct) / 100).toFixed(2)}
-                              </div>
+                              {(() => {
+                                const barberCommPct = b.commissionPct ?? commPct;
+                                const payout = (rev * barberCommPct) / 100;
+                                const shopNet = rev - payout;
+                                return (
+                                  <div className="font-mono text-[11px] text-stone-500">
+                                    Comm ({barberCommPct}%):{" "}
+                                    <span className="font-semibold text-stone-800">
+                                      {settings.currency} {payout.toFixed(2)}
+                                    </span>{" "}
+                                    • Shop Net: {settings.currency}{" "}
+                                    {shopNet.toFixed(2)}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </div>
 
@@ -3590,6 +3629,92 @@ export default function TenantAdminPage({
                   </div>
                 )}
               </div>
+
+              {sortedBarbers.length > 0 && (() => {
+                const getPeriodRev = (b: (typeof sortedBarbers)[number]) =>
+                  rankingPeriod === "today"
+                    ? b.todayRevenue
+                    : rankingPeriod === "month"
+                      ? b.monthRevenue
+                      : b.allTimeRevenue;
+                const totalGross = sortedBarbers.reduce(
+                  (s, b) => s + getPeriodRev(b),
+                  0
+                );
+                const totalCash = sortedBarbers.reduce(
+                  (s, b) =>
+                    s +
+                    (rankingPeriod === "today"
+                      ? b.todayCashRevenue
+                      : b.monthCashRevenue),
+                  0
+                );
+                const totalQr = sortedBarbers.reduce(
+                  (s, b) =>
+                    s +
+                    (rankingPeriod === "today"
+                      ? b.todayQrRevenue
+                      : b.monthQrRevenue),
+                  0
+                );
+                const totalBarberPayout = sortedBarbers.reduce((s, b) => {
+                  const pctVal = b.commissionPct ?? commPct;
+                  return s + (getPeriodRev(b) * pctVal) / 100;
+                }, 0);
+                const totalShopNet = Math.max(0, totalGross - totalBarberPayout);
+                return (
+                  <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-semibold text-stone-900">
+                          Commission Payout &amp; Shop Net Summary (
+                          {rankingPeriod === "today"
+                            ? "Today"
+                            : rankingPeriod === "month"
+                              ? "This Month"
+                              : "All Time"}
+                          )
+                        </h3>
+                        <p className="text-xs text-stone-500">
+                          Calculated from each barber&apos;s individual commission % set in Barbers &amp; Shop.
+                        </p>
+                      </div>
+                      {rankingPeriod !== "all" && (
+                        <div className="font-mono text-xs text-stone-600">
+                          Cash: {settings.currency} {totalCash.toFixed(2)} • DuitNow QR:{" "}
+                          {settings.currency} {totalQr.toFixed(2)}
+                        </div>
+                      )}
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="rounded-lg border border-stone-200 bg-stone-50 p-3.5">
+                        <div className="text-[11px] uppercase tracking-wider text-stone-500">
+                          Gross Revenue
+                        </div>
+                        <div className="mt-1 font-mono text-lg font-bold text-stone-900">
+                          {settings.currency} {totalGross.toFixed(2)}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3.5">
+                        <div className="text-[11px] uppercase tracking-wider text-amber-800">
+                          Total Barber Payout
+                        </div>
+                        <div className="mt-1 font-mono text-lg font-bold text-amber-900">
+                          {settings.currency} {totalBarberPayout.toFixed(2)}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3.5">
+                        <div className="text-[11px] uppercase tracking-wider text-emerald-800">
+                          Shop Net Profit
+                        </div>
+                        <div className="mt-1 font-mono text-lg font-bold text-[#113C2D]">
+                          {settings.currency} {totalShopNet.toFixed(2)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           );
         })()}
@@ -4064,7 +4189,28 @@ export default function TenantAdminPage({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <label className="flex items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-[11px] text-stone-600">
+                        <span>Comm</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          defaultValue={b.commissionPct ?? 50}
+                          onBlur={(e) => {
+                            const nextVal = Number(e.target.value);
+                            if (
+                              Number.isFinite(nextVal) &&
+                              nextVal !== (b.commissionPct ?? 50)
+                            ) {
+                              void handleUpdateBarberCommission(b, nextVal);
+                            }
+                          }}
+                          className="w-11 bg-transparent text-right font-mono font-semibold text-stone-900 focus:outline-none"
+                          aria-label={`Commission percentage for ${b.name}`}
+                        />
+                        <span>%</span>
+                      </label>
                       <label
                         className="cursor-pointer rounded-lg border border-stone-200 bg-stone-50 p-1.5 text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
                         title={`Upload photo for ${b.name}`}
@@ -4142,7 +4288,7 @@ export default function TenantAdminPage({
                 <div className="text-xs font-semibold text-stone-900">
                   Add Barber
                 </div>
-                <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="grid gap-2.5 sm:grid-cols-3">
                   <input
                     type="text"
                     required
@@ -4158,6 +4304,17 @@ export default function TenantAdminPage({
                     onChange={(e) => setNewBarberSpecialty(e.target.value)}
                     className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-[#113C2D] focus:outline-none"
                   />
+                  <label className="flex items-center justify-between rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-600">
+                    <span>Commission %</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={newBarberCommissionPct}
+                      onChange={(e) => setNewBarberCommissionPct(e.target.value)}
+                      className="w-14 text-right font-mono font-semibold text-stone-900 focus:outline-none"
+                    />
+                  </label>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100 text-xs font-semibold text-stone-500">

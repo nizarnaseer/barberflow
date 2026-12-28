@@ -110,6 +110,7 @@ export interface Barber {
   avatarUrl: string;
   isOnDuty: boolean;
   dutyStatus: BarberDutyStatus;
+  commissionPct?: number;
 }
 
 export type BookingStatus =
@@ -213,13 +214,18 @@ export interface BarberRevenueStat {
   barberName: string;
   specialty: string;
   avatarUrl: string;
+  commissionPct: number;
   todayRevenue: number;
   todayCashRevenue: number;
   todayQrRevenue: number;
+  todayCommissionAmount: number;
+  todayShopNetAmount: number;
   todayCuts: number;
   monthRevenue: number;
   monthCashRevenue: number;
   monthQrRevenue: number;
+  monthCommissionAmount: number;
+  monthShopNetAmount: number;
   monthCuts: number;
   allTimeRevenue: number;
   allTimeCuts: number;

@@ -45,6 +45,10 @@ export async function POST(
         body.dutyStatus !== undefined
           ? normalizeBarberDutyStatus(body.dutyStatus)
           : undefined,
+      commissionPct:
+        body.commissionPct !== undefined
+          ? Number(body.commissionPct)
+          : undefined,
     });
     broadcastShopUpdate(slug, "barber_updated");
     const state = await getShopState(slug);

@@ -17,7 +17,10 @@ import {
   Copy,
   XCircle,
   Award,
+  Bell,
   Globe,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
@@ -67,6 +70,8 @@ export default function TenantCustomerPage({
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [copiedTicket, setCopiedTicket] = useState(false);
   const [cancellingTicket, setCancellingTicket] = useState(false);
+  const [ticketAlertMuted, setTicketAlertMuted] = useState(false);
+  const lastAlertStateRef = useRef<"none" | "up_next" | "in_chair">("none");
 
   const [aiOpen, setAiOpen] = useState(false);
   const [faceShape, setFaceShape] = useState("Oval");
@@ -410,6 +415,63 @@ export default function TenantCustomerPage({
     const idx = state.queue.findIndex((b) => b.id === liveTicket.id);
     return idx >= 0 ? idx + 1 : null;
   }, [liveTicket, state]);
+
+  useEffect(() => {
+    if (!liveTicket) {
+      lastAlertStateRef.current = "none";
+      return;
+    }
+    const nextAlertState: "none" | "up_next" | "in_chair" =
+      liveTicket.status === "in_progress"
+        ? "in_chair"
+        : liveTicket.status === "waiting" && queuePosition === 1
+          ? "up_next"
+          : "none";
+
+    if (
+      nextAlertState !== "none" &&
+      nextAlertState !== lastAlertStateRef.current
+    ) {
+      lastAlertStateRef.current = nextAlertState;
+      if (!ticketAlertMuted && typeof window !== "undefined") {
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          try {
+            navigator.vibrate([220, 100, 220, 100, 350]);
+          } catch {
+            // Ignore vibration permission errors
+          }
+        }
+        try {
+          const AudioCtx =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext?: typeof AudioContext })
+              .webkitAudioContext;
+          if (AudioCtx) {
+            const ctx = new AudioCtx();
+            const now = ctx.currentTime;
+            const tones = nextAlertState === "in_chair" ? [880, 1174.66, 1318.51] : [783.99, 1046.5];
+            tones.forEach((freq, idx) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+              gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+              gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.14 + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.35);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + idx * 0.14);
+              osc.stop(now + idx * 0.14 + 0.36);
+            });
+          }
+        } catch {
+          // Ignore browser autoplay restrictions
+        }
+      }
+    } else if (nextAlertState === "none") {
+      lastAlertStateRef.current = "none";
+    }
+  }, [liveTicket, queuePosition, ticketAlertMuted]);
 
   const ticketEstWaitMin = useMemo(() => {
     if (!liveTicket || !state || liveTicket.status !== "waiting") return null;
@@ -964,6 +1026,41 @@ export default function TenantCustomerPage({
                   • {t("Est.", "Angg.", "சுமார்")} {liveTicket.totalDurationMin}{" "}
                   min • {settings.currency} {liveTicket.totalPrice}
                 </p>
+                {!isCompletedTicket &&
+                  (isInChairTicket || queuePosition === 1) && (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+                      <Bell className="h-3.5 w-3.5 animate-bounce" />
+                      {isInChairTicket
+                        ? t(
+                            "Your turn now — please proceed to your barber chair!",
+                            "Giliran anda sekarang — sila ke kerusi barber!",
+                            "இப்போது உங்கள் முறை — நாற்காலிக்குச் செல்லுங்கள்!"
+                          )
+                        : t(
+                            "You're Up Next! Get ready near the shop.",
+                            "Anda seterusnya! Sila bersedia berhampiran kedai.",
+                            "அடுத்து நீங்கள்! கடைக்கு அருகில் தயாராக இருங்கள்."
+                          )}
+                    </div>
+                  )}
+                {!isCompletedTicket && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setTicketAlertMuted((v) => !v)}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-500 hover:text-stone-800"
+                    >
+                      {ticketAlertMuted ? (
+                        <VolumeX className="h-3 w-3" />
+                      ) : (
+                        <Volume2 className="h-3 w-3 text-[#113C2D]" />
+                      )}
+                      {ticketAlertMuted
+                        ? t("Turn alert muted", "Bunyi amaran dimatikan", "ஒலி எச்சரிக்கை முடக்கப்பட்டது")
+                        : t("Turn chime & vibrate ON", "Bunyi & getaran giliran AKTIF", "முறை ஒலி & அதிர்வு இயக்கம்")}
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="shrink-0">

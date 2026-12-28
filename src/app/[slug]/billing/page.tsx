@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   ArrowRight,
   AlertCircle,
+  Printer,
   QrCode,
 } from "lucide-react";
 import { useLiveShopState } from "@/lib/useLiveShopState";
@@ -62,6 +63,18 @@ export default function SaasBillingPage({
     },
   ]);
 
+  const [latestReceipt, setLatestReceipt] = useState<{
+    billCode: string;
+    shopName: string;
+    ownerName: string;
+    ownerEmail: string;
+    ssmNumber: string;
+    plan: string;
+    billingCycle: string;
+    amountMyr: number;
+    updatedAt: number;
+  } | null>(null);
+
   useEffect(() => {
     fetch("/api/platform", { cache: "no-store" })
       .then((r) => r.json())
@@ -71,7 +84,13 @@ export default function SaasBillingPage({
         }
       })
       .catch(() => {});
-  }, []);
+    fetch(`/api/s/${slug}/billing?action=latest_receipt`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.receipt) setLatestReceipt(d.receipt);
+      })
+      .catch(() => {});
+  }, [slug]);
 
   const statusId = searchParams.get("status_id");
   const billCode = searchParams.get("billcode");
@@ -104,6 +123,7 @@ export default function SaasBillingPage({
         .then((data) => {
           if (data.activated) {
             setVerifiedSuccess(true);
+            if (data.receipt) setLatestReceipt(data.receipt);
           }
         })
         .catch(() => {});
@@ -430,6 +450,78 @@ export default function SaasBillingPage({
             )}
           </div>
         </div>
+
+        {latestReceipt && (
+          <div className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs print:border-stone-400 print:shadow-none">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 pb-4">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
+                  Official Subscription Receipt
+                </div>
+                <div className="text-sm font-bold text-stone-900">
+                  Barbers Malaysia (www.barbers.com.my)
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-100 print:hidden"
+              >
+                <Printer className="h-3.5 w-3.5 text-[#113C2D]" />
+                Print / Save PDF
+              </button>
+            </div>
+
+            <div className="mt-4 grid gap-2 text-xs text-stone-700 sm:grid-cols-2">
+              <div>
+                <span className="text-stone-500">Bill Code:</span>{" "}
+                <span className="font-mono font-semibold text-stone-900">
+                  {latestReceipt.billCode}
+                </span>
+              </div>
+              <div>
+                <span className="text-stone-500">Date Paid:</span>{" "}
+                <span className="font-medium text-stone-900">
+                  {new Date(latestReceipt.updatedAt).toLocaleString("en-MY", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </span>
+              </div>
+              <div>
+                <span className="text-stone-500">Barbershop:</span>{" "}
+                <span className="font-semibold text-stone-900">
+                  {latestReceipt.shopName}
+                </span>
+              </div>
+              <div>
+                <span className="text-stone-500">SSM No:</span>{" "}
+                <span className="font-mono text-stone-900">
+                  {latestReceipt.ssmNumber || settings.ssmNumber || "—"}
+                </span>
+              </div>
+              <div>
+                <span className="text-stone-500">Plan:</span>{" "}
+                <span className="font-semibold uppercase text-stone-900">
+                  {latestReceipt.plan} ({latestReceipt.billingCycle})
+                </span>
+              </div>
+              <div>
+                <span className="text-stone-500">Method:</span>{" "}
+                <span className="text-stone-900">ToyyibPay (FPX / DuitNow QR)</span>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5">
+              <span className="text-xs font-semibold text-emerald-900">
+                Total Paid (Status: PAID)
+              </span>
+              <span className="font-mono text-base font-bold text-[#113C2D]">
+                RM {latestReceipt.amountMyr.toFixed(2)}
+              </span>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

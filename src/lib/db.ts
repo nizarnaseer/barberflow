@@ -72,7 +72,7 @@ function getClient(): Client {
   return globalForDb.__libsqlClient;
 }
 
-const SCHEMA_VERSION = "2026-12-29-v12";
+const SCHEMA_VERSION = "2026-12-29-v13";
 
 async function getDb(): Promise<Client> {
   const client = getClient();
@@ -145,7 +145,8 @@ async function initSchema(db: Client): Promise<void> {
       specialty TEXT NOT NULL DEFAULT 'Master Barber',
       avatar_color TEXT NOT NULL DEFAULT '#D4A853',
       is_on_duty INTEGER NOT NULL DEFAULT 1,
-      duty_status TEXT NOT NULL DEFAULT 'available'
+      duty_status TEXT NOT NULL DEFAULT 'available',
+      commission_pct REAL NOT NULL DEFAULT 50
     );
 
     CREATE TABLE IF NOT EXISTS bookings (
@@ -415,6 +416,11 @@ async function initSchema(db: Client): Promise<void> {
     );
     await db.execute(
       "UPDATE barbers SET duty_status = CASE WHEN is_on_duty = 0 THEN 'on_leave' ELSE 'available' END"
+    );
+  }
+  if (!existingBarberCols.has("commission_pct")) {
+    await db.execute(
+      "ALTER TABLE barbers ADD COLUMN commission_pct REAL NOT NULL DEFAULT 50"
     );
   }
 
@@ -935,6 +941,7 @@ function mapBarber(row: Record<string, unknown>): Barber {
     avatarUrl: String(row.avatar_url ?? ""),
     isOnDuty: dutyStatus !== "on_leave",
     dutyStatus,
+    commissionPct: Math.min(100, Math.max(0, Number(row.commission_pct ?? 50))),
   };
 }
 
@@ -1587,6 +1594,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
     }),
     db.execute({
       sql: `SELECT id, shop_id, name, specialty, avatar_color, is_on_duty, duty_status,
+                   commission_pct,
                    LENGTH(avatar_url) as avatar_len,
                    CASE WHEN avatar_url LIKE 'http%' THEN avatar_url ELSE '' END as avatar_http
             FROM barbers WHERE shop_id = ? ORDER BY id ASC`,
@@ -1827,18 +1835,28 @@ export async function getShopState(slug: string): Promise<ShopState> {
   const barberStats: BarberRevenueStat[] = rawBarbers
     .map((b) => {
       const r = barberRevMap.get(b.id);
+      const pct = Math.min(100, Math.max(0, Number(b.commissionPct ?? 50)));
+      const todayRev = Number(r?.today_rev ?? 0);
+      const monthRev = Number(r?.month_rev ?? 0);
+      const todayCommission = Math.round(todayRev * pct) / 100;
+      const monthCommission = Math.round(monthRev * pct) / 100;
       return {
         barberId: b.id,
         barberName: b.name,
         specialty: b.specialty,
         avatarUrl: b.avatarUrl,
-        todayRevenue: Number(r?.today_rev ?? 0),
+        commissionPct: pct,
+        todayRevenue: todayRev,
         todayCashRevenue: Number(r?.today_cash ?? 0),
         todayQrRevenue: Number(r?.today_qr ?? 0),
+        todayCommissionAmount: todayCommission,
+        todayShopNetAmount: Math.max(0, todayRev - todayCommission),
         todayCuts: Number(r?.today_cuts ?? 0),
-        monthRevenue: Number(r?.month_rev ?? 0),
+        monthRevenue: monthRev,
         monthCashRevenue: Number(r?.month_cash ?? 0),
         monthQrRevenue: Number(r?.month_qr ?? 0),
+        monthCommissionAmount: monthCommission,
+        monthShopNetAmount: Math.max(0, monthRev - monthCommission),
         monthCuts: Number(r?.month_cuts ?? 0),
         allTimeRevenue: Number(r?.all_rev ?? 0),
         allTimeCuts: Number(r?.all_cuts ?? 0),
@@ -2770,6 +2788,7 @@ export async function upsertBarber(
     avatarUrl?: string;
     isOnDuty?: boolean;
     dutyStatus?: BarberDutyStatus;
+    commissionPct?: number;
   }
 ): Promise<void> {
   const db = await getDb();
@@ -2783,6 +2802,10 @@ export async function upsertBarber(
       ? "on_leave"
       : "available";
   const resolvedOnDuty = resolvedStatus === "on_leave" ? 0 : 1;
+  const resolvedCommissionPct =
+    input.commissionPct !== undefined && Number.isFinite(Number(input.commissionPct))
+      ? Math.min(100, Math.max(0, Number(input.commissionPct)))
+      : 50;
 
   if (input.id) {
     if (
@@ -2791,7 +2814,7 @@ export async function upsertBarber(
     ) {
       await db.execute({
         sql: `UPDATE barbers
-              SET name = ?, specialty = ?, avatar_color = ?, avatar_url = ?, is_on_duty = ?, duty_status = ?
+              SET name = ?, specialty = ?, avatar_color = ?, avatar_url = ?, is_on_duty = ?, duty_status = ?, commission_pct = ?
               WHERE id = ? AND shop_id = ?`,
         args: [
           input.name.trim(),
@@ -2800,6 +2823,7 @@ export async function upsertBarber(
           input.avatarUrl,
           resolvedOnDuty,
           resolvedStatus,
+          resolvedCommissionPct,
           input.id,
           shopId,
         ],
@@ -2807,7 +2831,7 @@ export async function upsertBarber(
     } else {
       await db.execute({
         sql: `UPDATE barbers
-              SET name = ?, specialty = ?, avatar_color = ?, is_on_duty = ?, duty_status = ?
+              SET name = ?, specialty = ?, avatar_color = ?, is_on_duty = ?, duty_status = ?, commission_pct = ?
               WHERE id = ? AND shop_id = ?`,
         args: [
           input.name.trim(),
@@ -2815,6 +2839,7 @@ export async function upsertBarber(
           input.avatarColor ?? "#D4A853",
           resolvedOnDuty,
           resolvedStatus,
+          resolvedCommissionPct,
           input.id,
           shopId,
         ],
@@ -2841,8 +2866,8 @@ export async function upsertBarber(
       }
     }
     const insertRes = await db.execute({
-      sql: `INSERT INTO barbers (shop_id, name, specialty, avatar_color, avatar_url, is_on_duty, duty_status)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      sql: `INSERT INTO barbers (shop_id, name, specialty, avatar_color, avatar_url, is_on_duty, duty_status, commission_pct)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         shopId,
         input.name.trim(),
@@ -2851,6 +2876,7 @@ export async function upsertBarber(
         input.avatarUrl ?? "",
         resolvedOnDuty,
         resolvedStatus,
+        resolvedCommissionPct,
       ],
     });
     const newBarberId = Number(insertRes.lastInsertRowid ?? 0);
@@ -4041,4 +4067,41 @@ export async function listPaymentAttempts(
       updatedAt: Number(r.updated_at),
     };
   });
+}
+
+export async function getLatestPaidReceiptForShop(
+  slug: string
+): Promise<PaymentAttemptRecord | null> {
+  const db = await getDb();
+  const res = await db.execute({
+    sql: `SELECT id, shop_slug, shop_name, owner_name, owner_email, owner_phone,
+                 ssm_number, plan, billing_cycle, amount_myr, bill_code, checkout_url,
+                 external_ref, status, toyyibpay_status_id, created_at, updated_at
+          FROM payment_attempts
+          WHERE shop_slug = ? AND status = 'paid'
+          ORDER BY updated_at DESC
+          LIMIT 1`,
+    args: [slug],
+  });
+  const r = res.rows[0];
+  if (!r) return null;
+  return {
+    id: Number(r.id),
+    shopSlug: String(r.shop_slug),
+    shopName: String(r.shop_name),
+    ownerName: String(r.owner_name ?? ""),
+    ownerEmail: String(r.owner_email ?? ""),
+    ownerPhone: String(r.owner_phone ?? ""),
+    ssmNumber: String(r.ssm_number ?? ""),
+    plan: String(r.plan),
+    billingCycle: String(r.billing_cycle ?? "monthly"),
+    amountMyr: Number(r.amount_myr ?? 0),
+    billCode: String(r.bill_code),
+    checkoutUrl: String(r.checkout_url ?? ""),
+    externalRef: String(r.external_ref ?? ""),
+    status: "paid",
+    toyyibpayStatusId: String(r.toyyibpay_status_id ?? "1"),
+    createdAt: Number(r.created_at),
+    updatedAt: Number(r.updated_at),
+  };
 }

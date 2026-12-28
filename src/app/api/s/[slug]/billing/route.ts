@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   activateShopSubscription,
+  getLatestPaidReceiptForShop,
   getSaasPlans,
   getShopState,
   getToyyibPayConfig,
@@ -30,6 +31,10 @@ export async function GET(
       return NextResponse.json({ ok: true, activated: true, demo: true });
     }
     const { searchParams } = new URL(request.url);
+    if (searchParams.get("action") === "latest_receipt") {
+      const receipt = await getLatestPaidReceiptForShop(slug);
+      return NextResponse.json({ ok: true, receipt });
+    }
     const billCode = searchParams.get("billcode") ?? "";
     const statusId = searchParams.get("status_id") ?? "";
     const planParam = searchParams.get("plan") ?? "";
@@ -113,11 +118,13 @@ export async function GET(
     } catch {
       // Non-blocking alert
     }
+    const receipt = await getLatestPaidReceiptForShop(slug);
     return NextResponse.json({
       ok: true,
       activated: true,
       plan: validPlan,
       billingCycle,
+      receipt,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Verification failed.";

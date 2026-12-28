@@ -204,18 +204,28 @@ export function recomputeShopState(raw: ShopState): ShopState {
   const barberStats: BarberRevenueStat[] = barbers
     .map((b) => {
       const prev = existingStatsMap.get(b.id);
+      const pct = b.commissionPct ?? prev?.commissionPct ?? 50;
+      const todayRev = prev?.todayRevenue ?? 0;
+      const monthRev = prev?.monthRevenue ?? 0;
+      const todayComm = Math.round(todayRev * pct) / 100;
+      const monthComm = Math.round(monthRev * pct) / 100;
       return {
         barberId: b.id,
         barberName: b.name,
         specialty: b.specialty,
         avatarUrl: b.avatarUrl,
-        todayRevenue: prev?.todayRevenue ?? 0,
+        commissionPct: pct,
+        todayRevenue: todayRev,
         todayCashRevenue: prev?.todayCashRevenue ?? 0,
         todayQrRevenue: prev?.todayQrRevenue ?? 0,
+        todayCommissionAmount: todayComm,
+        todayShopNetAmount: Math.max(0, todayRev - todayComm),
         todayCuts: prev?.todayCuts ?? 0,
-        monthRevenue: prev?.monthRevenue ?? 0,
+        monthRevenue: monthRev,
         monthCashRevenue: prev?.monthCashRevenue ?? 0,
         monthQrRevenue: prev?.monthQrRevenue ?? 0,
+        monthCommissionAmount: monthComm,
+        monthShopNetAmount: Math.max(0, monthRev - monthComm),
         monthCuts: prev?.monthCuts ?? 0,
         allTimeRevenue: prev?.allTimeRevenue ?? 0,
         allTimeCuts: prev?.allTimeCuts ?? 0,
