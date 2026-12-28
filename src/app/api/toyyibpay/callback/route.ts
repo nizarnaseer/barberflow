@@ -74,37 +74,35 @@ export async function POST(request: Request) {
     broadcastShopUpdate(slug, "subscription_activated");
     const origin = new URL(request.url).origin;
     await dispatchWelcomeEmailsForShop(slug, origin);
-    void (async () => {
-      try {
-        const [shopState, allPlans] = await Promise.all([
-          getShopState(slug),
-          getSaasPlans(),
-        ]);
-        const targetId = parsedPlan ?? shopState.settings.plan;
-        const matched = allPlans.find((p) => p.id === targetId);
-        const amt =
-          parsedCycle === "yearly"
-            ? matched && matched.yearlyPriceMyr > 0
-              ? matched.yearlyPriceMyr
-              : (matched?.priceMyr ?? 0) * 12
-            : (matched?.priceMyr ?? 0);
-        await notifyPlatformOwnerPlanEvent({
-          eventType: "paid_activated",
-          shopSlug: slug,
-          shopName: shopState.settings.shopName,
-          plan: targetId,
-          billingCycle: parsedCycle,
-          amountMyr: amt,
-          ownerName: shopState.settings.ownerName,
-          ownerEmail: shopState.settings.email,
-          ownerPhone: shopState.settings.phone,
-          ssmNumber: shopState.settings.ssmNumber,
-          origin,
-        });
-      } catch {
-        // Non-blocking alert
-      }
-    })();
+    try {
+      const [shopState, allPlans] = await Promise.all([
+        getShopState(slug),
+        getSaasPlans(),
+      ]);
+      const targetId = parsedPlan ?? shopState.settings.plan;
+      const matched = allPlans.find((p) => p.id === targetId);
+      const amt =
+        parsedCycle === "yearly"
+          ? matched && matched.yearlyPriceMyr > 0
+            ? matched.yearlyPriceMyr
+            : (matched?.priceMyr ?? 0) * 12
+          : (matched?.priceMyr ?? 0);
+      await notifyPlatformOwnerPlanEvent({
+        eventType: "paid_activated",
+        shopSlug: slug,
+        shopName: shopState.settings.shopName,
+        plan: targetId,
+        billingCycle: parsedCycle,
+        amountMyr: amt,
+        ownerName: shopState.settings.ownerName,
+        ownerEmail: shopState.settings.email,
+        ownerPhone: shopState.settings.phone,
+        ssmNumber: shopState.settings.ssmNumber,
+        origin,
+      });
+    } catch {
+      // Non-blocking alert
+    }
 
     return NextResponse.json({
       ok: true,

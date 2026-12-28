@@ -128,33 +128,31 @@ export async function POST(request: Request) {
     }
 
     // Notify platform owner immediately on free trial, pending signup, or branch activation
-    void (async () => {
-      try {
-        const plans = await getSaasPlans();
-        const matched = plans.find((p) => p.id === shop.plan);
-        const eventType =
-          shop.plan === "trial"
-            ? "free_trial"
-            : shop.subscriptionStatus === "active"
-              ? "paid_activated"
-              : "paid_pending";
-        await notifyPlatformOwnerPlanEvent({
-          eventType,
-          shopSlug: shop.slug,
-          shopName: shop.shopName,
-          plan: shop.plan,
-          billingCycle: shop.plan === "trial" ? undefined : "monthly",
-          amountMyr: shop.plan === "trial" ? 0 : (matched?.priceMyr ?? 0),
-          ownerName: shop.ownerName,
-          ownerEmail: shop.email,
-          ownerPhone: shop.phone,
-          ssmNumber: shop.ssmNumber,
-          origin,
-        });
-      } catch {
-        // Never block shop registration if alert fails
-      }
-    })();
+    try {
+      const plans = await getSaasPlans();
+      const matched = plans.find((p) => p.id === shop.plan);
+      const eventType =
+        shop.plan === "trial"
+          ? "free_trial"
+          : shop.subscriptionStatus === "active"
+            ? "paid_activated"
+            : "paid_pending";
+      await notifyPlatformOwnerPlanEvent({
+        eventType,
+        shopSlug: shop.slug,
+        shopName: shop.shopName,
+        plan: shop.plan,
+        billingCycle: shop.plan === "trial" ? undefined : "monthly",
+        amountMyr: shop.plan === "trial" ? 0 : (matched?.priceMyr ?? 0),
+        ownerName: shop.ownerName,
+        ownerEmail: shop.email,
+        ownerPhone: shop.phone,
+        ssmNumber: shop.ssmNumber,
+        origin,
+      });
+    } catch {
+      // Never block shop registration if alert fails
+    }
 
     return NextResponse.json(
       {
