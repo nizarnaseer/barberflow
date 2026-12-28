@@ -108,6 +108,14 @@ export async function POST(request: Request) {
       if (!slug) {
         return NextResponse.json({ error: "Missing shop slug." }, { status: 400 });
       }
+      if (
+        body.plan !== undefined &&
+        !["trial", "starter", "pro", "enterprise", "lifetime"].includes(
+          String(body.plan)
+        )
+      ) {
+        return NextResponse.json({ error: "Invalid plan." }, { status: 400 });
+      }
       await updateShopByPlatformAdmin(slug, {
         plan: body.plan,
         subscriptionStatus: body.subscriptionStatus,
@@ -146,6 +154,7 @@ export async function POST(request: Request) {
       const now = Date.now();
       let sentCount = 0;
       for (const s of currentShops) {
+        if (s.plan === "lifetime") continue;
         const health = getSubscriptionHealth(s);
         if (health !== "expired" && health !== "expiring_soon") continue;
         if (

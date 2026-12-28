@@ -8,7 +8,12 @@ export function hasProFeatures(
   if (plan === "trial" && trialEndsAt != null && Date.now() > trialEndsAt) {
     return false;
   }
-  return plan === "trial" || plan === "pro" || plan === "enterprise";
+  return (
+    plan === "trial" ||
+    plan === "pro" ||
+    plan === "enterprise" ||
+    plan === "lifetime"
+  );
 }
 
 export function getMaxBarbers(plan: ShopSettings["plan"] | string): number {
@@ -45,6 +50,9 @@ export function getShopBlockReason(shop: {
   nextBillingAt?: number | null;
 }): ShopBlockReason {
   if (shop.slug === DEMO_SHOP_SLUG) return null;
+  if (shop.plan === "lifetime" && shop.subscriptionStatus === "active") {
+    return null;
+  }
   if (shop.plan === "trial" && isTrialExpired(shop.plan, shop.trialEndsAt)) {
     return "trial_expired";
   }
@@ -74,6 +82,7 @@ export function getRenewalDueAt(shop: {
   trialEndsAt?: number | null;
   nextBillingAt?: number | null;
 }): number | null {
+  if (shop.plan === "lifetime") return null;
   return shop.plan === "trial"
     ? (shop.trialEndsAt ?? null)
     : (shop.nextBillingAt ?? null);
@@ -101,6 +110,7 @@ export function shouldSendAutomatedRenewalReminder(
   now = Date.now()
 ): boolean {
   if (shop.slug === DEMO_SHOP_SLUG) return false;
+  if (shop.plan === "lifetime") return false;
   if (shop.subscriptionStatus !== "active") return false;
   const dueAt = getRenewalDueAt(shop);
   if (dueAt == null) return false;
@@ -131,6 +141,7 @@ export function getSubscriptionHealth(shop: {
   nextBillingAt?: number | null;
 }): SubscriptionHealth {
   if (shop.subscriptionStatus !== "active") return "pending";
+  if (shop.plan === "lifetime") return "active";
   const dueAt = getRenewalDueAt(shop);
   if (dueAt == null) return "no_date";
   const diff = dueAt - Date.now();

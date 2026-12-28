@@ -260,7 +260,7 @@ export default function PlatformAdminPage() {
   const handleUpdateShop = async (
     slug: string,
     patch: {
-      plan?: "trial" | "starter" | "pro" | "enterprise";
+      plan?: "trial" | "starter" | "pro" | "enterprise" | "lifetime";
       subscriptionStatus?: "pending" | "active";
     }
   ) => {
@@ -1832,27 +1832,35 @@ export default function PlatformAdminPage() {
                         : "";
                       return (
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
-                          {health === "expired" && (
-                            <span className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-700">
-                              Expired {Math.abs(daysLeft ?? 0)}d ago ({dateLabel})
+                          {shop.plan === "lifetime" ? (
+                            <span className="rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-800">
+                              Lifetime Pro • No Renewal Needed
                             </span>
+                          ) : (
+                            <>
+                              {health === "expired" && (
+                                <span className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-700">
+                                  Expired {Math.abs(daysLeft ?? 0)}d ago ({dateLabel})
+                                </span>
+                              )}
+                              {health === "expiring_soon" && (
+                                <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-800">
+                                  Expires in {daysLeft ?? 0}d ({dateLabel})
+                                </span>
+                              )}
+                              {health === "active" && (
+                                <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700">
+                                  Renews {dateLabel}
+                                </span>
+                              )}
+                              {health === "no_date" && (
+                                <span className="rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 font-medium text-stone-500">
+                                  No Billing Date
+                                </span>
+                              )}
+                            </>
                           )}
-                          {health === "expiring_soon" && (
-                            <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-800">
-                              Expires in {daysLeft ?? 0}d ({dateLabel})
-                            </span>
-                          )}
-                          {health === "active" && (
-                            <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700">
-                              Renews {dateLabel}
-                            </span>
-                          )}
-                          {health === "no_date" && (
-                            <span className="rounded border border-stone-200 bg-stone-50 px-1.5 py-0.5 font-medium text-stone-500">
-                              No Billing Date
-                            </span>
-                          )}
-                          {shop.renewalRemindedAt && (
+                          {shop.renewalRemindedAt && shop.plan !== "lifetime" && (
                             <span className="text-stone-400">
                               Reminded{" "}
                               {new Date(
@@ -1870,25 +1878,51 @@ export default function PlatformAdminPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={remindingSlug === shop.slug}
-                    onClick={() => handleSendRenewalReminder(shop.slug)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
-                    title="Send ToyyibPay renewal reminder"
-                  >
-                    <Bell className="h-3 w-3 text-[#113C2D]" />
-                    {remindingSlug === shop.slug ? "..." : "Remind"}
-                  </button>
+                  {shop.plan !== "lifetime" && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={remindingSlug === shop.slug}
+                        onClick={() => handleSendRenewalReminder(shop.slug)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                        title="Send ToyyibPay renewal reminder"
+                      >
+                        <Bell className="h-3 w-3 text-[#113C2D]" />
+                        {remindingSlug === shop.slug ? "..." : "Remind"}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={extendingSlug === shop.slug}
+                        onClick={() => handleExtendBilling(shop.slug, 30)}
+                        className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 font-mono text-xs font-medium text-[#113C2D] hover:bg-stone-50 disabled:opacity-50"
+                        title="Extend next billing / trial by 30 days"
+                      >
+                        {extendingSlug === shop.slug ? "..." : "+30d"}
+                      </button>
+                    </>
+                  )}
 
                   <button
                     type="button"
-                    disabled={extendingSlug === shop.slug}
-                    onClick={() => handleExtendBilling(shop.slug, 30)}
-                    className="rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 font-mono text-xs font-medium text-[#113C2D] hover:bg-stone-50 disabled:opacity-50"
-                    title="Extend next billing / trial by 30 days"
+                    onClick={() =>
+                      handleUpdateShop(shop.slug, {
+                        plan: shop.plan === "lifetime" ? "pro" : "lifetime",
+                        subscriptionStatus: "active",
+                      })
+                    }
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                      shop.plan === "lifetime"
+                        ? "border-emerald-300 bg-[#113C2D] text-white hover:bg-[#0C2C21]"
+                        : "border-stone-200 bg-white text-stone-700 hover:border-[#113C2D]/40 hover:text-[#113C2D]"
+                    }`}
+                    title={
+                      shop.plan === "lifetime"
+                        ? "Lifetime Pro active (click to switch back to monthly Pro)"
+                        : "Grant Lifetime Pro (no expiry, no renewal emails)"
+                    }
                   >
-                    {extendingSlug === shop.slug ? "..." : "+30d"}
+                    {shop.plan === "lifetime" ? "Lifetime Pro ✓" : "Lifetime"}
                   </button>
 
                   <select
@@ -1899,7 +1933,8 @@ export default function PlatformAdminPage() {
                           | "trial"
                           | "starter"
                           | "pro"
-                          | "enterprise",
+                          | "enterprise"
+                          | "lifetime",
                       })
                     }
                     className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 focus:border-[#113C2D] focus:outline-none"
@@ -1908,6 +1943,7 @@ export default function PlatformAdminPage() {
                     <option value="starter">Starter</option>
                     <option value="pro">Pro</option>
                     <option value="enterprise">Enterprise</option>
+                    <option value="lifetime">Lifetime Pro</option>
                   </select>
 
                   <button

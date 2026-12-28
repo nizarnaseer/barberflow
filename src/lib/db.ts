@@ -3441,7 +3441,7 @@ export async function upsertSaasPlan(plan: SaasPlanConfig): Promise<SaasPlanConf
 export async function updateShopByPlatformAdmin(
   slug: string,
   input: {
-    plan?: "trial" | "starter" | "pro" | "enterprise";
+    plan?: "trial" | "starter" | "pro" | "enterprise" | "lifetime";
     subscriptionStatus?: "pending" | "active";
     nextBillingAt?: number | null;
   }
@@ -3451,6 +3451,19 @@ export async function updateShopByPlatformAdmin(
   const nextPlan = input.plan ?? String(shopRow.plan);
 
   if (input.plan) {
+    if (input.plan === "lifetime") {
+      await db.execute({
+        sql: `UPDATE shops
+              SET plan = 'lifetime',
+                  subscription_status = 'active',
+                  trial_ends_at = NULL,
+                  next_billing_at = NULL,
+                  renewal_reminded_at = NULL
+              WHERE slug = ?`,
+        args: [slug],
+      });
+      return;
+    }
     await db.execute({
       sql: "UPDATE shops SET plan = ? WHERE slug = ?",
       args: [input.plan, slug],

@@ -17,7 +17,7 @@ export interface ShopSettings {
   openHours: string;
   openTime: string;
   closeTime: string;
-  plan: "trial" | "starter" | "pro" | "enterprise";
+  plan: "trial" | "starter" | "pro" | "enterprise" | "lifetime";
   subscriptionStatus: "pending" | "active";
   trialEndsAt?: number | null;
   nextBillingAt?: number | null;

@@ -388,6 +388,15 @@ export async function dispatchRenewalReminderForShop(
     getSaasPlans(),
   ]);
   const { settings } = state;
+  if (settings.plan === "lifetime") {
+    return {
+      slug,
+      shopName: settings.shopName,
+      emailSent: false,
+      smsSent: false,
+      emailError: "Shop is on Lifetime Pro — renewal reminders are disabled.",
+    };
+  }
   const targetPlan = settings.plan === "trial" ? "pro" : settings.plan;
   const planObj = plans.find((p) => p.id === targetPlan);
   const amountMyr =
