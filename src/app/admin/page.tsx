@@ -520,7 +520,7 @@ export default function PlatformAdminPage() {
                   Barbers Platform Super-Admin
                 </h1>
                 <p className="text-xs text-stone-500">
-                  Manage SaaS package prices &amp; all registered barbershops.
+                  Manage package prices &amp; all registered barbershops.
                 </p>
               </div>
             </div>
@@ -532,7 +532,7 @@ export default function PlatformAdminPage() {
                 required
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
-                placeholder="Super-Admin PIN (demo: 9999)"
+                placeholder="Enter Super-Admin PIN"
                 className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-center font-mono text-lg tracking-[0.3em] text-stone-900 focus:border-[#113C2D] focus:outline-none"
               />
               {authError && (

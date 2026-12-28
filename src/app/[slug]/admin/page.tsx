@@ -2165,7 +2165,11 @@ export default function TenantAdminPage({
                 required
                 value={ownerPinGateInput}
                 onChange={(e) => setOwnerPinGateInput(e.target.value)}
-                placeholder="Owner PIN (demo: 0000)"
+                placeholder={
+                  slug === "crown-blade"
+                    ? "Owner PIN (demo: 0000)"
+                    : "Enter Owner PIN"
+                }
                 className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-center font-mono text-base tracking-[0.25em] text-stone-900 focus:border-[#113C2D] focus:outline-none"
               />
               {ownerPinError && (
@@ -2719,7 +2723,11 @@ export default function TenantAdminPage({
                 required
                 value={ownerPinGateInput}
                 onChange={(e) => setOwnerPinGateInput(e.target.value)}
-                placeholder="Owner PIN (demo: 0000)"
+                placeholder={
+                  slug === "crown-blade"
+                    ? "Owner PIN (demo: 0000)"
+                    : "Enter Owner PIN"
+                }
                 className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-center font-mono text-base tracking-[0.25em] text-stone-900 focus:border-[#113C2D] focus:outline-none"
               />
               {ownerPinError && (
@@ -3868,7 +3876,11 @@ export default function TenantAdminPage({
                 required
                 value={ownerPinGateInput}
                 onChange={(e) => setOwnerPinGateInput(e.target.value)}
-                placeholder="Owner PIN (demo: 0000)"
+                placeholder={
+                  slug === "crown-blade"
+                    ? "Owner PIN (demo: 0000)"
+                    : "Enter Owner PIN"
+                }
                 className="w-full rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-center font-mono text-base tracking-[0.25em] text-stone-900 focus:border-[#113C2D] focus:outline-none"
               />
               {ownerPinError && (
