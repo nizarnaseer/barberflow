@@ -1,30 +1,33 @@
 # Barbers Malaysia
 
-> Online booking link, walk-in QR queue, Lobby TV Queue Board, and sales tracking built for barbershops in Malaysia. Zero hardware required, 0% commission per haircut.
+> Online booking link, walk-in QR queue, Lobby TV Queue Board, adaptive wait time estimation, and sales tracking built for barbershops in Malaysia. Zero hardware required, 0% commission per haircut.
 
-- Website: https://barbers.com.my
+- Website: https://www.barbers.com.my
 - Support Email: barbersinfosys@gmail.com
 - Live Demo Shop: https://www.barbers.com.my/crown-blade
-- Guided Walkthrough: https://barbers.com.my/demo
-- Register a Barbershop: https://barbers.com.my/onboarding?plan=trial
-- Languages: English & Bahasa Melayu
+- Guided Walkthrough: https://www.barbers.com.my/demo
+- Register a Barbershop: https://www.barbers.com.my/onboarding?plan=trial
+- Languages: English, Bahasa Melayu & Tamil (தமிழ்)
 
 ## Key Features
-- **Dedicated Booking Link & Counter QR**: Every barbershop gets its own URL (`www.barbers.com.my/your-shop`) for Instagram/TikTok bios, Google Maps, and printable door QR check-in.
-- **Live Chair Status**: Real-time `Available`, `Busy` (with remaining minutes), and `Off` (outside opening hours) barber status.
+- **Clean Booking Link & Printable A4 Counter QR**: Every barbershop gets its own clean URL (`www.barbers.com.my/your-shop`) for Instagram/TikTok bios, Google Maps, and a printable single-page A4 door QR poster.
+- **3-Language QR Check-In**: Scanning the Counter QR opens an English / Bahasa Melayu / Tamil selector, auto-scrolls to service & barber selection, and hides staff-only Console tabs in Customer Mode.
+- **Live Chair Status (4 States)**: Real-time `Available`, `Busy` (with remaining minutes), `Break`, and `On Leave` barber status, plus staff-assisted Walk-In Queue entry.
+- **Adaptive Barber Pace Learning & Smart ETA**: Learns each barber's real cutting speed per service day by day from completed cuts to give customers accurate live wait times and arrival ETAs on the Customer Queue Board.
 - **Advance Pre-Booking & Reminders**: Future slot booking within working hours with automatic double-booking conflict prevention and 3h / 1h / 30m + 1-month win-back reminders.
-- **Lobby Smart TV Queue Board**: Fullscreen web display showing Now Serving, Up Next, optional voice call-out (ticket number, name, barber chair), and background YouTube ambience music.
+- **Lobby Smart TV Queue Board**: Fullscreen web display showing Now Serving, Up Next, optional voice call-out (ticket number, name, barber chair with 2× bell chime), and auto-ducking YouTube ambience music.
 - **Direct Cash & DuitNow QR Checkout**: 0% commission — customers pay directly to the barbershop. Separate Staff PIN and Owner PIN protect pricing, staff, and reports.
+- **Digital Loyalty Stamp Card**: Auto-detects customer phone numbers to track stamps and unlock owner-configured rewards.
 - **AI Features (Trial / Pro / Enterprise)**:
   - AI Haircut & Beard Style Recommender attached directly to the barber's Floor card.
   - AI Smart Service Upsell with owner ON/OFF toggle and custom add-on pricing.
   - AI WhatsApp Follow-Up & Promo Drafts (English, Bahasa Melayu, Manglish).
   - AI Daily Owner Closing Summary (one-paragraph sales, Cash vs QR, top barber, repeat vs new, no-shows) via WhatsApp or auto-email after closing.
-- **Owner Reports & Commissions**: Daily and monthly Cash vs DuitNow QR breakdowns, #1/#2/#3 top barber rankings, adjustable commission %, and 1-click CSV / PDF exports.
+- **Owner Progress, Sales & Commission Reports**: Daily and monthly Cash vs DuitNow QR breakdowns, #1/#2/#3 top barber rankings, adjustable commission %, day-by-day barber cutting time trends, break durations, leave days, and 1-click CSV / PDF exports.
 - **Enterprise Multi-Branch**: Manage up to 5 barbershop branches under 1 SSM registration with a single RM 199/mo subscription, 1-click branch switcher, and combined revenue dashboard.
 
 ## Pricing Plans (MYR)
-- **7-Day Free Trial (RM 0 / 7 days)**: Full Pro features free for 7 days.
+- **7-Day Free Trial (RM 0 / 7 days)**: Full Pro features free for 7 days (1x per SSM).
 - **Starter (RM 49 / mo)**: Walk-in QR check-in, up to 3 active barbers, live chair status, Cash & DuitNow QR checkout.
-- **Pro (RM 99 / mo)**: Unlimited barbers & services, Pre-Booking & reminders, TV Queue Board + Voice & Music, all AI features, Owner Sales & Commission reports.
+- **Pro (RM 99 / mo)**: Unlimited barbers & services, Pre-Booking & reminders, TV Queue Board + Voice & Music, Digital Loyalty Card, all AI features, Owner Progress, Sales & Commission reports.
 - **Enterprise (RM 199 / mo)**: Everything in Pro, up to 5 shop branches under 1 SSM, Multi-Branch Switcher & Combined Sales Dashboard, priority onboarding & WhatsApp support.

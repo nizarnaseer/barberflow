@@ -1420,6 +1420,64 @@ export default function HomePage() {
                       text: "No. Each SSM registration is eligible for one 7-day free trial. After 7 days, simply subscribe to Starter, Pro, or Enterprise to keep using your shop.",
                     },
                   },
+                  {
+                    "@type": "Question",
+                    name: "Which languages are supported for walk-in customers?",
+                    acceptedAnswer: {
+                      "@type": "Answer",
+                      text: "Customers scanning your Counter QR can choose English, Bahasa Melayu, or Tamil immediately, making self check-in effortless for everyone.",
+                    },
+                  },
+                  {
+                    "@type": "Question",
+                    name: "How does Barbers estimate waiting times?",
+                    acceptedAnswer: {
+                      "@type": "Answer",
+                      text: "Barbers learns each barber's actual cutting speed per service day by day from completed cuts, simulating the live queue across active chairs to show accurate wait times and arrival ETAs.",
+                    },
+                  },
+                  {
+                    "@type": "Question",
+                    name: "How much does Barbers cost per month?",
+                    acceptedAnswer: {
+                      "@type": "Answer",
+                      text: "Barbers offers a 7-Day Free Trial (RM 0), Starter at RM 49/month (up to 3 barbers), Pro at RM 99/month (unlimited barbers, TV Queue Board, Pre-Booking, Loyalty & AI tools), and Enterprise at RM 199/month (up to 5 branches under 1 SSM).",
+                    },
+                  },
+                ],
+              }),
+            }}
+          />
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "HowTo",
+                name: "How to Set Up Online Booking & QR Queue for Your Barbershop",
+                description:
+                  "Launch your barbershop's own booking link, printable A4 Counter QR poster, and Lobby TV Queue Board in 1 minute with zero hardware cost.",
+                totalTime: "PT1M",
+                step: [
+                  {
+                    "@type": "HowToStep",
+                    position: 1,
+                    name: "Register Your Barbershop",
+                    text: "Enter your shop name, clean URL (www.barbers.com.my/your-shop), SSM number, opening hours, and barbers.",
+                    url: "https://www.barbers.com.my/onboarding?plan=trial",
+                  },
+                  {
+                    "@type": "HowToStep",
+                    position: 2,
+                    name: "Print Your A4 Counter QR & Share Your Link",
+                    text: "Print the single-page A4 Counter QR poster for your shop door and paste your booking link in Instagram, TikTok, and Google Maps.",
+                  },
+                  {
+                    "@type": "HowToStep",
+                    position: 3,
+                    name: "Manage Live Cuts & Collect Cash or DuitNow QR",
+                    text: "Start cuts in one tap from your phone Console, display live turns on your Lobby Smart TV, and collect 100% of payments directly.",
+                  },
                 ],
               }),
             }}
