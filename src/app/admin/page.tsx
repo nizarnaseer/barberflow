@@ -616,15 +616,15 @@ export default function PlatformAdminPage() {
 
       <main className="mx-auto max-w-6xl space-y-10 px-4 pt-8 sm:px-6">
         {toast && (
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">
-            <CheckCircle2 className="h-4 w-4" />
-            {toast}
+          <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 shadow-lg">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{toast}</span>
           </div>
         )}
         {error && (
-          <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700">
-            <AlertCircle className="h-4 w-4" />
-            {error}
+          <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 shadow-lg">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
