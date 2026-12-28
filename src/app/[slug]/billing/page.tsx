@@ -418,12 +418,15 @@ export default function SaasBillingPage({
               <ShieldCheck className="h-3.5 w-3.5" />
               Secured by ToyyibPay (FPX &amp; DuitNow QR)
             </span>
-            <Link
-              href={`/${slug}/admin`}
-              className="text-stone-600 hover:text-stone-900"
-            >
-              Skip to Console (Demo)
-            </Link>
+            {(settings.subscriptionStatus === "active" ||
+              slug === "crown-blade") && (
+              <Link
+                href={`/${slug}/admin`}
+                className="text-stone-600 hover:text-stone-900"
+              >
+                {slug === "crown-blade" ? "Skip to Console (Demo)" : "Back to Console"}
+              </Link>
+            )}
           </div>
         </div>
       </div>
