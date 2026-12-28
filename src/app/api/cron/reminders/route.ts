@@ -17,9 +17,9 @@ import { generateDailyOwnerSummary } from "@/lib/dailySummary";
 import { DEMO_SHOP_SLUG } from "@/lib/demoGuard";
 import { getMalaysiaDateKey, isAfterClosingTime } from "@/lib/hours";
 import {
-  getRenewalDueAt,
   getShopBlockReason,
   hasProFeatures,
+  shouldSendAutomatedRenewalReminder,
 } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
@@ -44,14 +44,7 @@ export async function GET(request: Request) {
 
   for (const slug of slugs) {
     const state = await getShopState(slug);
-    const dueAt = getRenewalDueAt(state.settings);
-    if (
-      state.settings.subscriptionStatus === "active" &&
-      dueAt !== null &&
-      dueAt - now <= 3 * 86_400_000 &&
-      (!state.settings.renewalRemindedAt ||
-        now - state.settings.renewalRemindedAt >= 3 * 86_400_000)
-    ) {
+    if (shouldSendAutomatedRenewalReminder(state.settings, now)) {
       await dispatchRenewalReminderForShop(slug, origin);
       renewalRemindersSent++;
     }

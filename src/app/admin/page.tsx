@@ -437,9 +437,13 @@ export default function PlatformAdminPage() {
         return;
       }
       setShops(data.shops ?? []);
-      showToast(
-        `ToyyibPay renewal reminder sent for /${slug} (email: ${data.result?.emailSent ? "sent" : "logged"}, sms: ${data.result?.smsSent ? "sent" : "logged"})`
-      );
+      if (data.result?.emailSent) {
+        showToast(`Renewal reminder email sent for /${slug}.`);
+      } else {
+        setError(
+          `Email failed for /${slug}: ${data.result?.emailError ?? "Check Resend API key & sender domain."}`
+        );
+      }
     } finally {
       setRemindingSlug(null);
     }
@@ -1072,8 +1076,8 @@ export default function PlatformAdminPage() {
                 </h2>
                 <p className="text-xs text-stone-500">
                   {expiredShops.length} expired • {expiringShops.length}{" "}
-                  expiring within 7 days — automated alerts run via cron &amp;
-                  ToyyibPay links.
+                  expiring within 7 days — automated emails send on Trial Day 5
+                  &amp; Last Day, and Monthly 3d &amp; 1d before expiry.
                 </p>
               </div>
             </div>

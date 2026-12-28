@@ -3606,12 +3606,16 @@ export async function getEmailConfig(): Promise<EmailGatewayConfig> {
   for (const r of res.rows) {
     map.set(String(r.key), String(r.value));
   }
+  const rawFrom =
+    map.get("email_from") ||
+    process.env.EMAIL_FROM ||
+    "Barbers <noreply@barbers.com.my>";
   return {
     apiKey: map.get("resend_api_key") || process.env.RESEND_API_KEY || "",
     emailFrom:
-      map.get("email_from") ||
-      process.env.EMAIL_FROM ||
-      "Barbers <onboarding@resend.dev>",
+      rawFrom.trim() === "Barbers <onboarding@resend.dev>"
+        ? "Barbers <noreply@barbers.com.my>"
+        : rawFrom,
     notifyEmail:
       map.get("platform_notify_email") ||
       process.env.PLATFORM_NOTIFY_EMAIL ||

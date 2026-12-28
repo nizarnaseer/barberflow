@@ -15,6 +15,7 @@ import type { DailySummaryMetrics } from "./types";
 export interface EmailDispatchResult {
   sent: boolean;
   provider: "resend" | "simulated";
+  error?: string;
 }
 
 async function sendSingleEmail(params: {
@@ -24,7 +25,11 @@ async function sendSingleEmail(params: {
 }): Promise<EmailDispatchResult> {
   const { apiKey, emailFrom } = await getEmailConfig();
   if (!apiKey) {
-    return { sent: false, provider: "simulated" };
+    return {
+      sent: false,
+      provider: "simulated",
+      error: "Resend API key is not configured.",
+    };
   }
 
   const from = emailFrom || "Barbers <noreply@barbers.com.my>";
@@ -47,10 +52,19 @@ async function sendSingleEmail(params: {
     if (res.ok) {
       return { sent: true, provider: "resend" };
     }
-  } catch {
-    // Fallback to simulated if network fails
+    const errText = await res.text().catch(() => "");
+    return {
+      sent: false,
+      provider: "simulated",
+      error: `Resend HTTP ${res.status}${errText ? `: ${errText.slice(0, 140)}` : ""}`,
+    };
+  } catch (err) {
+    return {
+      sent: false,
+      provider: "simulated",
+      error: err instanceof Error ? err.message : "Email network error",
+    };
   }
-  return { sent: false, provider: "simulated" };
 }
 
 function wrapEmailLayout(params: {
@@ -367,6 +381,7 @@ export async function dispatchRenewalReminderForShop(
   shopName: string;
   emailSent: boolean;
   smsSent: boolean;
+  emailError?: string;
 }> {
   const [state, plans] = await Promise.all([
     getShopState(slug),
@@ -390,6 +405,7 @@ export async function dispatchRenewalReminderForShop(
       : `${origin}/${slug}/billing`;
 
   let emailSent = false;
+  let emailError: string | undefined;
   if (settings.email) {
     const emailRes = await sendSubscriptionRenewalEmail({
       toEmail: settings.email,
@@ -402,6 +418,9 @@ export async function dispatchRenewalReminderForShop(
       billingUrl,
     });
     emailSent = emailRes.sent;
+    emailError = emailRes.error;
+  } else {
+    emailError = "No owner email saved for this shop.";
   }
 
   let smsSent = false;
@@ -426,17 +445,20 @@ export async function dispatchRenewalReminderForShop(
     customerPhone: settings.email || settings.phone || slug,
     channel: "simulated",
     eventType: "subscription_renewal",
-    message: `ToyyibPay renewal reminder (${planLabel}, RM ${amountMyr.toFixed(2)}) — email: ${emailSent ? "sent" : "logged"}, sms: ${smsSent ? "sent" : "logged"}`,
+    message: `ToyyibPay renewal reminder (${planLabel}, RM ${amountMyr.toFixed(2)}) — email: ${emailSent ? "sent" : "failed"}${emailError ? ` (${emailError})` : ""}, sms: ${smsSent ? "sent" : "logged"}`,
     status: emailSent || smsSent ? "sent" : "logged",
   });
 
-  await markRenewalReminded(slug, Date.now());
+  if (emailSent || smsSent) {
+    await markRenewalReminded(slug, Date.now());
+  }
 
   return {
     slug,
     shopName: settings.shopName,
     emailSent,
     smsSent,
+    emailError,
   };
 }
 

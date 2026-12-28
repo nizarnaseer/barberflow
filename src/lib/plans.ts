@@ -84,6 +84,46 @@ export function getDaysUntilExpiry(dueAt?: number | null): number | null {
   return Math.ceil((dueAt - Date.now()) / 86_400_000);
 }
 
+/**
+ * Automated renewal reminder schedule:
+ * - 7-day trial: Day 5 (~48-56h left) and Last Day (<= 28h left)
+ * - Paid/Monthly: 3 days before (<= 78h left) and 1 day before (<= 28h left)
+ */
+export function shouldSendAutomatedRenewalReminder(
+  shop: {
+    slug?: string;
+    plan: string;
+    subscriptionStatus: string;
+    trialEndsAt?: number | null;
+    nextBillingAt?: number | null;
+    renewalRemindedAt?: number | null;
+  },
+  now = Date.now()
+): boolean {
+  if (shop.slug === DEMO_SHOP_SLUG) return false;
+  if (shop.subscriptionStatus !== "active") return false;
+  const dueAt = getRenewalDueAt(shop);
+  if (dueAt == null) return false;
+
+  const hoursLeft = (dueAt - now) / 3_600_000;
+  if (hoursLeft <= -24) return false;
+
+  const remindedAt = shop.renewalRemindedAt ?? null;
+  if (hoursLeft <= 28) {
+    if (!remindedAt) return true;
+    return (
+      dueAt - remindedAt > 28 * 3_600_000 && now - remindedAt >= 12 * 3_600_000
+    );
+  }
+
+  const firstWindowHours = shop.plan === "trial" ? 56 : 78;
+  if (hoursLeft <= firstWindowHours) {
+    return !remindedAt || now - remindedAt >= 48 * 3_600_000;
+  }
+
+  return false;
+}
+
 export function getSubscriptionHealth(shop: {
   plan: string;
   subscriptionStatus: string;
