@@ -1588,6 +1588,12 @@ export default function HomePage() {
           </span>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Link
+              href="/barbershop"
+              className="font-medium text-stone-600 transition hover:text-[#113C2D]"
+            >
+              {t("Malaysia Cities", "Lokasi Malaysia")}
+            </Link>
+            <Link
               href="/terms"
               className="font-medium text-stone-600 transition hover:text-[#113C2D]"
             >

@@ -16,7 +16,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/onboarding", "/demo", "/privacy", "/terms"],
+        allow: ["/", "/onboarding", "/demo", "/barbershop", "/barbershop/", "/privacy", "/terms"],
         disallow: DISALLOW_PRIVATE,
       },
       {
@@ -27,7 +27,7 @@ export default function robots(): MetadataRoute.Robots {
           "PerplexityBot",
           "Google-Extended",
         ],
-        allow: ["/", "/onboarding", "/demo", "/llms.txt"],
+        allow: ["/", "/onboarding", "/demo", "/barbershop", "/barbershop/", "/llms.txt"],
         disallow: DISALLOW_PRIVATE,
       },
     ],

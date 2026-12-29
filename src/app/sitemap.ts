@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { listShops } from "@/lib/db";
+import { MALAYSIA_BARBERSHOP_CITIES } from "@/lib/malaysiaCities";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 0.85,
     },
+    {
+      url: "https://www.barbers.com.my/barbershop",
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    ...MALAYSIA_BARBERSHOP_CITIES.map((c) => ({
+      url: `https://www.barbers.com.my/barbershop/${c.slug}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.85,
+    })),
     {
       url: "https://www.barbers.com.my/privacy",
       lastModified: now,
