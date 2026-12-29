@@ -182,16 +182,24 @@ export default function TenantCustomerPage({
     phone: string;
     data: LoyaltyStatus;
   } | null>(null);
+  const [returningLookup, setReturningLookup] = useState<{
+    phone: string;
+    profile: {
+      found: boolean;
+      customerName: string;
+      visitsCount: number;
+      lastServiceIds: number[];
+      lastServiceNames: string;
+      lastBarberId: number | null;
+      lastBarberName: string;
+    };
+  } | null>(null);
   const [loyaltyLoading, setLoyaltyLoading] = useState(false);
   const [redeemLoyalty, setRedeemLoyalty] = useState(false);
 
   useEffect(() => {
-    const proOk = state
-      ? hasProFeatures(state.settings.plan, state.settings.trialEndsAt)
-      : false;
-    const loyaltyOn = Boolean(state && proOk && state.settings.loyaltyEnabled);
     const digits = customerPhone.replace(/[^0-9]/g, "");
-    if (!loyaltyOn || digits.length < 9) {
+    if (!state || digits.length < 9) {
       return;
     }
 
@@ -204,10 +212,28 @@ export default function TenantCustomerPage({
           { cache: "no-store", signal: controller.signal }
         );
         if (!res.ok) return;
-        const data = (await res.json()) as LoyaltyStatus;
+        const data = (await res.json()) as LoyaltyStatus & {
+          returningProfile?: {
+            found: boolean;
+            customerName: string;
+            visitsCount: number;
+            lastServiceIds: number[];
+            lastServiceNames: string;
+            lastBarberId: number | null;
+            lastBarberName: string;
+          };
+        };
         if (controller.signal.aborted) return;
         setLoyaltyLookup({ phone: digits, data });
         setRedeemLoyalty(Boolean(data.enabled && data.rewardReady));
+        if (data.returningProfile) {
+          setReturningLookup({ phone: digits, profile: data.returningProfile });
+          if (data.returningProfile.found && data.returningProfile.customerName) {
+            setCustomerName((prev) =>
+              prev.trim() ? prev : data.returningProfile!.customerName
+            );
+          }
+        }
       } catch {
         // Ignore abort or transient network error
       } finally {
@@ -1983,6 +2009,70 @@ export default function TenantCustomerPage({
                   />
                 </div>
               </div>
+
+              {/* Returning Customer Auto-Fill Banner */}
+              {phoneDigits.length >= 9 &&
+                returningLookup?.phone === phoneDigits &&
+                returningLookup.profile.found && (
+                  <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-[#113C2D]/25 bg-[#113C2D]/[0.04] px-4 py-3 sm:flex-row sm:items-center">
+                    <div className="text-xs text-stone-700">
+                      <span className="font-semibold text-[#113C2D]">
+                        {t("Welcome back", "Selamat kembali", "மீண்டும் வருக")},{" "}
+                        {returningLookup.profile.customerName}!
+                      </span>{" "}
+                      <span className="text-stone-500">
+                        ({returningLookup.profile.visitsCount}{" "}
+                        {returningLookup.profile.visitsCount === 1
+                          ? t("visit", "lawatan", "வருகை")
+                          : t("visits", "lawatan", "வருகைகள்")}
+                        )
+                      </span>
+                      {returningLookup.profile.lastServiceNames && (
+                        <div className="mt-0.5 text-[11px] text-stone-600">
+                          {t("Usual:", "Biasa:", "வழக்கம்:")}{" "}
+                          <span className="font-medium text-stone-800">
+                            {returningLookup.profile.lastServiceNames}
+                          </span>
+                          {returningLookup.profile.lastBarberName
+                            ? ` • ${returningLookup.profile.lastBarberName}`
+                            : ""}
+                        </div>
+                      )}
+                    </div>
+                    {returningLookup.profile.lastServiceIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const validSvcIds =
+                            returningLookup.profile.lastServiceIds.filter(
+                              (id) => state.services.some((s) => s.id === id)
+                            );
+                          if (validSvcIds.length > 0) {
+                            setSelectedServiceIds(validSvcIds);
+                          }
+                          if (
+                            returningLookup.profile.lastBarberId &&
+                            onDutyBarbers.some(
+                              (b) =>
+                                b.id === returningLookup.profile.lastBarberId
+                            )
+                          ) {
+                            setSelectedBarberId(
+                              returningLookup.profile.lastBarberId
+                            );
+                          }
+                        }}
+                        className="shrink-0 rounded-lg bg-[#113C2D] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#0C2C21]"
+                      >
+                        {t(
+                          "Use Usual & Barber",
+                          "Guna Servis & Barber Biasa",
+                          "வழக்கமான சேவையைத் தேர்ந்தெடு"
+                        )}
+                      </button>
+                    )}
+                  </div>
+                )}
 
               {/* Digital Loyalty Stamp Card (Auto-Detect by Phone — Owner Toggle) */}
               {isProPlan && settings.loyaltyEnabled && (

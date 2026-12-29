@@ -2736,6 +2736,98 @@ export async function getCustomerLoyaltyStatus(
   };
 }
 
+export interface CustomerReturningProfile {
+  found: boolean;
+  customerName: string;
+  visitsCount: number;
+  lastServiceIds: number[];
+  lastServiceNames: string;
+  lastBarberId: number | null;
+  lastBarberName: string;
+}
+
+export async function getCustomerReturningProfile(
+  slug: string,
+  rawPhone: string
+): Promise<CustomerReturningProfile> {
+  const digits = normalizePhoneDigits(rawPhone);
+  if (!digits || digits.length < 7) {
+    return {
+      found: false,
+      customerName: "",
+      visitsCount: 0,
+      lastServiceIds: [],
+      lastServiceNames: "",
+      lastBarberId: null,
+      lastBarberName: "",
+    };
+  }
+  const shopRow = await getShopRowMetaBySlug(slug);
+  const shopId = Number(shopRow.id);
+  const db = await getDb();
+
+  const [custRes, lastBookingRes] = await Promise.all([
+    db.execute({
+      sql: `SELECT name, visits_count
+            FROM customers
+            WHERE shop_id = ?
+              AND REPLACE(REPLACE(REPLACE(phone, '-', ''), ' ', ''), '+', '') = ?
+            LIMIT 1`,
+      args: [shopId, digits],
+    }),
+    db.execute({
+      sql: `SELECT b.customer_name, b.service_ids, b.service_names, b.barber_id,
+                   COALESCE(br.name, '') as barber_name
+            FROM bookings b
+            LEFT JOIN barbers br ON br.id = b.barber_id AND br.shop_id = b.shop_id
+            WHERE b.shop_id = ?
+              AND REPLACE(REPLACE(REPLACE(b.customer_phone, '-', ''), ' ', ''), '+', '') = ?
+              AND b.status IN ('completed', 'in_progress', 'waiting')
+            ORDER BY b.created_at DESC
+            LIMIT 1`,
+      args: [shopId, digits],
+    }),
+  ]);
+
+  const custRow = custRes.rows[0];
+  const bookRow = lastBookingRes.rows[0];
+  if (!custRow && !bookRow) {
+    return {
+      found: false,
+      customerName: "",
+      visitsCount: 0,
+      lastServiceIds: [],
+      lastServiceNames: "",
+      lastBarberId: null,
+      lastBarberName: "",
+    };
+  }
+
+  let parsedServiceIds: number[] = [];
+  if (bookRow?.service_ids) {
+    try {
+      const rawIds = JSON.parse(String(bookRow.service_ids));
+      if (Array.isArray(rawIds)) {
+        parsedServiceIds = rawIds
+          .map((n) => Number(n))
+          .filter((n) => Number.isFinite(n) && n > 0);
+      }
+    } catch {
+      parsedServiceIds = [];
+    }
+  }
+
+  return {
+    found: true,
+    customerName: String(custRow?.name ?? bookRow?.customer_name ?? ""),
+    visitsCount: Number(custRow?.visits_count ?? 1),
+    lastServiceIds: parsedServiceIds,
+    lastServiceNames: String(bookRow?.service_names ?? ""),
+    lastBarberId: bookRow?.barber_id != null ? Number(bookRow.barber_id) : null,
+    lastBarberName: String(bookRow?.barber_name ?? ""),
+  };
+}
+
 export async function markDailySummarySent(
   slug: string,
   dateIso: string
