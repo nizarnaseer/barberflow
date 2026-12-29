@@ -3470,7 +3470,7 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
     features: [
       "All Pro features free for 7 days",
       "Unlimited barbers & services",
-      "TV Queue Board, Pre-Booking & AI tools",
+      "TV Queue Board, Pre-Booking, Loyalty & AI tools",
       "1 free trial per SSM registration",
     ],
     highlight: false,
@@ -3484,7 +3484,7 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
     features: [
       "Dedicated QR walk-in check-in page",
       "Up to 3 active barbers",
-      "Live Busy / Available chair status",
+      "Phone Auto-Fill, Turn Chime & No-Show Flag",
       "Cash & DuitNow QR checkout",
     ],
     highlight: false,
@@ -3500,7 +3500,7 @@ export const DEFAULT_SAAS_PLANS: SaasPlanConfig[] = [
       "Unlimited barbers & services",
       "Advance Pre-Booking & auto-reminders",
       "Lobby TV Queue Board, Voice & Music",
-      "AI Style, AI WhatsApp & Sales Reports",
+      "AI Zero-Wait, Peak-Hour, Style & Commission Payouts",
     ],
     highlight: true,
   },

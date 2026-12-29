@@ -1232,8 +1232,38 @@ export default function HomePage() {
                     ],
                     [
                       t(
-                        "English & Bahasa Melayu Toggle",
-                        "Tukar Bahasa Inggeris & Bahasa Melayu"
+                        "English, Bahasa Melayu & Tamil (EN / BM / தமிழ்) Toggle",
+                        "Tukar Bahasa Inggeris, Bahasa Melayu & Tamil"
+                      ),
+                      true,
+                      true,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "Returning Customer Phone Auto-Fill (1-Tap Usual)",
+                        "Auto-Isi Pelanggan Tetap Ikut Telefon (1-Klik Servis Biasa)"
+                      ),
+                      true,
+                      true,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "Turn Chime, Phone Vibration & Save Ticket to WhatsApp",
+                        "Bunyi Giliran, Getaran Telefon & Simpan Tiket ke WhatsApp"
+                      ),
+                      true,
+                      true,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "1-Click No-Show & Call Next + Repeat No-Show Flag",
+                        "1-Klik Tidak Hadir & Panggil Seterusnya + Tanda Ulangan"
                       ),
                       true,
                       true,
@@ -1314,6 +1344,26 @@ export default function HomePage() {
                       t(
                         "Digital Loyalty Stamp Card (Phone Auto-Detect)",
                         "Kad Kesetiaan Digital (Kesan Nombor Telefon Automatik)"
+                      ),
+                      true,
+                      false,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "AI Zero-Wait Barber Switch & Peak-Hour Advisor",
+                        "Cadangan AI Tukar Barber Tanpa Tunggu & Waktu Puncak"
+                      ),
+                      true,
+                      false,
+                      true,
+                      true,
+                    ],
+                    [
+                      t(
+                        "Per-Barber Commission % & Shop Net Profit Report",
+                        "Komisen % Setiap Barber & Laporan Untung Bersih Kedai"
                       ),
                       true,
                       false,
