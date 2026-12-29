@@ -11,6 +11,15 @@ interface StyleSuggestion {
   imageUrl?: string;
 }
 
+const STYLE_IMAGE_POOL = [
+  "/styles/textured-crop.jpg",
+  "/styles/quiff-pompadour.jpg",
+  "/styles/side-part-fade.jpg",
+  "/styles/two-block.jpg",
+  "/styles/curly-wavy-fade.jpg",
+  "/styles/buzz-skin-fade.jpg",
+];
+
 function pickStyleImageUrl(title: string): string {
   const t = title.toLowerCase();
   if (t.includes("buzz") || t.includes("crew")) {
@@ -41,11 +50,26 @@ function pickStyleImageUrl(title: string): string {
     t.includes("wave") ||
     t.includes("mullet") ||
     t.includes("burst") ||
-    t.includes("flow")
+    t.includes("flow") ||
+    t.includes("curtain")
   ) {
     return "/styles/curly-wavy-fade.jpg";
   }
   return "/styles/textured-crop.jpg";
+}
+
+function assignUniqueStyleImages(items: StyleSuggestion[]): StyleSuggestion[] {
+  const used = new Set<string>();
+  return items.map((item) => {
+    const preferred = pickStyleImageUrl(item.title ?? "");
+    let chosen = preferred;
+    if (used.has(chosen)) {
+      const nextAvailable = STYLE_IMAGE_POOL.find((url) => !used.has(url));
+      if (nextAvailable) chosen = nextAvailable;
+    }
+    used.add(chosen);
+    return { ...item, imageUrl: chosen };
+  });
 }
 
 function getCuratedSuggestions(
@@ -143,6 +167,20 @@ function getCuratedSuggestions(
           "Adds controlled height and natural texture to soften strong corners of a square jaw.",
         barberNote: "Mid taper fade, wavy brush-up top, 3mm chin stubble",
       },
+      {
+        title: "Textured French Crop + Mid Fade",
+        beard: "Rounded 4mm Beard",
+        reason:
+          "Clean forward texture keeps the forehead sharp while balancing a broad jawline.",
+        barberNote: "Textured French crop, mid fade, rounded 4mm beard",
+      },
+      {
+        title: "Two-Block Layered Top + Tapered Nape",
+        beard: "Clean Shave",
+        reason:
+          "Soft layered movement contrasts nicely with structured square cheekbones.",
+        barberNote: "Two-block layered top, tapered nape, clean shave",
+      },
     ];
   }
 
@@ -158,20 +196,13 @@ function getCuratedSuggestions(
       {
         title: isWavyOrCurly
           ? "Burst Fade + Curly High Top Flow"
-          : "High Taper Fade + Faux Hawk",
+          : "High Taper Fade + Textured Crop",
         beard: "Pointed Chin Stubble",
         reason:
           "Draws the eye upward and creates strong vertical angles around the jawline.",
         barberNote: isWavyOrCurly
           ? "Burst fade, curly volume on top, pointed chin stubble"
-          : "High taper fade, textured faux hawk, angular beard trim",
-      },
-      {
-        title: "Pompadour + Low Drop Fade",
-        beard: "Neat Trimmed Goatee / Stubble",
-        reason:
-          "Structured volume up top balances fullness at the cheeks.",
-        barberNote: "Classic pompadour volume, low drop fade, clean neck taper",
+          : "High taper fade, textured crop w/ height, angular beard trim",
       },
       {
         title: "Hard Side Part + High Temple Fade",
@@ -179,6 +210,27 @@ function getCuratedSuggestions(
         reason:
           "Creates crisp diagonal lines that slim down fuller cheeks.",
         barberNote: "Hard side part, high temple fade, sharp razor beard line",
+      },
+      {
+        title: "Two-Block + Elongated Fringe",
+        beard: "Trimmed Chin Goatee",
+        reason:
+          "Vertical temple lines frame fuller cheeks for a slimmer look.",
+        barberNote: "Two-block cut, elongated front fringe, trimmed goatee",
+      },
+      {
+        title: "High & Tight Crew Cut + Skin Fade",
+        beard: "Angular 3mm Chin Beard",
+        reason:
+          "Ultra-tight sides remove horizontal bulk from rounder faces.",
+        barberNote: "High and tight crew cut, skin fade, angular 3mm beard",
+      },
+      {
+        title: "Curly High Top + Mid Drop Fade",
+        beard: "Neat Cheek-Line Stubble",
+        reason:
+          "Natural height on top lengthens facial proportions cleanly.",
+        barberNote: "Curly high top volume, mid drop fade, neat stubble",
       },
     ];
   }
@@ -217,6 +269,20 @@ function getCuratedSuggestions(
           "Parted fringe breaks up forehead width and frames cheekbones cleanly.",
         barberNote: "Curtain fringe, low taper sides, 4mm chin beard",
       },
+      {
+        title: "Low Quiff + Natural Tapered Sides",
+        beard: "Full Chin Beard (5mm)",
+        reason:
+          "Controlled volume avoids top-heaviness while balancing a tapered chin.",
+        barberNote: "Low quiff, natural tapered sides, 5mm chin beard",
+      },
+      {
+        title: "Classic Crew Cut + Low Taper",
+        beard: "Full Boxed Beard (6mm)",
+        reason:
+          "Clean short top paired with a fuller beard adds lower-face balance.",
+        barberNote: "Classic crew cut, low taper, 6mm full boxed beard",
+      },
     ];
   }
 
@@ -254,6 +320,20 @@ function getCuratedSuggestions(
           "Fullness at the temples and crown harmonizes with diamond angles.",
         barberNote: "Soft quiff, scissor-over-comb sides, 3mm boxed stubble",
       },
+      {
+        title: "Executive Side Part + Temple Taper",
+        beard: "Clean Shave",
+        reason:
+          "Structured side part adds subtle width across the upper forehead.",
+        barberNote: "Executive side part, temple taper, clean shave",
+      },
+      {
+        title: "Wavy Messy Fringe + Low Drop Fade",
+        beard: "3mm Designer Stubble",
+        reason:
+          "Softens sharp cheekbone angles with natural movement.",
+        barberNote: "Wavy messy fringe, low drop fade, 3mm stubble",
+      },
     ];
   }
 
@@ -287,6 +367,20 @@ function getCuratedSuggestions(
         reason:
           "Balanced modern silhouette showing natural curl definition on top.",
         barberNote: "Curly two-block top, tapered nape & around ears",
+      },
+      {
+        title: "Wavy Quiff + Mid Skin Fade",
+        beard: "Short Boxed Beard (4mm)",
+        reason:
+          "Combines natural wave volume with crisp faded sides.",
+        barberNote: "Wavy quiff, mid skin fade, 4mm boxed beard",
+      },
+      {
+        title: "Short Curly Buzz + Temple Fade",
+        beard: "Sharp Line-Up + 3mm Stubble",
+        reason:
+          "Low-maintenance clean cut for thick curls on an oval face.",
+        barberNote: "Short curly buzz, temple fade, sharp hairline & 3mm stubble",
       },
     ];
   }
@@ -325,6 +419,20 @@ function getCuratedSuggestions(
         "Clean volume on top suits symmetrical oval proportions effortlessly.",
       barberNote: "Classic pompadour, low drop fade, 2mm designer stubble",
     },
+    {
+      title: "Buzz Cut + Mid Skin Fade",
+      beard: "Sharp Razor Line-Up",
+      reason:
+        "Ultra-clean minimalist cut that looks sharp on symmetrical oval faces.",
+      barberNote: "#3 buzz cut, mid skin fade, sharp hairline & beard line-up",
+    },
+    {
+      title: "Wavy Textured Flow + Low Taper",
+      beard: "Light 3mm Stubble",
+      reason:
+        "Effortless medium length with clean edges around the ears and neck.",
+      barberNote: "Medium textured flow, low taper around ears, 3mm stubble",
+    },
   ];
 }
 
@@ -362,8 +470,8 @@ export async function POST(request: Request) {
       try {
         const parts: Array<Record<string, unknown>> = [
           {
-            text: `You are a master barber stylist. Recommend 4 distinct, practical haircut + beard combinations tailored specifically for faceShape="${faceShape}" and hairType="${hairType}".
-Return ONLY valid JSON array of 4 objects with keys: title, beard, reason, barberNote (concise 8-12 word instruction for the barber).`,
+            text: `You are a master barber stylist. Recommend 6 distinct, practical haircut + beard combinations tailored specifically for faceShape="${faceShape}" and hairType="${hairType}".
+Return ONLY valid JSON array of 6 objects with keys: title, beard, reason, barberNote (concise 8-12 word instruction for the barber).`,
           },
         ];
 
@@ -403,10 +511,7 @@ Return ONLY valid JSON array of 4 objects with keys: title, beard, reason, barbe
             if (Array.isArray(parsed) && parsed.length > 0) {
               return NextResponse.json({
                 source: "gemini",
-                suggestions: parsed.slice(0, 4).map((item) => ({
-                  ...item,
-                  imageUrl: pickStyleImageUrl(item.title ?? ""),
-                })),
+                suggestions: assignUniqueStyleImages(parsed.slice(0, 6)),
               });
             }
           }
@@ -418,10 +523,9 @@ Return ONLY valid JSON array of 4 objects with keys: title, beard, reason, barbe
 
     return NextResponse.json({
       source: "stylist_engine",
-      suggestions: getCuratedSuggestions(faceShape, hairType).map((item) => ({
-        ...item,
-        imageUrl: pickStyleImageUrl(item.title),
-      })),
+      suggestions: assignUniqueStyleImages(
+        getCuratedSuggestions(faceShape, hairType)
+      ),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to recommend styles";

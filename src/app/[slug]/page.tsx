@@ -2474,7 +2474,25 @@ export default function TenantCustomerPage({
                     </button>
 
                     {aiSuggestions.length > 0 && (
-                      <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/70 p-2.5">
+                        <div className="flex items-center justify-between px-1 text-[11px] font-medium text-stone-500">
+                          <span>
+                            {aiSuggestions.length}{" "}
+                            {t(
+                              "tailored styles — scroll to browse",
+                              "gaya sesuai — skrol untuk lihat",
+                              "பொருத்தமான ஸ்டைல்கள் — பார்க்க ஸ்க்ரோல் செய்யவும்"
+                            )}
+                          </span>
+                          <span>
+                            {t(
+                              "Tap photo to zoom",
+                              "Tekan gambar untuk besarkan",
+                              "படத்தை தட்டி பெரிதாக்கவும்"
+                            )}
+                          </span>
+                        </div>
+                        <div className="max-h-[340px] space-y-2 overflow-y-auto pr-1 sm:grid sm:max-h-[380px] sm:grid-cols-2 sm:gap-2.5 sm:space-y-0">
                         {aiSuggestions.map((s) => {
                           const chosen = styleNote === s.barberNote;
                           return (
@@ -2541,6 +2559,7 @@ export default function TenantCustomerPage({
                             </div>
                           );
                         })}
+                        </div>
                       </div>
                     )}
 
