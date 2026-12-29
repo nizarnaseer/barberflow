@@ -589,6 +589,50 @@ export default function HomePage() {
                   "Ringkasan hujung hari meliputi jumlah jualan, Tunai vs DuitNow QR, barber terbaik, pelanggan berulang & tidak hadir — melalui WhatsApp atau emel."
                 ),
               },
+              {
+                num: "AI 05",
+                title: t(
+                  "Self-Learning Wait-Time ETA",
+                  "Anggaran Masa Tunggu Belajar Sendiri"
+                ),
+                desc: t(
+                  "Learns each barber's real cutting speed day by day from completed tickets to give accurate live wait times on the check-in page & TV board.",
+                  "Belajar kelajuan guntingan sebenar setiap barber dari hari ke hari untuk anggaran masa tunggu yang tepat di halaman daftar masuk & TV."
+                ),
+              },
+              {
+                num: "AI 06",
+                title: t(
+                  "Zero-Wait Barber Switch",
+                  "Cadangan Tukar Barber Tanpa Tunggu"
+                ),
+                desc: t(
+                  "Automatically detects when a customer's chosen barber has a long queue and suggests an open barber right now for zero wait.",
+                  "Kesan automatik apabila barber pilihan beratur panjang dan cadangkan barber yang tersedia sekarang tanpa menunggu."
+                ),
+              },
+              {
+                num: "AI 07",
+                title: t(
+                  "Peak-Hour & Quiet Advisor",
+                  "Penasihat Waktu Puncak & Tenang"
+                ),
+                desc: t(
+                  "Analyzes 60-day booking patterns to show customers quiet hours (<10m wait) and sends Peak Rush Alerts to owners in the Console.",
+                  "Analisis corak tempahan 60 hari untuk tunjukkan waktu tenang kepada pelanggan serta amaran waktu puncak kepada pemilik di Konsol."
+                ),
+              },
+              {
+                num: "AI 08",
+                title: t(
+                  "Returning-Guest Auto-Fill",
+                  "Auto-Isi Pelanggan Tetap"
+                ),
+                desc: t(
+                  "Recognizes repeat customers by phone number, auto-fills their name, and lets them select their usual haircut & barber in one tap.",
+                  "Kenal pasti pelanggan berulang melalui nombor telefon, auto-isi nama & pilih servis serta barber biasa dengan satu klik."
+                ),
+              },
             ].map((card) => (
               <div
                 key={card.num}
