@@ -6,8 +6,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.barbers.com.my"),
   title: {
-    default: "Barbers Malaysia | Online Booking & QR Queue System for Barbershops",
-    template: "%s | Barbers Malaysia",
+    default: "Barbers | Online Booking & QR Queue System for Barbershops",
+    template: "%s | Barbers",
   },
   description:
     "Give your barbershop its own booking link and door QR queue. Customers see live Available & Busy barbers, book online, and pay Cash or DuitNow QR. 7-day free trial.",
@@ -35,8 +35,8 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_MY",
     url: "https://www.barbers.com.my",
-    siteName: "Barbers Malaysia",
-    title: "Barbers Malaysia | Online Booking & QR Queue System for Barbershops",
+    siteName: "Barbers",
+    title: "Barbers | Online Booking & QR Queue System for Barbershops",
     description:
       "Give your barbershop its own booking link, door QR queue, Lobby TV screen, and daily sales tracking — runs on your own phone, iPad, or TV. Try free for 7 days.",
     images: [
@@ -46,13 +46,13 @@ export const metadata: Metadata = {
         width: 1080,
         height: 1080,
         type: "image/png",
-        alt: "Barbers Malaysia",
+        alt: "Barbers",
       },
     ],
   },
   twitter: {
     card: "summary",
-    title: "Barbers Malaysia | Online Booking & QR Queue System for Barbershops",
+    title: "Barbers | Online Booking & QR Queue System for Barbershops",
     description:
       "Online booking, QR walk-in queue, Lobby TV board & sales tracking for Malaysian barbershops. Try free for 7 days.",
     images: ["https://www.barbers.com.my/brand/barbers-logo-icon.png"],
@@ -94,13 +94,13 @@ export default function RootLayout({
       {
         "@type": "WebSite",
         name: "Barbers",
-        alternateName: ["Barbers Malaysia", "barbers.com.my", "www.barbers.com.my"],
+        alternateName: ["barbers.com.my", "www.barbers.com.my"],
         url: "https://www.barbers.com.my",
         inLanguage: ["en-MY", "ms-MY", "ta-MY"],
       },
       {
         "@type": "Organization",
-        name: "Barbers Malaysia",
+        name: "Barbers",
         url: "https://www.barbers.com.my",
         logo: "https://www.barbers.com.my/brand/barbers-logo-icon.png",
         email: "barbersinfosys@gmail.com",

@@ -56,7 +56,7 @@ export async function generateMetadata({
       title,
       description,
       url: canonicalUrl,
-      siteName: "Barbers Malaysia",
+      siteName: "Barbers",
       locale: "ms_MY",
       type: "website",
     },
@@ -100,7 +100,7 @@ export default async function CityBarbershopSeoPage({
     "@graph": [
       {
         "@type": "SoftwareApplication",
-        name: `Barbers Malaysia — Sistem Barbershop ${info.city}`,
+        name: `Barbers — Sistem Barbershop ${info.city}`,
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web",
         url: `https://www.barbers.com.my/barbershop/${info.slug}`,
@@ -126,7 +126,7 @@ export default async function CityBarbershopSeoPage({
           {
             "@type": "ListItem",
             position: 1,
-            name: "Barbers Malaysia",
+            name: "Barbers",
             item: "https://www.barbers.com.my",
           },
           {
@@ -175,7 +175,7 @@ export default async function CityBarbershopSeoPage({
               <Scissors className="h-4 w-4" />
             </span>
             <span className="text-sm font-bold tracking-tight text-stone-900">
-              Barbers Malaysia
+              Barbers
             </span>
           </Link>
           <div className="flex items-center gap-2.5">

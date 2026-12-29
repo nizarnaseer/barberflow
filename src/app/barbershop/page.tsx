@@ -31,7 +31,7 @@ export default function BarbershopMalaysiaDirectoryPage() {
               <Scissors className="h-4 w-4" />
             </span>
             <span className="text-sm font-bold tracking-tight text-stone-900">
-              Barbers Malaysia
+              Barbers
             </span>
           </Link>
           <div className="flex items-center gap-2.5">

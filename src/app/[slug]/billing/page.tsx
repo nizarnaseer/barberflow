@@ -459,7 +459,7 @@ export default function SaasBillingPage({
                   Official Subscription Receipt
                 </div>
                 <div className="text-sm font-bold text-stone-900">
-                  Barbers Malaysia (www.barbers.com.my)
+                  Barbers (www.barbers.com.my)
                 </div>
               </div>
               <button

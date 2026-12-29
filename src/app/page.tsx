@@ -1537,7 +1537,7 @@ export default function HomePage() {
               {t("Frequently Asked Questions", "Soalan Lazim")}
             </div>
             <h2 className="mt-1 text-xl font-semibold text-stone-900">
-              {t("About Barbers Malaysia", "Mengenai Barbers Malaysia")}
+              {t("About Barbers", "Mengenai Barbers")}
             </h2>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
