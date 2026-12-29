@@ -1487,6 +1487,80 @@ export async function createEnterpriseBranch(
   return (await getShopState(cleanSlug)).settings;
 }
 
+function formatHourRangeMyt(startHour: number): string {
+  const fmt = (h: number) => {
+    const wrapped = ((h % 24) + 24) % 24;
+    const suffix = wrapped >= 12 ? "PM" : "AM";
+    const h12 = wrapped % 12 === 0 ? 12 : wrapped % 12;
+    return `${h12}:00 ${suffix}`;
+  };
+  return `${fmt(startHour)} – ${fmt(startHour + 2)}`;
+}
+
+async function computePeakAdvisor(
+  db: Client,
+  shopId: number,
+  openTime: string,
+  closeTime: string,
+  liveQueueLen: number,
+  availableBarbersCount: number,
+  now: number
+): Promise<ShopState["peakAdvisor"]> {
+  const sixtyDaysAgo = now - 60 * 86_400_000;
+  const res = await db.execute({
+    sql: `SELECT created_at FROM bookings
+          WHERE shop_id = ? AND created_at >= ? AND status IN ('completed', 'in_progress', 'waiting')`,
+    args: [shopId, sixtyDaysAgo],
+  });
+  const sampleSize = res.rows.length;
+  const openH = Math.max(6, Math.min(22, Number(openTime.split(":")[0]) || 10));
+  const closeH = Math.max(openH + 2, Math.min(24, Number(closeTime.split(":")[0]) || 22));
+  const hourCounts = new Map<number, number>();
+  for (let h = openH; h < closeH; h++) {
+    hourCounts.set(h, 0);
+  }
+  for (const r of res.rows) {
+    const created = Number(r.created_at ?? 0);
+    if (!created) continue;
+    const mytHour = new Date(created + 8 * 3_600_000).getUTCHours();
+    if (mytHour >= openH && mytHour < closeH) {
+      hourCounts.set(mytHour, (hourCounts.get(mytHour) ?? 0) + 1);
+    }
+  }
+
+  let bestPeakStart = Math.min(closeH - 2, Math.max(openH, 17));
+  let bestQuietStart = openH;
+  if (sampleSize >= 5) {
+    let maxPair = -1;
+    let minPair = Infinity;
+    for (let h = openH; h <= closeH - 2; h++) {
+      const pairCount = (hourCounts.get(h) ?? 0) + (hourCounts.get(h + 1) ?? 0);
+      if (pairCount > maxPair) {
+        maxPair = pairCount;
+        bestPeakStart = h;
+      }
+      if (pairCount < minPair) {
+        minPair = pairCount;
+        bestQuietStart = h;
+      }
+    }
+  }
+
+  const currentMytHour = new Date(now + 8 * 3_600_000).getUTCHours();
+  const inPeakWindow =
+    sampleSize >= 5 &&
+    currentMytHour >= bestPeakStart &&
+    currentMytHour < bestPeakStart + 2;
+  const highLiveQueue = liveQueueLen >= Math.max(3, availableBarbersCount * 2);
+
+  return {
+    quietHoursLabel: formatHourRangeMyt(bestQuietStart),
+    peakHoursLabel: formatHourRangeMyt(bestPeakStart),
+    isPeakNow: inPeakWindow || highLiveQueue,
+    sampleSize,
+  };
+}
+
 export async function getShopState(slug: string): Promise<ShopState> {
   const db = await getDb();
   const now = Date.now();
@@ -1900,6 +1974,19 @@ export async function getShopState(slug: string): Promise<ShopState> {
       ? await getBranchesBySsm(settings.ssmNumber)
       : [];
 
+  const availableBarbersCount = barbers.filter(
+    (b) => b.isOnDuty && b.dutyStatus === "available" && !b.isBusy
+  ).length;
+  const peakAdvisor = await computePeakAdvisor(
+    db,
+    shopId,
+    settings.openTime,
+    settings.closeTime,
+    queueWithEta.length,
+    availableBarbersCount,
+    now
+  );
+
   return {
     settings,
     services,
@@ -1917,6 +2004,7 @@ export async function getShopState(slug: string): Promise<ShopState> {
     learnedNewWalkInWaitMin: simResult.newWalkInWaitMin,
     learnedSamplesTotal: paceProfile.totalSamples,
     barberProgress,
+    peakAdvisor,
     todayQrRevenue: Number(revSummaryRow?.today_qr ?? 0),
     todayPaidCount: Number(revSummaryRow?.today_cnt ?? 0),
     monthRevenue: Number(revSummaryRow?.month_rev ?? 0),

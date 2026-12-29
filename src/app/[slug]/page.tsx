@@ -1536,6 +1536,30 @@ export default function TenantCustomerPage({
               )}
             </div>
 
+            {state.peakAdvisor && state.peakAdvisor.sampleSize >= 5 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50/90 px-4 py-2.5 text-[11px] text-stone-600">
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-[#113C2D]" />
+                  <span>
+                    <strong className="text-stone-800">
+                      {t("AI Quiet Hours", "AI Waktu Tenang", "AI அமைதி நேரம்")}
+                      :
+                    </strong>{" "}
+                    {state.peakAdvisor.quietHoursLabel}{" "}
+                    <span className="text-stone-500">
+                      ({t("usually <10m wait", "biasanya tunggu <10m", "பொதுவாக <10 நிமிடம்")})
+                    </span>
+                  </span>
+                </span>
+                <span className="text-stone-500">
+                  {t("Peak:", "Puncak:", "நெரிசல்:")}{" "}
+                  <strong className="text-stone-700">
+                    {state.peakAdvisor.peakHoursLabel}
+                  </strong>
+                </span>
+              </div>
+            )}
+
             {walkInBlocked && (
               <div className="flex flex-col justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 sm:flex-row sm:items-center">
                 <div>
@@ -1958,6 +1982,62 @@ export default function TenantCustomerPage({
                   );
                 })}
               </div>
+
+              {bookingType === "walk_in" &&
+                isShopOpen &&
+                selectedBarberId !== null &&
+                (() => {
+                  const chosen = onDutyBarbers.find(
+                    (b) => b.id === selectedBarberId
+                  );
+                  const openZeroWait = onDutyBarbers.find(
+                    (b) =>
+                      b.id !== selectedBarberId &&
+                      !b.isBusy &&
+                      b.dutyStatus === "available" &&
+                      b.waitingCount === 0
+                  );
+                  if (
+                    !chosen ||
+                    !openZeroWait ||
+                    (chosen.estimatedWaitMin < 25 &&
+                      !(chosen.isBusy && chosen.waitingCount >= 1))
+                  ) {
+                    return null;
+                  }
+                  return (
+                    <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 sm:flex-row sm:items-center">
+                      <div className="flex items-start gap-2 text-xs text-amber-950">
+                        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#113C2D]" />
+                        <span>
+                          <strong>
+                            {t(
+                              "AI Zero-Wait Suggestion:",
+                              "Cadangan AI Tanpa Tunggu:",
+                              "AI காத்திருப்பு இல்லாத பரிந்துரை:"
+                            )}
+                          </strong>{" "}
+                          {t(
+                            `${chosen.name} has ${chosen.waitingCount} ahead (~${chosen.estimatedWaitMin}m). ${openZeroWait.name} is open right now — switch to ${openZeroWait.name} for zero wait?`,
+                            `${chosen.name} ada ${chosen.waitingCount} di hadapan (~${chosen.estimatedWaitMin}m). ${openZeroWait.name} tersedia sekarang — tukar ke ${openZeroWait.name} tanpa tunggu?`,
+                            `${chosen.name} க்கு ${chosen.waitingCount} பேர் காத்திருக்கின்றனர் (~${chosen.estimatedWaitMin} நிமிடம்). ${openZeroWait.name} இப்போது காலியாக உள்ளார் — ${openZeroWait.name} க்கு மாறவா?`
+                          )}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBarberId(openZeroWait.id)}
+                        className="shrink-0 rounded-lg bg-[#113C2D] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#0C2C21]"
+                      >
+                        {t(
+                          `Switch to ${openZeroWait.name}`,
+                          `Tukar ke ${openZeroWait.name}`,
+                          `${openZeroWait.name} க்கு மாறு`
+                        )}
+                      </button>
+                    </div>
+                  );
+                })()}
             </div>
 
             {/* Step 3: Details */}

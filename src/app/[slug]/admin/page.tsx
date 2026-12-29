@@ -1696,6 +1696,32 @@ export default function TenantAdminPage({
               </div>
             </div>
 
+            {state.peakAdvisor?.isPeakNow && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-950">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 shrink-0 text-[#113C2D]" />
+                  <span>
+                    <strong>
+                      {t(
+                        "AI Peak Rush Alert:",
+                        "Amaran AI Waktu Puncak:",
+                        "AI நெரிசல் எச்சரிக்கை:"
+                      )}
+                    </strong>{" "}
+                    {t(
+                      `Peak window (${state.peakAdvisor.peakHoursLabel}) — ${queue.length} in queue. Keep ${Math.max(2, Math.min(barbers.length, 3))}+ barbers active to minimize walk-aways.`,
+                      `Waktu puncak (${state.peakAdvisor.peakHoursLabel}) — ${queue.length} dalam giliran. Pastikan ${Math.max(2, Math.min(barbers.length, 3))}+ tukang gunting aktif.`,
+                      `நெரிசல் நேரம் (${state.peakAdvisor.peakHoursLabel}) — ${queue.length} வரிசையில். ${Math.max(2, Math.min(barbers.length, 3))}+ சிகை அலங்காரர்கள் தயாராக இருக்கவும்.`
+                    )}
+                  </span>
+                </div>
+                <span className="text-[11px] font-medium text-amber-800">
+                  {t("Quiet:", "Tenang:", "அமைதி:")}{" "}
+                  {state.peakAdvisor.quietHoursLabel}
+                </span>
+              </div>
+            )}
+
             <section className="space-y-3">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
                 {t("Active Chairs", "Kerusi Aktif", "செயலில் உள்ள நாற்காலிகள்")}

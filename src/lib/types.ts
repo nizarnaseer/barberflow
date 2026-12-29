@@ -294,6 +294,12 @@ export interface ShopState {
   learnedNewWalkInWaitMin?: number;
   learnedSamplesTotal?: number;
   barberProgress?: BarberProgressReport[];
+  peakAdvisor?: {
+    quietHoursLabel: string;
+    peakHoursLabel: string;
+    isPeakNow: boolean;
+    sampleSize: number;
+  };
   todayQrRevenue: number;
   todayPaidCount: number;
   monthRevenue: number;
