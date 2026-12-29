@@ -2474,13 +2474,13 @@ export default function TenantCustomerPage({
                     </button>
 
                     {aiSuggestions.length > 0 && (
-                      <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="grid gap-2.5 sm:grid-cols-2">
                         {aiSuggestions.map((s) => {
                           const chosen = styleNote === s.barberNote;
                           return (
                             <div
                               key={s.title}
-                              className={`flex flex-col overflow-hidden rounded-xl border text-left transition ${
+                              className={`flex items-start gap-3 rounded-xl border p-2.5 text-left transition ${
                                 chosen
                                   ? "border-[#113C2D] bg-[#113C2D]/5 ring-1 ring-[#113C2D]"
                                   : "border-stone-200 bg-white hover:border-stone-300"
@@ -2490,7 +2490,7 @@ export default function TenantCustomerPage({
                                 <button
                                   type="button"
                                   onClick={() => setPreviewAiStyle(s)}
-                                  className="group relative aspect-square w-full overflow-hidden bg-stone-100"
+                                  className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-stone-200 bg-stone-100"
                                   title={t(
                                     "Tap to enlarge photo",
                                     "Tekan untuk besarkan gambar",
@@ -2503,18 +2503,15 @@ export default function TenantCustomerPage({
                                     alt={s.title}
                                     className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                                   />
-                                  <span className="absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-medium text-white backdrop-blur-xs">
-                                    {t("Cut Reference", "Rujukan Gaya", "மாதிரி படம்")}
-                                  </span>
-                                  <span className="absolute bottom-2 right-2 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
-                                    {t("Tap to Enlarge", "Besarkan", "பெரிதாக்கு")}
+                                  <span className="absolute inset-x-0 bottom-0 bg-black/65 py-0.5 text-center text-[9px] font-semibold text-white">
+                                    {t("Zoom", "Besarkan", "பெரிதாக்கு")}
                                   </span>
                                 </button>
                               )}
                               <button
                                 type="button"
                                 onClick={() => setStyleNote(s.barberNote)}
-                                className="flex flex-1 flex-col justify-between p-3 text-left"
+                                className="flex min-w-0 flex-1 flex-col justify-between text-left"
                               >
                                 <div>
                                   <div className="text-xs font-semibold text-stone-900">
@@ -2523,11 +2520,11 @@ export default function TenantCustomerPage({
                                   <div className="mt-0.5 text-[11px] font-medium text-[#113C2D]">
                                     {t("Beard:", "Janggut:", "தாடி:")} {s.beard}
                                   </div>
-                                  <p className="mt-1 text-[11px] leading-snug text-stone-500">
+                                  <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-stone-500">
                                     {s.reason}
                                   </p>
                                 </div>
-                                <div className="mt-2.5 text-[10px] font-semibold uppercase tracking-wider text-stone-700">
+                                <div className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-stone-700">
                                   {chosen
                                     ? t(
                                         "✓ Attached to Ticket",

@@ -136,6 +136,13 @@ function getCuratedSuggestions(
           "Classic side-parted structure keeps the silhouette sharp and proportional on a square face.",
         barberNote: "Side part with scissor taper, natural neck, 2mm stubble",
       },
+      {
+        title: "Wavy Brush-Up + Mid Taper",
+        beard: "Trimmed Chin Stubble (3mm)",
+        reason:
+          "Adds controlled height and natural texture to soften strong corners of a square jaw.",
+        barberNote: "Mid taper fade, wavy brush-up top, 3mm chin stubble",
+      },
     ];
   }
 
@@ -165,6 +172,13 @@ function getCuratedSuggestions(
         reason:
           "Structured volume up top balances fullness at the cheeks.",
         barberNote: "Classic pompadour volume, low drop fade, clean neck taper",
+      },
+      {
+        title: "Hard Side Part + High Temple Fade",
+        beard: "Sharp Razor Cheek-Line Beard",
+        reason:
+          "Creates crisp diagonal lines that slim down fuller cheeks.",
+        barberNote: "Hard side part, high temple fade, sharp razor beard line",
       },
     ];
   }
@@ -196,6 +210,13 @@ function getCuratedSuggestions(
           "Balanced side length avoids making the top look overly wide.",
         barberNote: "Short Ivy League, scissor-tapered sides, chin-focused beard",
       },
+      {
+        title: "Wavy Curtain Fringe + Low Taper",
+        beard: "Natural 4mm Chin Beard",
+        reason:
+          "Parted fringe breaks up forehead width and frames cheekbones cleanly.",
+        barberNote: "Curtain fringe, low taper sides, 4mm chin beard",
+      },
     ];
   }
 
@@ -226,6 +247,13 @@ function getCuratedSuggestions(
           "Frames the face with clean proportions without exaggerating cheek width.",
         barberNote: "Crew cut w/ textured front, mid fade, 4mm trimmed beard",
       },
+      {
+        title: "Soft Quiff + Scissor-Over-Comb Sides",
+        beard: "Light Boxed Stubble (3mm)",
+        reason:
+          "Fullness at the temples and crown harmonizes with diamond angles.",
+        barberNote: "Soft quiff, scissor-over-comb sides, 3mm boxed stubble",
+      },
     ];
   }
 
@@ -252,6 +280,13 @@ function getCuratedSuggestions(
         reason:
           "Easy daily styling that works with your natural wave pattern.",
         barberNote: "Low drop fade, scissor-textured wavy top, clean beard line-up",
+      },
+      {
+        title: "Curly Two-Block + Tapered Nape",
+        beard: "Clean Shave",
+        reason:
+          "Balanced modern silhouette showing natural curl definition on top.",
+        barberNote: "Curly two-block top, tapered nape & around ears",
       },
     ];
   }
@@ -282,6 +317,13 @@ function getCuratedSuggestions(
       reason:
         "Lightweight layered top with neat tapered sides for effortless styling.",
       barberNote: "Two-block layered top, clean tapered nape & around ears",
+    },
+    {
+      title: "Classic Pompadour + Low Drop Fade",
+      beard: "2mm Designer Stubble",
+      reason:
+        "Clean volume on top suits symmetrical oval proportions effortlessly.",
+      barberNote: "Classic pompadour, low drop fade, 2mm designer stubble",
     },
   ];
 }
@@ -320,8 +362,8 @@ export async function POST(request: Request) {
       try {
         const parts: Array<Record<string, unknown>> = [
           {
-            text: `You are a master barber stylist in Malaysia. Recommend 3 modern, practical haircut + beard combinations for a client with faceShape="${faceShape}" and hairType="${hairType}".
-Return ONLY valid JSON array of 3 objects with keys: title, beard, reason, barberNote (concise 8-12 word instruction for the barber).`,
+            text: `You are a master barber stylist. Recommend 4 distinct, practical haircut + beard combinations tailored specifically for faceShape="${faceShape}" and hairType="${hairType}".
+Return ONLY valid JSON array of 4 objects with keys: title, beard, reason, barberNote (concise 8-12 word instruction for the barber).`,
           },
         ];
 
@@ -361,7 +403,7 @@ Return ONLY valid JSON array of 3 objects with keys: title, beard, reason, barbe
             if (Array.isArray(parsed) && parsed.length > 0) {
               return NextResponse.json({
                 source: "gemini",
-                suggestions: parsed.slice(0, 3).map((item) => ({
+                suggestions: parsed.slice(0, 4).map((item) => ({
                   ...item,
                   imageUrl: pickStyleImageUrl(item.title ?? ""),
                 })),
