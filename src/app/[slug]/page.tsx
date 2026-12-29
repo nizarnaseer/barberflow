@@ -2503,6 +2503,9 @@ export default function TenantCustomerPage({
                                     alt={s.title}
                                     className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                                   />
+                                  <span className="absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[9px] font-medium text-white backdrop-blur-xs">
+                                    {t("Cut Reference", "Rujukan Gaya", "மாதிரி படம்")}
+                                  </span>
                                   <span className="absolute bottom-2 right-2 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
                                     {t("Tap to Enlarge", "Besarkan", "பெரிதாக்கு")}
                                   </span>

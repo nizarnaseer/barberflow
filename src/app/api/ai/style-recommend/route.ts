@@ -13,14 +13,26 @@ interface StyleSuggestion {
 
 function pickStyleImageUrl(title: string): string {
   const t = title.toLowerCase();
-  if (t.includes("buzz")) return "/styles/buzz-skin-fade.jpg";
+  if (t.includes("buzz") || t.includes("crew")) {
+    return "/styles/buzz-skin-fade.jpg";
+  }
   if (t.includes("two-block") || t.includes("two block") || t.includes("nape")) {
     return "/styles/two-block.jpg";
   }
-  if (t.includes("side part") || t.includes("ivy") || t.includes("executive")) {
+  if (
+    t.includes("side part") ||
+    t.includes("ivy") ||
+    t.includes("executive") ||
+    t.includes("slick")
+  ) {
     return "/styles/side-part-fade.jpg";
   }
-  if (t.includes("quiff") || t.includes("pompadour") || t.includes("faux hawk")) {
+  if (
+    t.includes("quiff") ||
+    t.includes("pompadour") ||
+    t.includes("faux hawk") ||
+    t.includes("spiky")
+  ) {
     return "/styles/quiff-pompadour.jpg";
   }
   if (
@@ -28,7 +40,8 @@ function pickStyleImageUrl(title: string): string {
     t.includes("wavy") ||
     t.includes("wave") ||
     t.includes("mullet") ||
-    t.includes("burst")
+    t.includes("burst") ||
+    t.includes("flow")
   ) {
     return "/styles/curly-wavy-fade.jpg";
   }
@@ -41,8 +54,36 @@ function getCuratedSuggestions(
 ): StyleSuggestion[] {
   const face = faceShape.toLowerCase();
   const hair = hairType.toLowerCase();
+  const isWavyOrCurly = hair.includes("wavy") || hair.includes("curly");
+  const isThinning = hair.includes("reced") || hair.includes("thin");
+  const isThick = hair.includes("thick");
 
-  if (hair.includes("reced") || hair.includes("thin")) {
+  if (isThinning) {
+    if (face.includes("round")) {
+      return [
+        {
+          title: "Buzz Cut + High Skin Fade",
+          beard: "Angular Chin Beard (4mm)",
+          reason:
+            "Tight high fade sharpens a rounder jawline while keeping thinning areas uniform.",
+          barberNote: "#2 buzz top, high skin fade, angular chin beard line-up",
+        },
+        {
+          title: "Short Textured Crop + Mid Fade",
+          beard: "Sharp Cheek-Line Stubble",
+          reason:
+            "Light forward texture adds subtle height without exposing crown thinning.",
+          barberNote: "Short textured crop, mid fade, sharp beard line-up",
+        },
+        {
+          title: "Short Ivy League + Tapered Sides",
+          beard: "3mm Boxed Stubble",
+          reason:
+            "Clean, structured crown keeps proportions balanced for rounder faces.",
+          barberNote: "Short Ivy League, tapered sides, 3mm boxed stubble",
+        },
+      ];
+    }
     return [
       {
         title: "Textured French Crop + Low Taper",
@@ -68,6 +109,36 @@ function getCuratedSuggestions(
     ];
   }
 
+  if (face.includes("square")) {
+    return [
+      {
+        title: isWavyOrCurly
+          ? "Curly / Wavy Crop + Mid Taper Fade"
+          : "Soft Textured Quiff + Low Drop Fade",
+        beard: "Rounded Short Beard (4mm)",
+        reason:
+          "Adds soft movement on top to complement a strong, angular square jawline without looking boxy.",
+        barberNote: isWavyOrCurly
+          ? "Mid taper fade, natural curly crop top, rounded 4mm beard"
+          : "Soft textured quiff, low drop fade, rounded 4mm beard",
+      },
+      {
+        title: "Buzz Cut + High Skin Fade",
+        beard: "Clean Razor Line-Up + Stubble",
+        reason:
+          "Highlights strong cheekbones and jawline with ultra-clean, masculine symmetry.",
+        barberNote: "#3 buzz top, high skin fade, crisp hairline & stubble line-up",
+      },
+      {
+        title: "Executive Side Part + Scissor Taper",
+        beard: "Clean Shave or 2mm Stubble",
+        reason:
+          "Classic side-parted structure keeps the silhouette sharp and proportional on a square face.",
+        barberNote: "Side part with scissor taper, natural neck, 2mm stubble",
+      },
+    ];
+  }
+
   if (face.includes("round")) {
     return [
       {
@@ -78,11 +149,15 @@ function getCuratedSuggestions(
         barberNote: "Mid skin fade, textured quiff w/ height on crown, sharp beard line",
       },
       {
-        title: "High Taper Fade + Faux Hawk",
+        title: isWavyOrCurly
+          ? "Burst Fade + Curly High Top Flow"
+          : "High Taper Fade + Faux Hawk",
         beard: "Pointed Chin Stubble",
         reason:
-          "Draws the eye upward and adds strong angles around the jawline.",
-        barberNote: "High taper fade, textured faux hawk, angular beard trim",
+          "Draws the eye upward and creates strong vertical angles around the jawline.",
+        barberNote: isWavyOrCurly
+          ? "Burst fade, curly volume on top, pointed chin stubble"
+          : "High taper fade, textured faux hawk, angular beard trim",
       },
       {
         title: "Pompadour + Low Drop Fade",
@@ -94,7 +169,68 @@ function getCuratedSuggestions(
     ];
   }
 
-  if (hair.includes("wavy") || hair.includes("curly")) {
+  if (face.includes("heart")) {
+    return [
+      {
+        title: isWavyOrCurly
+          ? "Side-Swept Wavy Layers + Low Taper"
+          : "Two-Block Cut + Soft Side-Swept Fringe",
+        beard: "Full Boxed Beard (6mm) to Balance Chin",
+        reason:
+          "Softens a wider forehead while a fuller chin beard adds strength to a narrower jawline.",
+        barberNote: isWavyOrCurly
+          ? "Low taper, side-swept wavy layers, 6mm full boxed beard"
+          : "Two-block layered top, soft fringe, 6mm boxed beard",
+      },
+      {
+        title: "Textured French Crop + Mid Taper",
+        beard: "Short Full Beard (5mm)",
+        reason:
+          "Forward fringe narrows the forehead visually while keeping temples clean.",
+        barberNote: "Textured French crop, mid taper, 5mm full beard",
+      },
+      {
+        title: "Short Ivy League + Scissor Sides",
+        beard: "Trimmed Chin-Focused Beard",
+        reason:
+          "Balanced side length avoids making the top look overly wide.",
+        barberNote: "Short Ivy League, scissor-tapered sides, chin-focused beard",
+      },
+    ];
+  }
+
+  if (face.includes("diamond")) {
+    return [
+      {
+        title: isWavyOrCurly
+          ? "Curly Fringe + Low Taper Fade"
+          : "Textured Fringe Crop + Low Taper",
+        beard: "Light 3mm Stubble",
+        reason:
+          "Adds width across a narrower forehead and softens prominent cheekbones.",
+        barberNote: isWavyOrCurly
+          ? "Low taper fade, curly forward fringe, 3mm light stubble"
+          : "Textured fringe crop, low taper, 3mm light stubble",
+      },
+      {
+        title: "Two-Block Cut + Tapered Nape",
+        beard: "Clean Shave or Light Chin Stubble",
+        reason:
+          "Layered volume around the temples balances high cheekbones cleanly.",
+        barberNote: "Two-block layered top, temple fullness, tapered nape",
+      },
+      {
+        title: "Classic Crew Cut + Mid Fade",
+        beard: "Neat Trimmed Beard (4mm)",
+        reason:
+          "Frames the face with clean proportions without exaggerating cheek width.",
+        barberNote: "Crew cut w/ textured front, mid fade, 4mm trimmed beard",
+      },
+    ];
+  }
+
+  // Oval (Balanced) + Hair Type modifiers
+  if (isWavyOrCurly) {
     return [
       {
         title: "Mid Taper Fade + Curly/Wavy Crop",
@@ -122,17 +258,22 @@ function getCuratedSuggestions(
 
   return [
     {
-      title: "Mid Taper Fade + Textured Crop",
+      title: isThick
+        ? "High Taper Fade + Textured Crop (Point-Cut)"
+        : "Mid Taper Fade + Textured Crop",
       beard: "Clean Boxed Beard Trim",
-      reason:
-        "Balanced, versatile cut that stays sharp from the office to the weekend.",
-      barberNote: "Mid taper fade, textured crop on top, clean boxed beard trim",
+      reason: isThick
+        ? "Point-cutting removes bulk on thick hair while keeping a sharp, balanced oval silhouette."
+        : "Balanced, versatile cut that stays sharp from the office to the weekend.",
+      barberNote: isThick
+        ? "High taper fade, point-cut textured crop to remove bulk, boxed beard"
+        : "Mid taper fade, textured crop on top, clean boxed beard trim",
     },
     {
       title: "Executive Side Part + Low Fade",
       beard: "Clean Shave or 2mm Stubble",
       reason:
-        "Timeless structured silhouette that highlights your jawline.",
+        "Timeless structured silhouette that highlights balanced oval proportions.",
       barberNote: "Classic side part, low fade sides, razor-clean neck & sideburns",
     },
     {
