@@ -8,6 +8,31 @@ interface StyleSuggestion {
   beard: string;
   reason: string;
   barberNote: string;
+  imageUrl?: string;
+}
+
+function pickStyleImageUrl(title: string): string {
+  const t = title.toLowerCase();
+  if (t.includes("buzz")) return "/styles/buzz-skin-fade.jpg";
+  if (t.includes("two-block") || t.includes("two block") || t.includes("nape")) {
+    return "/styles/two-block.jpg";
+  }
+  if (t.includes("side part") || t.includes("ivy") || t.includes("executive")) {
+    return "/styles/side-part-fade.jpg";
+  }
+  if (t.includes("quiff") || t.includes("pompadour") || t.includes("faux hawk")) {
+    return "/styles/quiff-pompadour.jpg";
+  }
+  if (
+    t.includes("curly") ||
+    t.includes("wavy") ||
+    t.includes("wave") ||
+    t.includes("mullet") ||
+    t.includes("burst")
+  ) {
+    return "/styles/curly-wavy-fade.jpg";
+  }
+  return "/styles/textured-crop.jpg";
 }
 
 function getCuratedSuggestions(
@@ -195,7 +220,10 @@ Return ONLY valid JSON array of 3 objects with keys: title, beard, reason, barbe
             if (Array.isArray(parsed) && parsed.length > 0) {
               return NextResponse.json({
                 source: "gemini",
-                suggestions: parsed.slice(0, 3),
+                suggestions: parsed.slice(0, 3).map((item) => ({
+                  ...item,
+                  imageUrl: pickStyleImageUrl(item.title ?? ""),
+                })),
               });
             }
           }
@@ -207,7 +235,10 @@ Return ONLY valid JSON array of 3 objects with keys: title, beard, reason, barbe
 
     return NextResponse.json({
       source: "stylist_engine",
-      suggestions: getCuratedSuggestions(faceShape, hairType),
+      suggestions: getCuratedSuggestions(faceShape, hairType).map((item) => ({
+        ...item,
+        imageUrl: pickStyleImageUrl(item.title),
+      })),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to recommend styles";

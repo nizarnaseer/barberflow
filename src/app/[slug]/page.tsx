@@ -174,8 +174,21 @@ export default function TenantCustomerPage({
   const [selfieDataUrl, setSelfieDataUrl] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuggestions, setAiSuggestions] = useState<
-    { title: string; beard: string; reason: string; barberNote: string }[]
+    {
+      title: string;
+      beard: string;
+      reason: string;
+      barberNote: string;
+      imageUrl?: string;
+    }[]
   >([]);
+  const [previewAiStyle, setPreviewAiStyle] = useState<{
+    title: string;
+    beard: string;
+    reason: string;
+    barberNote: string;
+    imageUrl?: string;
+  } | null>(null);
   const [styleNote, setStyleNote] = useState("");
 
   const [loyaltyLookup, setLoyaltyLookup] = useState<{
@@ -2461,45 +2474,137 @@ export default function TenantCustomerPage({
                     </button>
 
                     {aiSuggestions.length > 0 && (
-                      <div className="grid gap-2.5 sm:grid-cols-3">
+                      <div className="grid gap-3 sm:grid-cols-3">
                         {aiSuggestions.map((s) => {
                           const chosen = styleNote === s.barberNote;
                           return (
-                            <button
+                            <div
                               key={s.title}
-                              type="button"
-                              onClick={() => setStyleNote(s.barberNote)}
-                              className={`rounded-lg border p-3 text-left transition ${
+                              className={`flex flex-col overflow-hidden rounded-xl border text-left transition ${
                                 chosen
                                   ? "border-[#113C2D] bg-[#113C2D]/5 ring-1 ring-[#113C2D]"
                                   : "border-stone-200 bg-white hover:border-stone-300"
                               }`}
                             >
-                              <div className="text-xs font-semibold text-stone-900">
-                                {s.title}
-                              </div>
-                              <div className="mt-0.5 text-[11px] font-medium text-[#113C2D]">
-                                {t("Beard:", "Janggut:", "தாடி:")} {s.beard}
-                              </div>
-                              <p className="mt-1 text-[11px] leading-snug text-stone-500">
-                                {s.reason}
-                              </p>
-                              <div className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-stone-700">
-                                {chosen
-                                  ? t(
-                                      "✓ Attached to Ticket",
-                                      "✓ Dilampirkan ke Tiket",
-                                      "✓ டிக்கெட்டில் இணைக்கப்பட்டது"
-                                    )
-                                  : t(
-                                      "Tap to Select",
-                                      "Tekan untuk Pilih",
-                                      "தேர்ந்தெடுக்க தட்டவும்"
-                                    )}
-                              </div>
-                            </button>
+                              {s.imageUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewAiStyle(s)}
+                                  className="group relative aspect-square w-full overflow-hidden bg-stone-100"
+                                  title={t(
+                                    "Tap to enlarge photo",
+                                    "Tekan untuk besarkan gambar",
+                                    "படத்தை பெரிதாக்க தட்டவும்"
+                                  )}
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={s.imageUrl}
+                                    alt={s.title}
+                                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                                  />
+                                  <span className="absolute bottom-2 right-2 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-xs">
+                                    {t("Tap to Enlarge", "Besarkan", "பெரிதாக்கு")}
+                                  </span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setStyleNote(s.barberNote)}
+                                className="flex flex-1 flex-col justify-between p-3 text-left"
+                              >
+                                <div>
+                                  <div className="text-xs font-semibold text-stone-900">
+                                    {s.title}
+                                  </div>
+                                  <div className="mt-0.5 text-[11px] font-medium text-[#113C2D]">
+                                    {t("Beard:", "Janggut:", "தாடி:")} {s.beard}
+                                  </div>
+                                  <p className="mt-1 text-[11px] leading-snug text-stone-500">
+                                    {s.reason}
+                                  </p>
+                                </div>
+                                <div className="mt-2.5 text-[10px] font-semibold uppercase tracking-wider text-stone-700">
+                                  {chosen
+                                    ? t(
+                                        "✓ Attached to Ticket",
+                                        "✓ Dilampirkan ke Tiket",
+                                        "✓ டிக்கெட்டில் இணைக்கப்பட்டது"
+                                      )
+                                    : t(
+                                        "Tap to Select",
+                                        "Tekan untuk Pilih",
+                                        "தேர்ந்தெடுக்க தட்டவும்"
+                                      )}
+                                </div>
+                              </button>
+                            </div>
                           );
                         })}
+                      </div>
+                    )}
+
+                    {previewAiStyle && previewAiStyle.imageUrl && (
+                      <div
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+                        onClick={() => setPreviewAiStyle(null)}
+                      >
+                        <div
+                          className="w-full max-w-md overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="relative aspect-square w-full bg-stone-100">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={previewAiStyle.imageUrl}
+                              alt={previewAiStyle.title}
+                              className="h-full w-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setPreviewAiStyle(null)}
+                              aria-label="Close preview"
+                              className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white hover:bg-black/85"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                          <div className="space-y-2 p-4">
+                            <div className="text-sm font-bold text-stone-900">
+                              {previewAiStyle.title}
+                            </div>
+                            <div className="text-xs font-medium text-[#113C2D]">
+                              {t("Beard:", "Janggut:", "தாடி:")}{" "}
+                              {previewAiStyle.beard}
+                            </div>
+                            <p className="text-xs leading-relaxed text-stone-600">
+                              {previewAiStyle.reason}
+                            </p>
+                            <div className="flex items-center gap-2 pt-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setStyleNote(previewAiStyle.barberNote);
+                                  setPreviewAiStyle(null);
+                                }}
+                                className="flex-1 rounded-lg bg-[#113C2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0C2C21]"
+                              >
+                                {t(
+                                  "Select This Style",
+                                  "Pilih Gaya Ini",
+                                  "இந்த ஸ்டைலைத் தேர்ந்தெடு"
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPreviewAiStyle(null)}
+                                className="rounded-lg border border-stone-200 px-3.5 py-2 text-xs font-medium text-stone-600 hover:bg-stone-50"
+                              >
+                                {t("Close", "Tutup", "மூடு")}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     )}
 
