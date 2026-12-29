@@ -497,7 +497,7 @@ export default function HomePage() {
             ].map((step) => (
               <div
                 key={step.num}
-                className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs"
+                className="w-[78vw] shrink-0 snap-start rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:w-[300px] md:w-auto"
               >
                 <div className="font-mono text-xs font-bold tracking-wider text-[#113C2D]">
                   {t("STEP", "LANGKAH")} {step.num}
