@@ -462,7 +462,7 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-3">
+          <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0">
             {[
               {
                 num: "01",
@@ -546,7 +546,11 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 flex items-center justify-between text-[11px] font-medium text-emerald-200/90 md:hidden">
+            <span>{t("Swipe to explore all 8 AI tools →", "Leret untuk lihat semua 8 alat AI →")}</span>
+          </div>
+
+          <div className="-mx-3 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-2 md:mx-0 md:mt-7 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-4">
             {[
               {
                 num: "AI 01",
@@ -636,7 +640,7 @@ export default function HomePage() {
             ].map((card) => (
               <div
                 key={card.num}
-                className="rounded-xl border border-white/15 bg-white/5 p-5 backdrop-blur-xs"
+                className="w-[76vw] shrink-0 snap-start rounded-xl border border-white/15 bg-white/5 p-5 backdrop-blur-xs sm:w-[290px] md:w-auto"
               >
                 <div className="font-mono text-[11px] font-bold tracking-wider text-emerald-300">
                   {card.num}
@@ -774,7 +778,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-3">
+          <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0">
             {[
               {
                 title: t(
@@ -837,7 +841,7 @@ export default function HomePage() {
               <Link
                 key={ex.href}
                 href={ex.href}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs transition hover:border-[#113C2D] hover:shadow-md"
+                className="group flex w-[82vw] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs transition hover:border-[#113C2D] hover:shadow-md sm:w-[320px] md:w-auto"
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-stone-100">
                   <Image
