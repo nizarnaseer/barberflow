@@ -35,6 +35,7 @@ import {
   type AdCampaignId,
   type AdLang,
 } from "@/lib/adCampaigns";
+import { FEATURE_ADS, type FeatureAdItem } from "@/lib/featureAds";
 
 interface DemoSlide {
   id: string;
@@ -221,7 +222,11 @@ export default function ClientDemoPage() {
     }
   };
 
-  const [studioTab, setStudioTab] = useState<"ads" | "deck">("ads");
+  const [studioTab, setStudioTab] = useState<"ads" | "features" | "deck">("ads");
+  const [featureFormat, setFeatureFormat] = useState<"9x16" | "4x5">("9x16");
+  const [featureBusyId, setFeatureBusyId] = useState<string | null>(null);
+  const [featureBusyKind, setFeatureBusyKind] = useState<"photo" | "video" | null>(null);
+  const [copiedFeatureId, setCopiedFeatureId] = useState<string | null>(null);
 
   // Interactive Walkthrough Deck state
   const [index, setIndex] = useState(0);
@@ -303,6 +308,273 @@ export default function ClientDemoPage() {
       setTimeout(() => setCopiedCaption(false), 2000);
     } catch {
       // Ignore clipboard failure
+    }
+  };
+
+  const drawFeatureCanvasFrame = (
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    item: FeatureAdItem,
+    lang: AdLang,
+    img: HTMLImageElement,
+    animT = 1
+  ) => {
+    const copy = item.copy[lang];
+    const isTall = h > 1500;
+    const pad = 64;
+
+    // Warm cream background
+    ctx.fillStyle = "#F7F6F2";
+    ctx.fillRect(0, 0, w, h);
+
+    // Top emerald header banner
+    const headerH = isTall ? 430 : 340;
+    ctx.fillStyle = "#113C2D";
+    ctx.fillRect(0, 0, w, headerH);
+
+    // Brand + Badge pill
+    ctx.fillStyle = "rgba(255,255,255,0.14)";
+    ctx.beginPath();
+    ctx.roundRect(pad, 54, 470, 44, 22);
+    ctx.fill();
+    ctx.fillStyle = "#A7F3D0";
+    ctx.font = "700 20px system-ui, -apple-system, sans-serif";
+    ctx.textBaseline = "middle";
+    ctx.fillText(copy.badge, pad + 20, 76);
+
+    // Headline (word-wrapped)
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = isTall
+      ? "800 46px system-ui, -apple-system, sans-serif"
+      : "800 40px system-ui, -apple-system, sans-serif";
+    ctx.textBaseline = "top";
+    const maxTextW = w - pad * 2;
+    const words = copy.headline.split(" ");
+    let line = "";
+    let yPos = 128;
+    const lineH = isTall ? 56 : 48;
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > maxTextW && line) {
+        ctx.fillText(line, pad, yPos);
+        line = word;
+        yPos += lineH;
+      } else {
+        line = test;
+      }
+    }
+    if (line) {
+      ctx.fillText(line, pad, yPos);
+      yPos += lineH;
+    }
+
+    // Subline
+    ctx.fillStyle = "rgba(255,255,255,0.82)";
+    ctx.font = "500 25px system-ui, -apple-system, sans-serif";
+    const subWords = copy.subline.split(" ");
+    let subLine = "";
+    let subY = yPos + 12;
+    for (const sw of subWords) {
+      const test = subLine ? `${subLine} ${sw}` : sw;
+      if (ctx.measureText(test).width > maxTextW && subLine) {
+        ctx.fillText(subLine, pad, subY);
+        subLine = sw;
+        subY += 32;
+      } else {
+        subLine = test;
+      }
+    }
+    if (subLine) ctx.fillText(subLine, pad, subY);
+
+    // Screenshot card with subtle zoom
+    const cardTop = headerH + 40;
+    const cardW = w - pad * 2;
+    const cardH = isTall ? 640 : 480;
+    ctx.save();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.shadowColor = "rgba(0,0,0,0.12)";
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 10;
+    ctx.beginPath();
+    ctx.roundRect(pad, cardTop, cardW, cardH, 28);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(pad, cardTop, cardW, cardH, 28);
+    ctx.clip();
+    const scaleBase = Math.max(cardW / img.width, cardH / img.height);
+    const zoom = 1 + 0.06 * Math.sin(animT * Math.PI);
+    const drawW = img.width * scaleBase * zoom;
+    const drawH = img.height * scaleBase * zoom;
+    ctx.drawImage(
+      img,
+      pad + (cardW - drawW) / 2,
+      cardTop + (cardH - drawH) / 2,
+      drawW,
+      drawH
+    );
+    ctx.restore();
+
+    ctx.strokeStyle = "#E7E5E4";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(pad, cardTop, cardW, cardH, 28);
+    ctx.stroke();
+
+    // 3 Feature Bullets
+    let bulletY = cardTop + cardH + (isTall ? 46 : 30);
+    const bulletStep = isTall ? 78 : 62;
+    copy.bullets.forEach((b, idx) => {
+      const revealThreshold = idx * 0.18;
+      const alpha = animT >= 1 ? 1 : Math.min(1, Math.max(0, (animT - revealThreshold) / 0.18));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "#113C2D";
+      ctx.beginPath();
+      ctx.arc(pad + 18, bulletY + 18, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "700 19px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("✓", pad + 18, bulletY + 18);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#1C1917";
+      ctx.font = isTall
+        ? "600 28px system-ui, -apple-system, sans-serif"
+        : "600 24px system-ui, -apple-system, sans-serif";
+      ctx.fillText(b, pad + 50, bulletY + 18);
+      ctx.restore();
+      bulletY += bulletStep;
+    });
+
+    // Bottom CTA bar
+    const footerH = isTall ? 150 : 120;
+    const footerY = h - footerH - 44;
+    ctx.fillStyle = "#113C2D";
+    ctx.beginPath();
+    ctx.roundRect(pad, footerY, cardW, footerH, 24);
+    ctx.fill();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = isTall
+      ? "800 34px system-ui, -apple-system, sans-serif"
+      : "800 30px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(
+      "Start 7-Day Free Trial • RM 0 Upfront",
+      w / 2,
+      footerY + footerH * 0.36
+    );
+    ctx.fillStyle = "#A7F3D0";
+    ctx.font = "700 26px ui-monospace, SFMono-Regular, monospace";
+    ctx.fillText("www.barbers.com.my", w / 2, footerY + footerH * 0.7);
+    ctx.textAlign = "left";
+  };
+
+  const loadFeatureImage = (src: string) =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Failed to load screenshot"));
+      img.src = src;
+    });
+
+  const handleDownloadFeaturePhoto = async (item: FeatureAdItem) => {
+    setFeatureBusyId(item.id);
+    setFeatureBusyKind("photo");
+    try {
+      const img = await loadFeatureImage(item.image);
+      const w = 1080;
+      const h = featureFormat === "9x16" ? 1920 : 1350;
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      drawFeatureCanvasFrame(ctx, w, h, item, adLang, img, 1);
+      const dataUrl = canvas.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `barbers-feature-${item.id}-${adLang}-${featureFormat}.png`;
+      a.click();
+    } finally {
+      setFeatureBusyId(null);
+      setFeatureBusyKind(null);
+    }
+  };
+
+  const handleDownloadFeatureVideo = async (item: FeatureAdItem) => {
+    if (typeof MediaRecorder === "undefined") return;
+    setFeatureBusyId(item.id);
+    setFeatureBusyKind("video");
+    try {
+      const img = await loadFeatureImage(item.image);
+      const w = 1080;
+      const h = featureFormat === "9x16" ? 1920 : 1350;
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const stream = canvas.captureStream(30);
+      const mimeType =
+        [
+          "video/mp4;codecs=avc1",
+          "video/mp4",
+          "video/webm;codecs=vp9",
+          "video/webm",
+        ].find((m) => MediaRecorder.isTypeSupported(m)) ?? "video/webm";
+      const recorder = new MediaRecorder(stream, {
+        mimeType,
+        videoBitsPerSecond: 6_000_000,
+      });
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.push(e.data);
+      };
+
+      const done = new Promise<void>((resolve) => {
+        recorder.onstop = () => resolve();
+      });
+
+      const durationMs = 7000;
+      const start = performance.now();
+      recorder.start(250);
+
+      await new Promise<void>((resolve) => {
+        const tick = (now: number) => {
+          const elapsed = now - start;
+          const t = Math.min(1, elapsed / durationMs);
+          drawFeatureCanvasFrame(ctx, w, h, item, adLang, img, t);
+          if (t < 1) {
+            requestAnimationFrame(tick);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+
+      recorder.stop();
+      await done;
+      const blob = new Blob(chunks, { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const ext = mimeType.includes("mp4") ? "mp4" : "webm";
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `barbers-feature-${item.id}-${adLang}-${featureFormat}.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } finally {
+      setFeatureBusyId(null);
+      setFeatureBusyKind(null);
     }
   };
 
@@ -1090,7 +1362,18 @@ export default function ClientDemoPage() {
                     : "text-stone-600 hover:text-stone-900"
                 }`}
               >
-                Voice-Over Ad Studio (5)
+                Voice-Over Ads (5)
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioTab("features")}
+                className={`rounded-md px-3 py-1 font-semibold transition ${
+                  studioTab === "features"
+                    ? "bg-white text-[#113C2D] shadow-xs"
+                    : "text-stone-600 hover:text-stone-900"
+                }`}
+              >
+                Feature Ads ({FEATURE_ADS.length})
               </button>
               <button
                 type="button"
@@ -1160,7 +1443,142 @@ export default function ClientDemoPage() {
           </div>
         </section>
 
-        {studioTab === "ads" ? (
+        {studioTab === "features" && (
+          <div className="space-y-6">
+            <section className="flex flex-col justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#113C2D]">
+                  TikTok • Instagram Reels • Threads
+                </div>
+                <h1 className="text-xl font-bold text-stone-900">
+                  Individual Feature Ads (Photo &amp; Video)
+                </h1>
+                <p className="mt-0.5 text-xs text-stone-500">
+                  Download a ready-to-post PNG poster or animated 7s video + copy the caption for each feature individually.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={adLang}
+                  onChange={(e) => setAdLang(e.target.value as AdLang)}
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-800"
+                >
+                  <option value="en">English</option>
+                  <option value="bm">Bahasa Melayu</option>
+                  <option value="manglish">Manglish</option>
+                </select>
+                <select
+                  value={featureFormat}
+                  onChange={(e) =>
+                    setFeatureFormat(e.target.value as "9x16" | "4x5")
+                  }
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-800"
+                >
+                  <option value="9x16">9:16 Vertical (1080×1920 TikTok / Reels)</option>
+                  <option value="4x5">4:5 Portrait (1080×1350 IG / Threads)</option>
+                </select>
+              </div>
+            </section>
+
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {FEATURE_ADS.map((item) => {
+                const c = item.copy[adLang];
+                const isBusy = featureBusyId === item.id;
+                return (
+                  <div
+                    key={item.id}
+                    className="flex flex-col justify-between overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs"
+                  >
+                    <div>
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-stone-100">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.image}
+                          alt={c.headline}
+                          className="h-full w-full object-cover object-top"
+                        />
+                        <span className="absolute left-3 top-3 rounded-full bg-[#113C2D] px-2.5 py-0.5 font-mono text-[10px] font-bold text-white shadow-xs">
+                          #{item.num}
+                        </span>
+                      </div>
+                      <div className="space-y-2 p-4">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#113C2D]">
+                          {c.badge}
+                        </div>
+                        <h3 className="text-sm font-bold leading-snug text-stone-900">
+                          {c.headline}
+                        </h3>
+                        <p className="text-xs text-stone-600">{c.subline}</p>
+                        <ul className="space-y-1 pt-1 text-[11px] text-stone-600">
+                          {c.bullets.map((b) => (
+                            <li key={b} className="flex items-start gap-1.5">
+                              <span className="mt-0.5 text-[#113C2D]">✓</span>
+                              <span>{b}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 border-t border-stone-100 bg-stone-50/70 p-3.5">
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={featureBusyId !== null}
+                          onClick={() => void handleDownloadFeaturePhoto(item)}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-800 transition hover:bg-stone-100 disabled:opacity-50"
+                        >
+                          <ImageIcon className="h-3.5 w-3.5 text-[#113C2D]" />
+                          {isBusy && featureBusyKind === "photo"
+                            ? "Saving..."
+                            : "Photo PNG"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={featureBusyId !== null}
+                          onClick={() => void handleDownloadFeatureVideo(item)}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#113C2D] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#0C2C21] disabled:opacity-50"
+                        >
+                          <Video className="h-3.5 w-3.5" />
+                          {isBusy && featureBusyKind === "video"
+                            ? "Rendering..."
+                            : "Video 7s"}
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(c.caption);
+                            setCopiedFeatureId(item.id);
+                            setTimeout(() => setCopiedFeatureId(null), 2000);
+                          } catch {
+                            // Ignore clipboard error
+                          }
+                        }}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
+                      >
+                        {copiedFeatureId === item.id ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-700" />
+                            Caption Copied!
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            Copy TikTok / IG / Threads Caption
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {studioTab === "ads" && (
           <div className="space-y-6">
             {/* Campaign Selector */}
             <section className="space-y-3">
@@ -1496,7 +1914,8 @@ export default function ClientDemoPage() {
               </div>
             </section>
           </div>
-        ) : (
+        )}
+        {studioTab === "deck" && (
           /* Interactive Client Walkthrough Deck */
           <div className="space-y-6">
             <div className="flex justify-end gap-2">
