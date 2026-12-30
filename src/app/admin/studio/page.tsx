@@ -322,41 +322,43 @@ export default function ClientDemoPage() {
   ) => {
     const copy = item.copy[lang];
     const isTall = h > 1500;
-    const pad = 64;
+    const pad = 56;
+    const rightSafe = isTall ? 120 : 56;
+    const contentW = w - pad - rightSafe;
 
     // Warm cream background
     ctx.fillStyle = "#F7F6F2";
     ctx.fillRect(0, 0, w, h);
 
-    // Top emerald header banner
-    const headerH = isTall ? 430 : 340;
+    // Top emerald header banner (positioned below TikTok/Reels top UI bar in 9:16)
+    const topOffset = isTall ? 210 : 42;
+    const headerH = isTall ? 535 : 335;
     ctx.fillStyle = "#113C2D";
     ctx.fillRect(0, 0, w, headerH);
 
     // Brand + Badge pill
     ctx.fillStyle = "rgba(255,255,255,0.14)";
     ctx.beginPath();
-    ctx.roundRect(pad, 54, 470, 44, 22);
+    ctx.roundRect(pad, topOffset, Math.min(500, contentW), 42, 21);
     ctx.fill();
     ctx.fillStyle = "#A7F3D0";
-    ctx.font = "700 20px system-ui, -apple-system, sans-serif";
+    ctx.font = "700 19px system-ui, -apple-system, sans-serif";
     ctx.textBaseline = "middle";
-    ctx.fillText(copy.badge, pad + 20, 76);
+    ctx.fillText(copy.badge, pad + 18, topOffset + 21);
 
     // Headline (word-wrapped)
     ctx.fillStyle = "#FFFFFF";
     ctx.font = isTall
-      ? "800 46px system-ui, -apple-system, sans-serif"
-      : "800 40px system-ui, -apple-system, sans-serif";
+      ? "800 42px system-ui, -apple-system, sans-serif"
+      : "800 38px system-ui, -apple-system, sans-serif";
     ctx.textBaseline = "top";
-    const maxTextW = w - pad * 2;
     const words = copy.headline.split(" ");
     let line = "";
-    let yPos = 128;
-    const lineH = isTall ? 56 : 48;
+    let yPos = topOffset + 62;
+    const lineH = isTall ? 50 : 46;
     for (const word of words) {
       const test = line ? `${line} ${word}` : word;
-      if (ctx.measureText(test).width > maxTextW && line) {
+      if (ctx.measureText(test).width > contentW && line) {
         ctx.fillText(line, pad, yPos);
         line = word;
         yPos += lineH;
@@ -370,43 +372,43 @@ export default function ClientDemoPage() {
     }
 
     // Subline
-    ctx.fillStyle = "rgba(255,255,255,0.82)";
-    ctx.font = "500 25px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.font = "500 23px system-ui, -apple-system, sans-serif";
     const subWords = copy.subline.split(" ");
     let subLine = "";
-    let subY = yPos + 12;
+    let subY = yPos + 10;
     for (const sw of subWords) {
       const test = subLine ? `${subLine} ${sw}` : sw;
-      if (ctx.measureText(test).width > maxTextW && subLine) {
+      if (ctx.measureText(test).width > contentW && subLine) {
         ctx.fillText(subLine, pad, subY);
         subLine = sw;
-        subY += 32;
+        subY += 30;
       } else {
         subLine = test;
       }
     }
     if (subLine) ctx.fillText(subLine, pad, subY);
 
-    // Screenshot card with subtle zoom
-    const cardTop = headerH + 40;
-    const cardW = w - pad * 2;
-    const cardH = isTall ? 640 : 480;
+    // Screenshot card with subtle zoom (kept inside TikTok/Reels safe area)
+    const cardTop = headerH + 28;
+    const cardW = w - pad - (isTall ? 110 : pad);
+    const cardH = isTall ? 520 : 470;
     ctx.save();
     ctx.fillStyle = "#FFFFFF";
     ctx.shadowColor = "rgba(0,0,0,0.12)";
-    ctx.shadowBlur = 28;
-    ctx.shadowOffsetY = 10;
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
     ctx.beginPath();
-    ctx.roundRect(pad, cardTop, cardW, cardH, 28);
+    ctx.roundRect(pad, cardTop, cardW, cardH, 24);
     ctx.fill();
     ctx.restore();
 
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(pad, cardTop, cardW, cardH, 28);
+    ctx.roundRect(pad, cardTop, cardW, cardH, 24);
     ctx.clip();
     const scaleBase = Math.max(cardW / img.width, cardH / img.height);
-    const zoom = 1 + 0.06 * Math.sin(animT * Math.PI);
+    const zoom = 1 + 0.05 * Math.sin(animT * Math.PI);
     const drawW = img.width * scaleBase * zoom;
     const drawH = img.height * scaleBase * zoom;
     ctx.drawImage(
@@ -421,58 +423,61 @@ export default function ClientDemoPage() {
     ctx.strokeStyle = "#E7E5E4";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(pad, cardTop, cardW, cardH, 28);
+    ctx.roundRect(pad, cardTop, cardW, cardH, 24);
     ctx.stroke();
 
-    // 3 Feature Bullets
-    let bulletY = cardTop + cardH + (isTall ? 46 : 30);
-    const bulletStep = isTall ? 78 : 62;
+    // 3 Feature Bullets (above bottom CTA & TikTok caption safe zone)
+    let bulletY = cardTop + cardH + (isTall ? 34 : 26);
+    const bulletStep = isTall ? 64 : 58;
     copy.bullets.forEach((b, idx) => {
-      const revealThreshold = idx * 0.18;
-      const alpha = animT >= 1 ? 1 : Math.min(1, Math.max(0, (animT - revealThreshold) / 0.18));
+      const revealThreshold = idx * 0.14;
+      const alpha =
+        animT >= 1
+          ? 1
+          : Math.min(1, Math.max(0.25, (animT - revealThreshold) / 0.16));
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.fillStyle = "#113C2D";
       ctx.beginPath();
-      ctx.arc(pad + 18, bulletY + 18, 16, 0, Math.PI * 2);
+      ctx.arc(pad + 16, bulletY + 16, 14, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = "700 19px system-ui, -apple-system, sans-serif";
+      ctx.font = "700 17px system-ui, -apple-system, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("✓", pad + 18, bulletY + 18);
+      ctx.fillText("✓", pad + 16, bulletY + 16);
 
       ctx.textAlign = "left";
       ctx.fillStyle = "#1C1917";
       ctx.font = isTall
-        ? "600 28px system-ui, -apple-system, sans-serif"
-        : "600 24px system-ui, -apple-system, sans-serif";
-      ctx.fillText(b, pad + 50, bulletY + 18);
+        ? "600 24px system-ui, -apple-system, sans-serif"
+        : "600 23px system-ui, -apple-system, sans-serif";
+      ctx.fillText(b, pad + 44, bulletY + 16);
       ctx.restore();
       bulletY += bulletStep;
     });
 
-    // Bottom CTA bar
-    const footerH = isTall ? 150 : 120;
-    const footerY = h - footerH - 44;
+    // Bottom CTA bar — lifted up to clear TikTok/IG Reels bottom caption & nav safe zone
+    const footerH = isTall ? 132 : 116;
+    const footerY = isTall ? bulletY + 18 : h - footerH - 36;
     ctx.fillStyle = "#113C2D";
     ctx.beginPath();
-    ctx.roundRect(pad, footerY, cardW, footerH, 24);
+    ctx.roundRect(pad, footerY, cardW, footerH, 22);
     ctx.fill();
     ctx.fillStyle = "#FFFFFF";
     ctx.font = isTall
-      ? "800 34px system-ui, -apple-system, sans-serif"
-      : "800 30px system-ui, -apple-system, sans-serif";
+      ? "800 30px system-ui, -apple-system, sans-serif"
+      : "800 28px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(
       "Start 7-Day Free Trial • RM 0 Upfront",
-      w / 2,
+      pad + cardW / 2,
       footerY + footerH * 0.36
     );
     ctx.fillStyle = "#A7F3D0";
-    ctx.font = "700 26px ui-monospace, SFMono-Regular, monospace";
-    ctx.fillText("www.barbers.com.my", w / 2, footerY + footerH * 0.7);
+    ctx.font = "700 24px ui-monospace, SFMono-Regular, monospace";
+    ctx.fillText("www.barbers.com.my", pad + cardW / 2, footerY + footerH * 0.72);
     ctx.textAlign = "left";
   };
 
