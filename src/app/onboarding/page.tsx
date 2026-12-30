@@ -157,15 +157,6 @@ export default function OnboardingPage() {
     setError(null);
     setExistingSlug(null);
 
-    if (!logoUrl) {
-      setError(
-        t(
-          "Please upload your barbershop logo.",
-          "Sila muat naik logo kedai gunting anda."
-        )
-      );
-      return;
-    }
     if (!/^[0-9]{9,13}$/.test(phone)) {
       setError(
         t(
@@ -184,7 +175,10 @@ export default function OnboardingPage() {
       );
       return;
     }
-    if (!/^[A-Za-z0-9-]{6,20}$/.test(ssmNumber.trim())) {
+    if (
+      ssmNumber.trim() &&
+      !/^[A-Za-z0-9-]{6,20}$/.test(ssmNumber.trim())
+    ) {
       setError(
         t(
           "SSM number must contain only letters, numbers, or '-' (e.g. 202401012345 or 001234567-A).",
@@ -441,7 +435,10 @@ export default function OnboardingPage() {
 
               <div>
                 <label className={LABEL_CLASS}>
-                  {t("Barbershop Logo *", "Logo Kedai Gunting *")}
+                  {t(
+                    "Barbershop Logo (Optional — Add Later in Settings)",
+                    "Logo Kedai Gunting (Pilihan — Boleh Tambah Kemudian)"
+                  )}
                 </label>
                 <div className="flex items-center gap-3.5">
                   <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
@@ -452,6 +449,10 @@ export default function OnboardingPage() {
                         alt="Shop logo preview"
                         className="h-full w-full object-cover"
                       />
+                    ) : shopName.trim() ? (
+                      <span className="text-sm font-bold text-[#113C2D]">
+                        {shopName.trim().slice(0, 2).toUpperCase()}
+                      </span>
                     ) : (
                       <ImageIcon className="h-5 w-5 text-stone-400" />
                     )}
@@ -460,8 +461,8 @@ export default function OnboardingPage() {
                     <span className="truncate">
                       {logoName ||
                         t(
-                          "Upload PNG, JPG, or SVG (max 2 MB)",
-                          "Muat naik PNG, JPG, atau SVG (maks 2 MB)"
+                          "Optional: Upload PNG, JPG, or SVG (or use initials)",
+                          "Pilihan: Muat naik PNG, JPG, atau SVG (atau guna singkatan)"
                         )}
                     </span>
                     <span className="ml-3 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-[11px] font-semibold text-stone-700 shadow-xs">
@@ -581,11 +582,10 @@ export default function OnboardingPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className={LABEL_CLASS}>
-                    {t("SSM Registered Name *", "Nama Berdaftar SSM *")}
+                    {t("SSM Registered Name (Optional)", "Nama Berdaftar SSM (Pilihan)")}
                   </label>
                   <input
                     type="text"
-                    required
                     value={ssmName}
                     onChange={(e) => setSsmName(e.target.value)}
                     placeholder="e.g. Fade House Enterprise"
@@ -595,11 +595,10 @@ export default function OnboardingPage() {
 
                 <div>
                   <label className={LABEL_CLASS}>
-                    {t("SSM Registration Number *", "Nombor Pendaftaran SSM *")}
+                    {t("SSM Registration Number (Optional)", "Nombor Pendaftaran SSM (Pilihan)")}
                   </label>
                   <input
                     type="text"
-                    required
                     value={ssmNumber}
                     onChange={(e) =>
                       setSsmNumber(

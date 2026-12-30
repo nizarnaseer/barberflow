@@ -1229,6 +1229,34 @@ export async function createShop(input: {
         );
       }
     }
+  } else if (chosenPlan === "trial") {
+    const cleanEmail = (input.email ?? "").trim().toLowerCase();
+    const cleanPhone = normalizePhoneDigits(input.phone ?? "");
+    if (cleanEmail || cleanPhone.length >= 8) {
+      const existingTrial = await db.execute({
+        sql: `SELECT slug, trial_ends_at FROM shops
+              WHERE plan = 'trial'
+                AND ((? != '' AND LOWER(email) = ?)
+                  OR (? != '' AND REPLACE(REPLACE(REPLACE(phone, '-', ''), ' ', ''), '+', '') = ?))
+              LIMIT 1`,
+        args: [cleanEmail, cleanEmail, cleanPhone, cleanPhone],
+      });
+      if (existingTrial.rows.length > 0) {
+        const row = existingTrial.rows[0];
+        const expired =
+          row.trial_ends_at != null && Date.now() > Number(row.trial_ends_at);
+        throw new ShopRegistrationError(
+          expired
+            ? "This phone/email already used a 7-day free trial and it has expired. Please subscribe to a package to continue using Barbers."
+            : "This phone/email is already registered for a 7-day free trial. Please subscribe to a package to continue using Barbers.",
+          {
+            status: 409,
+            code: "SSM_TRIAL_USED",
+            existingSlug: String(row.slug),
+          }
+        );
+      }
+    }
   }
 
   let subStatus = isTrial ? "active" : "pending";

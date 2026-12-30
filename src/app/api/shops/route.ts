@@ -44,12 +44,6 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (!logoUrl) {
-      return NextResponse.json(
-        { error: "Barbershop logo is required." },
-        { status: 400 }
-      );
-    }
     if (!ownerName) {
       return NextResponse.json(
         { error: "Owner / contact name is required." },
@@ -68,7 +62,7 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (!ssmName || !/^[A-Za-z0-9-]{6,20}$/.test(ssmNumber)) {
+    if (ssmNumber && !/^[A-Za-z0-9-]{6,20}$/.test(ssmNumber)) {
       return NextResponse.json(
         {
           error:
